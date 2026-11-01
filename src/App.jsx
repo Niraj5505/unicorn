@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useApp } from './context/AppContext';
 import { WebsiteLayout } from './components/WebsiteLayout';
 import { DashboardPage } from './pages/DashboardPage';
@@ -21,16 +21,35 @@ const PROTECTED_SCREENS = new Set([
 ]);
 
 export function App() {
-  const { activeScreen, user, openLoginModal } = useApp();
+  const { activeScreen, user, openLoginModal, navigateTo, isAuthModalOpen } = useApp();
+
+  // When a guest hits a protected screen, redirect to landing ONCE.
+  // Do NOT re-open the modal after the user manually closes it.
+  const hasPromptedRef = useRef(false);
+
+  useEffect(() => {
+    if (!user && PROTECTED_SCREENS.has(activeScreen)) {
+      // Navigate away from the protected screen so closing the modal
+      // doesn't re-trigger this effect on every render.
+      navigateTo('landing');
+      if (!hasPromptedRef.current) {
+        hasPromptedRef.current = true;
+        openLoginModal();
+      }
+    } else if (user) {
+      // Reset when user logs in so future logouts work correctly
+      hasPromptedRef.current = false;
+    }
+  }, [activeScreen, user]);
+
+  // Reset the prompt flag whenever the modal is fully closed by the user
+  useEffect(() => {
+    if (!isAuthModalOpen) {
+      hasPromptedRef.current = false;
+    }
+  }, [isAuthModalOpen]);
 
   const renderScreen = () => {
-    // Redirect to landing page if the user tries to access a protected screen while logged out
-    if (!user && PROTECTED_SCREENS.has(activeScreen)) {
-      // Open login modal and show landing page in background
-      setTimeout(() => openLoginModal(), 0);
-      return <LandingPage />;
-    }
-
     switch (activeScreen) {
       case 'landing':
         return <LandingPage />;
@@ -59,7 +78,7 @@ export function App() {
       case 'notifications':
         return <NotificationsPage />;
       default:
-        return <DashboardPage />;
+        return user ? <DashboardPage /> : <LandingPage />;
     }
   };
 
