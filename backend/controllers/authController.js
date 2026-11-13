@@ -656,6 +656,38 @@ exports.getProfile = async (req, res, next) => {
   }
 };
 
+// Helper to resolve the correct publicly reachable frontend URL for password reset links
+function resolveFrontendBaseUrl(req) {
+  if (req) {
+    const origin = req.get('origin');
+    if (origin && !origin.includes('localhost') && origin.startsWith('http')) {
+      return origin.replace(/\/+$/, '');
+    }
+    const referer = req.get('referer');
+    if (referer && !referer.includes('localhost') && referer.startsWith('http')) {
+      try {
+        return new URL(referer).origin.replace(/\/+$/, '');
+      } catch (e) {}
+    }
+    const host = req.get('x-forwarded-host') || req.get('host');
+    if (host && !host.includes('localhost')) {
+      const proto = req.get('x-forwarded-proto') || 'https';
+      return `${proto}://${host}`.replace(/\/+$/, '');
+    }
+  }
+  if (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes('localhost')) {
+    return process.env.FRONTEND_URL.replace(/\/+$/, '');
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`.replace(/\/+$/, '');
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`.replace(/\/+$/, '');
+  }
+  // Default to live production URL so email links ALWAYS work on mobile phones
+  return 'https://unicorn-neon-theta.vercel.app';
+}
+
 // 9. Forgot Password
 exports.forgotPassword = async (req, res, next) => {
   try {
@@ -672,12 +704,12 @@ exports.forgotPassword = async (req, res, next) => {
       user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 mins
       await user.save();
 
-      const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+      const frontendBase = resolveFrontendBaseUrl(req);
       resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
 
       try {
-        await sendPasswordResetEmail(user.email, resetToken);
-        console.log(`[Auth] Password reset email sent to: ${user.email}`);
+        await sendPasswordResetEmail(user.email, resetToken, frontendBase);
+        console.log(`[Auth] Password reset email sent to: ${user.email} (Link: ${resetUrl})`);
       } catch (mailErr) {
         console.warn(`[Auth] Failed to deliver reset email via SMTP (${mailErr.message}). Reset link: ${resetUrl}`);
       }

@@ -154,7 +154,13 @@ exports.forgotPassword = async (req, res) => {
       }
     );
 
-    const resetUrl = `http://localhost:5173/reset-password?token=${resetToken}`;
+    const clientBase = (
+      req.get('origin') ||
+      (req.get('referer') ? new URL(req.get('referer')).origin : null) ||
+      process.env.FRONTEND_URL ||
+      'https://unicorn-neon-theta.vercel.app'
+    ).replace(/\/+$/, '');
+    const resetUrl = `${clientBase}/reset-password?token=${resetToken}`;
     console.log(`[Account Recovery] Password reset link for ${user.email}: ${resetUrl}`);
     console.log(`[Account Recovery] Password reset OTP for ${user.email}: ${resetOtp}`);
 

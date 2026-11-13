@@ -17,8 +17,14 @@ const createTransporter = () => {
 
 const transporter = createTransporter();
 
-exports.sendPasswordResetEmail = async (email, resetToken) => {
-  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+exports.sendPasswordResetEmail = async (email, resetToken, customBaseUrl) => {
+  const frontendBase = (
+    customBaseUrl ||
+    process.env.FRONTEND_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null) ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    'https://unicorn-neon-theta.vercel.app'
+  ).replace(/\/+$/, '');
   const resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
   const subject = 'UNICORN Protocol — Reset Your Password';
   const text = `You recently requested to reset your UNICORN platform password.\n\nPlease visit the following link to reset your password:\n${resetUrl}\n\nVerification Token: ${resetToken}\n\nThis link is valid for 15 minutes. If you did not request a password reset, please ignore this email or contact support.`;
