@@ -994,9 +994,9 @@ input, textarea, select {
   }
 
   .mobile-center-brand img {
-    height: 30px !important;
+    height: 28px !important;
     width: auto !important;
-    max-width: 155px !important;
+    max-width: 135px !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
@@ -1178,8 +1178,8 @@ input, textarea, select {
   }
 
   .mobile-center-brand img {
-    height: 28px !important;
-    max-width: 145px !important;
+    height: 26px !important;
+    max-width: 125px !important;
   }
 
   .website-main-container {

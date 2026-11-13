@@ -526,9 +526,10 @@ export function Navbar() {
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {/* Desktop Dual Buttons: Log In + Get Started */}
               <button
                 onClick={openLoginModal}
-                className="btno"
+                className="btno desktop-only"
                 style={{
                   height: '36px',
                   padding: '0 16px',
@@ -542,7 +543,7 @@ export function Navbar() {
               </button>
               <button
                 onClick={openRegisterModal}
-                className="btnp btnw"
+                className="btnp btnw desktop-only"
                 style={{
                   height: '36px',
                   padding: '0 18px',
@@ -553,6 +554,23 @@ export function Navbar() {
                 }}
               >
                 Get Started
+              </button>
+
+              {/* Mobile Single Compact CTA: Sign In (fits cleanly without overlapping centered logo) */}
+              <button
+                onClick={openLoginModal}
+                className="btnp btnw mobile-only"
+                style={{
+                  height: '32px',
+                  padding: '0 14px',
+                  borderRadius: '9999px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                Sign In
               </button>
             </div>
           )}
