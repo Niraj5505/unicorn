@@ -165,19 +165,22 @@ exports.submitWithdrawal = async (req, res) => {
 // 5. Internal Transfer: Move ROI or Referral earnings into Main Deposit Wallet
 exports.transferToMainWallet = async (req, res) => {
   try {
-    const { sourceWallet, amount } = req.body;
+    const { sourceWallet, fromWallet, amount } = req.body;
     const numAmount = Number(amount);
 
     if (!numAmount || numAmount <= 0) {
       return res.status(400).json({ success: false, message: 'Valid transfer amount is required.' });
     }
 
+    const rawFrom = String(sourceWallet || fromWallet || '').toLowerCase();
+    const source = rawFrom.includes('ref') ? 'referral' : 'roi';
+
     const user = await DB.users.findById(req.user._id);
-    const balanceField = sourceWallet === 'roi' ? 'roiWalletBalance' : 'referralWalletBalance';
+    const balanceField = source === 'roi' ? 'roiWalletBalance' : 'referralWalletBalance';
     const currentBalance = Number(user[balanceField] || 0);
 
     if (currentBalance < numAmount) {
-      return res.status(400).json({ success: false, message: `Insufficient funds in ${sourceWallet.toUpperCase()} wallet.` });
+      return res.status(400).json({ success: false, message: `Insufficient funds in ${source.toUpperCase()} wallet. Available: ₹${currentBalance.toLocaleString('en-IN')}` });
     }
 
     // Deduct source and add to main wallet
@@ -207,6 +210,80 @@ exports.transferToMainWallet = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to execute internal transfer.' });
+  }
+};
+
+// 6. User-to-User Transfer
+exports.transferToUser = async (req, res) => {
+  try {
+    const { recipientId, recipient, amount, remarks } = req.body;
+    const target = (recipientId || recipient || '').trim();
+    const numAmount = Number(amount);
+
+    if (!target || !numAmount || numAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Recipient identifier and valid amount are required.' });
+    }
+
+    const sender = await DB.users.findById(req.user._id);
+    if (Number(sender.mainWalletBalance || 0) < numAmount) {
+      return res.status(400).json({ success: false, message: `Insufficient Main Wallet balance. Available: ₹${Number(sender.mainWalletBalance || 0).toLocaleString('en-IN')}` });
+    }
+
+    const recipientUser = await DB.users.findOne({
+      $or: [
+        { _id: target },
+        { referralCode: target.toUpperCase() },
+        { email: target.toLowerCase() },
+        { phone: target }
+      ]
+    });
+
+    if (!recipientUser) {
+      return res.status(404).json({ success: false, message: `Recipient "${target}" not found.` });
+    }
+
+    if (String(recipientUser._id) === String(sender._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot transfer funds to yourself.' });
+    }
+
+    await DB.users.updateOne({ _id: sender._id }, { $inc: { mainWalletBalance: -numAmount } });
+    await DB.users.updateOne({ _id: recipientUser._id }, { $inc: { mainWalletBalance: numAmount } });
+
+    await DB.transactions.create({
+      userId: sender._id,
+      type: 'transfer',
+      amount: numAmount,
+      amountFormatted: `-₹${numAmount.toLocaleString('en-IN')}`,
+      title: `Transfer to ${recipientUser.name || recipientUser.referralCode}`,
+      subtitle: remarks ? `Note: ${remarks}` : `P2P to ${recipientUser.referralCode}`,
+      status: 'completed'
+    });
+
+    res.json({
+      success: true,
+      message: `Successfully transferred ₹${numAmount.toLocaleString('en-IN')} to ${recipientUser.name}!`,
+      recipient: { name: recipientUser.name, referralCode: recipientUser.referralCode }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to process user transfer.' });
+  }
+};
+
+exports.lookupRecipient = async (req, res) => {
+  try {
+    const clean = (req.params.query || '').trim();
+    const user = await DB.users.findOne({
+      $or: [
+        { _id: clean },
+        { referralCode: clean.toUpperCase() },
+        { email: clean.toLowerCase() },
+        { phone: clean }
+      ]
+    });
+    if (!user) return res.status(404).json({ success: false, message: 'Not found' });
+    res.json({ success: true, user: { name: user.name, referralCode: user.referralCode } });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Lookup error' });
   }
 };
 

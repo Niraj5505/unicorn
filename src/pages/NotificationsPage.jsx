@@ -3,7 +3,20 @@ import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 
 export function NotificationsPage() {
-  const { notifications, setUser, showToast } = useApp();
+  const {
+    notifications,
+    adminNotifications,
+    setNotifications,
+    setAdminNotifications,
+    user,
+    setUser,
+    showToast,
+    navigateTo
+  } = useApp();
+
+  const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'ADMIN'));
+  const activeList = isAdmin ? (adminNotifications || []) : (notifications || []);
+  const setActiveList = isAdmin ? setAdminNotifications : setNotifications;
 
   const getIcon = (type) => {
     switch (type) {
@@ -11,33 +24,76 @@ export function NotificationsPage() {
       case 'roi': return ICONS.invest;
       case 'referral': return ICONS.referral;
       case 'bonus': return ICONS.trip;
-      case 'security': return ICONS.security;
+      case 'security':
+      case 'admin': return ICONS.security;
+      case 'wallet':
+      case 'withdraw': return ICONS.wallet;
       default: return ICONS.bell;
     }
   };
 
   const markAllRead = () => {
-    notifications.forEach(n => { n.unread = false; });
-    setUser(prev => ({ ...prev }));
+    if (setActiveList) {
+      setActiveList(prev => prev.map(n => ({ ...n, unread: false })));
+    } else {
+      activeList.forEach(n => { n.unread = false; });
+      setUser(prev => ({ ...prev }));
+    }
     showToast('All notifications marked as read');
   };
 
   const toggleSingleRead = (id) => {
-    const item = notifications.find(n => n.id === id);
-    if (item) {
-      item.unread = !item.unread;
-      setUser(prev => ({ ...prev }));
+    if (setActiveList) {
+      setActiveList(prev => prev.map(n => n.id === id ? { ...n, unread: !n.unread } : n));
+    } else {
+      const item = activeList.find(n => n.id === id);
+      if (item) {
+        item.unread = !item.unread;
+        setUser(prev => ({ ...prev }));
+      }
     }
   };
 
-  const unreadTotal = notifications.filter(n => n.unread).length;
+  const unreadTotal = activeList.filter(n => n.unread).length;
 
   return (
-    <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 className="num" style={{ margin: 0, fontSize: '32px', fontWeight: 600 }}>
-          Notifications
-        </h1>
+    <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <button
+            type="button"
+            onClick={() => (navigateTo ? navigateTo('home') : window.history.back())}
+            aria-label="Back to dashboard"
+            className="header-back-btn"
+          >
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '32px',
+              height: '32px',
+              borderRadius: '10px',
+              background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+              color: '#ffffff',
+              boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+              flexShrink: 0
+            }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </span>
+          </button>
+          <div>
+            <h1 className="num" style={{ margin: 0, fontSize: '32px', fontWeight: 600 }}>
+              {isAdmin ? 'Admin Operations Alerts' : 'Notifications'}
+            </h1>
+            {isAdmin && (
+              <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--muted)' }}>
+                Live verification queue requests, daily ROI cycle events, and platform security alerts.
+              </p>
+            )}
+          </div>
+        </div>
 
         {unreadTotal > 0 && (
           <button
@@ -52,8 +108,8 @@ export function NotificationsPage() {
 
       {/* Notifications Card matching screen_Notifications_desktop.html */}
       <section className="card" style={{ padding: '8px 24px' }}>
-        {notifications.length > 0 ? (
-          notifications.map((n, idx) => (
+        {activeList.length > 0 ? (
+          activeList.map((n, idx) => (
             <div
               key={n.id || idx}
               onClick={() => toggleSingleRead(n.id)}

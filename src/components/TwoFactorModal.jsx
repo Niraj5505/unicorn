@@ -49,6 +49,9 @@ export function TwoFactorModal() {
       <div style={{
         width: '100%',
         maxWidth: '350px',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
         background: 'var(--surface)',
         border: '1px solid var(--border)',
         borderRadius: '24px',

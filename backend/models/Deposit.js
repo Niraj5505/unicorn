@@ -19,7 +19,7 @@ const depositSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ['UPI', 'USDT (BEP-20)', 'BANK_TRANSFER'],
+    enum: ['UPI', 'INR (UPI)', 'USDT (BEP-20)', 'BANK_TRANSFER', 'INR', 'USDT'],
     required: true
   },
   transactionReference: {

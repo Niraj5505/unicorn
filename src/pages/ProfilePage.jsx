@@ -7,6 +7,10 @@ export function ProfilePage() {
     user,
     theme,
     toggleTheme,
+    currency,
+    toggleCurrency,
+    formatCurrency,
+    updateBankDetails,
     navigateTo,
     web3Connected,
     web3Address,
@@ -17,11 +21,31 @@ export function ProfilePage() {
     showToast,
     openLoginModal,
     logout,
-    submitKyc
+    submitKyc,
+    updateUserProfile,
+    requestEmailChangeOtp,
+    verifyEmailChangeOtp
   } = useApp();
 
   const [activeModal, setActiveModal] = useState(null);
   const [showSecret, setShowSecret] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || ''
+  });
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [otpError, setOtpError] = useState('');
+  const [editingBank, setEditingBank] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    upiId: user?.bankDetails?.upiId || '',
+    bankName: user?.bankDetails?.bankName || '',
+    accountNumber: user?.bankDetails?.accountNumber || '',
+    ifsc: user?.bankDetails?.ifsc || ''
+  });
 
   // KYC Submission form state
   const [kycDocType, setKycDocType] = useState('Aadhaar Card');
@@ -58,6 +82,72 @@ export function ProfilePage() {
   const handleCopy = (text, label) => {
     navigator.clipboard?.writeText(text);
     showToast(`${label} copied to clipboard!`);
+  };
+
+  const isEmailChanged = (profileForm.email || '').trim().toLowerCase() !== (user?.email || '').trim().toLowerCase();
+
+  const handleSendEmailOtp = async () => {
+    const cleanEmail = (profileForm.email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      showToast('Please enter a valid new email address first.', 'error');
+      return;
+    }
+    setSendingOtp(true);
+    setOtpError('');
+    try {
+      if (requestEmailChangeOtp) {
+        await requestEmailChangeOtp(cleanEmail);
+      }
+      setEmailOtpSent(true);
+    } catch (err) {
+      setOtpError(err.message || 'Failed to send verification code.');
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleProfileSave = async (e) => {
+    e.preventDefault();
+    if (!profileForm.email || !profileForm.email.includes('@')) {
+      showToast('Please enter a valid email address.', 'error');
+      return;
+    }
+
+    // If email is changed, enforce OTP step
+    if (isEmailChanged && !emailOtpSent) {
+      await handleSendEmailOtp();
+      return;
+    }
+
+    if (isEmailChanged && (!emailOtp || emailOtp.trim().length < 4)) {
+      showToast('Please enter the 6-digit verification code sent to your new email.', 'error');
+      return;
+    }
+
+    try {
+      await updateUserProfile({
+        name: profileForm.name,
+        email: profileForm.email,
+        phone: profileForm.phone,
+        otp: isEmailChanged ? emailOtp.trim() : undefined
+      });
+      setEditingProfile(false);
+      setEmailOtpSent(false);
+      setEmailOtp('');
+      setOtpError('');
+    } catch (err) {
+      setOtpError(err.message || 'Failed to update email.');
+    }
+  };
+
+  const handleBankSave = (e) => {
+    e.preventDefault();
+    if (!bankForm.upiId && !bankForm.accountNumber) {
+      showToast('Please enter a UPI ID or Bank Account Number', 'error');
+      return;
+    }
+    updateBankDetails(bankForm);
+    setEditingBank(false);
   };
 
   return (
@@ -116,15 +206,18 @@ export function ProfilePage() {
 
       {/* Main Action Items List Card */}
       <section className="card" style={{ padding: 0 }}>
-        {/* Withdraw Item */}
+        {/* Profile Details Item */}
         <button
           className="item"
-          onClick={() => navigateTo('withdraw')}
+          onClick={() => setActiveModal('profile_details')}
         >
           <svg className="ic" viewBox="0 0 24 24" style={{ color: 'var(--accent-text)' }}>
-            <path d="M12 20V8m0 0l-4 4m4-4l4 4M5 4h14" />
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
           </svg>
-          <span style={{ flex: 1 }}>Withdraw</span>
+          <span style={{ flex: 1, fontWeight: 600 }}>Profile details</span>
+          <span style={{ fontSize: '12px', color: 'var(--muted)', marginRight: '6px' }}>
+            {user.email || user.name}
+          </span>
           <svg className="ic" viewBox="0 0 24 24" style={{ color: 'var(--muted)', width: '18px', height: '18px' }}>
             <path d="M9 6l6 6-6 6" />
           </svg>
@@ -200,19 +293,6 @@ export function ProfilePage() {
           </svg>
         </button>
 
-        {/* Settings */}
-        <button
-          className="item"
-          onClick={() => setActiveModal('settings')}
-        >
-          <svg className="ic" viewBox="0 0 24 24" style={{ color: 'var(--accent-text)' }}>
-            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" />
-          </svg>
-          <span style={{ flex: 1 }}>Settings</span>
-          <svg className="ic" viewBox="0 0 24 24" style={{ color: 'var(--muted)', width: '18px', height: '18px' }}>
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
       </section>
 
       {/* Log Out Button */}
@@ -243,26 +323,41 @@ export function ProfilePage() {
       {/* Statement Modal */}
       {activeModal === 'statement' && (
         <div onClick={() => setActiveModal(null)} style={modalBackdropStyle}>
-          <div onClick={e => e.stopPropagation()} className="card" style={modalContentStyle}>
+          <div onClick={e => e.stopPropagation()} className="card" style={{ ...modalContentStyle, maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={modalHeaderStyle}>
               <h3 style={{ margin: 0, fontSize: '18px' }}>Account Statement</h3>
-              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)' }}>✕</button>
+              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
             </div>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
-              Recent statement summary for Investor ID: <strong>{user.id}</strong>
+              Recent statement summary for Investor ID: <strong>{user?.id || user?._id || 'Active Investor'}</strong>
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}>
-              {transactions.slice(0, 5).map(tx => (
-                <div key={tx.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-                  <div>
-                    <strong>{tx.title}</strong>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>{tx.date}</div>
-                  </div>
-                  <div className="num" style={{ fontWeight: 600, color: tx.amount.startsWith('+') ? 'var(--pos)' : 'var(--text)' }}>
-                    {tx.amount}
-                  </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
+              {(transactions || []).length === 0 ? (
+                <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: '13px' }}>
+                  No statement transactions found yet.
                 </div>
-              ))}
+              ) : (
+                transactions.slice(0, 10).map((tx, idx) => {
+                  const txAmtStr = String(tx.amountFormatted || tx.amount || '0');
+                  const isPositive = txAmtStr.startsWith('+') || tx.type === 'deposit' || tx.type === 'roi' || tx.type === 'referral';
+                  const rawAmt = Number(tx.amount || 0) || Number(txAmtStr.replace(/[₹$,+\-]/g, '')) || 0;
+                  const displayAmt = `${isPositive ? '+' : '-'}${formatCurrency(rawAmt)}`;
+                  const title = tx.title || (tx.type === 'roi' ? 'Daily 0.45% ROI' : tx.type === 'deposit' ? 'Inbound Deposit' : tx.type === 'withdraw' ? 'Payout Withdrawal' : 'Transaction');
+                  const dateStr = tx.date || (tx.createdAt ? new Date(tx.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Recent');
+
+                  return (
+                    <div key={tx.id || tx._id || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <strong style={{ color: 'var(--text)' }}>{title}</strong>
+                        <div style={{ fontSize: '11px', color: 'var(--muted)' }}>{dateStr}</div>
+                      </div>
+                      <div className="num" style={{ fontWeight: 600, color: isPositive ? 'var(--pos)' : 'var(--text)' }}>
+                        {displayAmt}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
             <button
               onClick={() => {
@@ -270,7 +365,7 @@ export function ProfilePage() {
                 setActiveModal(null);
               }}
               className="btnp btnw"
-              style={{ width: '100%', height: '46px', fontSize: '14px' }}
+              style={{ width: '100%', height: '46px', fontSize: '14px', marginTop: '6px' }}
             >
               Export Statement (PDF)
             </button>
@@ -281,10 +376,10 @@ export function ProfilePage() {
       {/* Security & 2FA Modal */}
       {activeModal === 'security' && (
         <div onClick={() => setActiveModal(null)} style={modalBackdropStyle}>
-          <div onClick={e => e.stopPropagation()} className="card" style={modalContentStyle}>
+          <div onClick={e => e.stopPropagation()} className="card" style={{ ...modalContentStyle, maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={modalHeaderStyle}>
               <h3 style={{ margin: 0, fontSize: '18px' }}>Two-Factor Security (2FA)</h3>
-              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)' }}>✕</button>
+              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'rgba(94, 224, 168, 0.12)', borderRadius: '12px' }}>
               <span style={{ color: 'var(--pos)', fontSize: '16px' }}>✓</span>
@@ -293,15 +388,48 @@ export function ProfilePage() {
             <div style={{ fontSize: '13px', color: 'var(--muted)', lineHeight: 1.5 }}>
               Two-Factor Authentication is strictly mandatory for all withdrawal requests to protect your capital and ensure maximum security.
             </div>
+
+            {/* QR Code Container */}
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '16px',
+              background: 'var(--surface2)',
+              borderRadius: '16px',
+              border: '1px solid var(--border)'
+            }}>
+              <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: 500 }}>
+                Scan QR with Google Authenticator
+              </span>
+              <div style={{
+                padding: '10px',
+                background: '#ffffff',
+                borderRadius: '12px',
+                display: 'inline-flex',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)'
+              }}>
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`otpauth://totp/Unicorn:${user?.email || 'user@unicorn.vip'}?secret=${user?.twoFactorSecret || 'JBSWY3DPEHPK3PXP'}&issuer=Unicorn`)}`}
+                  alt="Google Authenticator 2FA QR Code"
+                  style={{ width: '150px', height: '150px', display: 'block' }}
+                />
+              </div>
+              <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                Or enter the secret key manually below
+              </span>
+            </div>
+
             <div style={{ background: 'var(--surface2)', padding: '12px', borderRadius: '10px', fontSize: '13px' }}>
               <div style={{ color: 'var(--muted)', fontSize: '11px', marginBottom: '4px' }}>SECRET KEY:</div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="num" style={{ fontWeight: 600 }}>
-                  {showSecret ? 'JBSWY3DPEHPK3PXP' : '•••• •••• •••• ••••'}
+                  {showSecret ? (user?.twoFactorSecret || 'JBSWY3DPEHPK3PXP') : '•••• •••• •••• ••••'}
                 </span>
                 <button
                   onClick={() => setShowSecret(!showSecret)}
-                  style={{ fontSize: '12px', color: 'var(--accent-text)', fontWeight: 600 }}
+                  style={{ fontSize: '12px', color: 'var(--accent-text)', fontWeight: 600, background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                   {showSecret ? 'Hide' : 'Reveal'}
                 </button>
@@ -460,14 +588,18 @@ export function ProfilePage() {
               <h3 style={{ margin: 0, fontSize: '18px' }}>Achiever Travel Passes</h3>
               <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)' }}>✕</button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
-              {achieverBonuses.map(trip => (
-                <div key={trip.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-                  <div>
-                    <strong>{trip.destination}</strong>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Target: {trip.directTarget}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }}>
+              {achieverBonuses.map((trip, idx) => (
+                <div key={trip.target || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', background: 'var(--surface2)', borderRadius: '12px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                    <strong style={{ fontSize: '14px', color: 'var(--text)' }}>
+                      {trip.reward || trip.destination}
+                    </strong>
+                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                      Target: {trip.targetLabel || trip.directTarget}
+                    </span>
                   </div>
-                  <span className="num" style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', background: trip.unlocked ? 'rgba(94, 224, 168, 0.15)' : 'var(--surface3)', color: trip.unlocked ? 'var(--pos)' : 'var(--muted)' }}>
+                  <span className="num" style={{ fontSize: '12px', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', background: trip.unlocked ? 'rgba(94, 224, 168, 0.15)' : 'var(--surface3)', color: trip.unlocked ? 'var(--pos)' : 'var(--muted)', flexShrink: 0 }}>
                     {trip.unlocked ? 'Unlocked ✓' : 'In Progress'}
                   </span>
                 </div>
@@ -521,15 +653,412 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Profile Details Modal */}
+      {activeModal === 'profile_details' && (
+        <div onClick={() => setActiveModal(null)} style={modalBackdropStyle}>
+          <div onClick={e => e.stopPropagation()} className="card" style={{ ...modalContentStyle, maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={modalHeaderStyle}>
+              <h3 style={{ margin: 0, fontSize: '18px' }}>Profile Details</h3>
+              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
+            </div>
+
+            {/* User Overview */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '14px',
+              padding: '16px',
+              background: 'var(--surface2)',
+              borderRadius: '16px',
+              border: '1px solid var(--border)'
+            }}>
+              <div style={{
+                width: '54px',
+                height: '54px',
+                borderRadius: '50%',
+                background: 'var(--grad)',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: '22px',
+                flexShrink: 0
+              }}>
+                {user.initials || 'U'}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h4 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--text)' }}>{user.name}</h4>
+                <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
+                  Member ID: <span className="num">{user.id}</span>
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--pos)', fontWeight: 600, marginTop: '2px' }}>
+                  ● {user.rank || 'Starter Unicorn'} · Active
+                </div>
+              </div>
+            </div>
+
+            {/* Account Information Card with Edit Capability */}
+            <div style={{
+              padding: '16px',
+              background: 'var(--surface2)',
+              borderRadius: '14px',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '14px' }}>Contact &amp; Account Details</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!editingProfile) {
+                      setProfileForm({
+                        name: user?.name || '',
+                        email: user?.email || '',
+                        phone: user?.phone || ''
+                      });
+                    }
+                    setEmailOtp('');
+                    setEmailOtpSent(false);
+                    setOtpError('');
+                    setEditingProfile(!editingProfile);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    whiteSpace: 'nowrap',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: editingProfile ? '#ef4444' : 'var(--accent-text)',
+                    background: editingProfile ? 'rgba(239, 68, 68, 0.12)' : 'linear-gradient(135deg, rgba(181, 92, 169, 0.14), rgba(138, 112, 214, 0.14))',
+                    border: editingProfile ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(181, 92, 169, 0.38)',
+                    borderRadius: '10px',
+                    padding: '6px 14px',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 10px rgba(181, 92, 169, 0.22)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 6px rgba(0, 0, 0, 0.08)';
+                  }}
+                >
+                  <span style={{ fontSize: '11px' }}>{editingProfile ? '✕' : '✏️'}</span>
+                  <span>{editingProfile ? 'Cancel' : 'Edit Details'}</span>
+                </button>
+              </div>
+
+              {editingProfile ? (
+                <form onSubmit={handleProfileSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div>
+                    <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Full Name</label>
+                    <input
+                      type="text"
+                      value={profileForm.name}
+                      onChange={e => setProfileForm(prev => ({ ...prev, name: e.target.value }))}
+                      placeholder="Your full name"
+                      style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block' }}>Email Address</label>
+                      {isEmailChanged && (
+                        <span style={{ fontSize: '10px', color: 'var(--accent-text)', fontWeight: 600 }}>OTP Required for change</span>
+                      )}
+                    </div>
+                    <input
+                      type="email"
+                      value={profileForm.email}
+                      onChange={e => {
+                        setProfileForm(prev => ({ ...prev, email: e.target.value }));
+                        setEmailOtpSent(false);
+                        setEmailOtp('');
+                        setOtpError('');
+                      }}
+                      placeholder="e.g. user@unicorn.io"
+                      required
+                      style={{
+                        width: '100%',
+                        height: '40px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        background: 'var(--bg)',
+                        border: isEmailChanged ? '1px solid var(--accent-text)' : '1px solid var(--border)',
+                        color: 'var(--text)',
+                        fontSize: '13px'
+                      }}
+                    />
+                  </div>
+
+                  {/* Email Change OTP Security Verification Box */}
+                  {isEmailChanged && (
+                    <div style={{
+                      background: 'rgba(181, 92, 169, 0.12)',
+                      border: '1px solid rgba(181, 92, 169, 0.35)',
+                      borderRadius: '10px',
+                      padding: '12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)' }}>
+                          🔒 Email Verification (OTP)
+                        </span>
+                        {!emailOtpSent && (
+                          <button
+                            type="button"
+                            onClick={handleSendEmailOtp}
+                            disabled={sendingOtp}
+                            style={{
+                              fontSize: '11px',
+                              background: 'var(--primary)',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: '6px',
+                              padding: '4px 10px',
+                              cursor: 'pointer',
+                              fontWeight: 600
+                            }}
+                          >
+                            {sendingOtp ? 'Sending...' : 'Send OTP'}
+                          </button>
+                        )}
+                      </div>
+
+                      {emailOtpSent ? (
+                        <>
+                          <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                            Enter the 6-digit OTP code sent to <strong>{profileForm.email}</strong>:
+                          </span>
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            <input
+                              type="text"
+                              maxLength={6}
+                              placeholder="6-digit OTP"
+                              value={emailOtp}
+                              onChange={e => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                              autoFocus
+                              style={{
+                                flex: 1,
+                                height: '38px',
+                                padding: '0 12px',
+                                borderRadius: '8px',
+                                background: 'var(--bg)',
+                                border: '1px solid var(--accent-text)',
+                                color: 'var(--text)',
+                                fontSize: '16px',
+                                letterSpacing: '4px',
+                                textAlign: 'center',
+                                fontWeight: 700
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSendEmailOtp}
+                              disabled={sendingOtp}
+                              style={{
+                                height: '38px',
+                                padding: '0 12px',
+                                background: 'transparent',
+                                border: '1px solid var(--border)',
+                                borderRadius: '8px',
+                                color: 'var(--accent-text)',
+                                fontSize: '11px',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {sendingOtp ? 'Sending...' : 'Resend'}
+                            </button>
+                          </div>
+                          {otpError && (
+                            <span style={{ fontSize: '11px', color: 'var(--neg)' }}>{otpError}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                          To change your registered email, a 6-digit verification code will be sent to your new email.
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Phone Number</label>
+                    <input
+                      type="tel"
+                      value={profileForm.phone}
+                      onChange={e => setProfileForm(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="e.g. +91 9876543210"
+                      style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                    />
+                  </div>
+                  <button type="submit" className="btnp btnw" style={{ height: '40px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer', marginTop: '4px' }}>
+                    {isEmailChanged
+                      ? (emailOtpSent ? 'Verify OTP & Confirm Email Change' : 'Send OTP & Save Details')
+                      : 'Save Contact Details'}
+                  </button>
+                </form>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                    <span style={{ color: 'var(--muted)', flexShrink: 0 }}>Email Address</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text)', textAlign: 'right', wordBreak: 'break-all' }}>{user.email || '—'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ color: 'var(--muted)', flexShrink: 0 }}>Phone Number</span>
+                    <span className="num" style={{ fontWeight: 600, color: 'var(--text)' }}>{user.phone || 'Not set'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ color: 'var(--muted)', flexShrink: 0 }}>Sponsor / Referrer</span>
+                    <span className="num" style={{ fontWeight: 600, color: 'var(--accent-text)' }}>{user.sponsorCode || user.sponsor || 'None'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ color: 'var(--muted)', flexShrink: 0 }}>Referral Code</span>
+                    <span className="num" style={{ fontWeight: 600, color: 'var(--text)' }}>{user.referralCode || user.id}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ color: 'var(--muted)', flexShrink: 0 }}>KYC Status</span>
+                    <span style={{ fontWeight: 600, color: user.kycStatus === 'VERIFIED' ? 'var(--pos)' : '#F59E0B' }}>
+                      {user.kycStatus === 'VERIFIED' ? 'Verified ✓' : 'Not Verified ⚠️'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Payout & Banking Details Section */}
+            <div style={{
+              padding: '16px',
+              background: 'var(--surface2)',
+              borderRadius: '14px',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '14px' }}>Bank &amp; UPI Payout Details</strong>
+                <button
+                  type="button"
+                  onClick={() => setEditingBank(!editingBank)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    whiteSpace: 'nowrap',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: editingBank ? '#ef4444' : 'var(--accent-text)',
+                    background: editingBank ? 'rgba(239, 68, 68, 0.12)' : 'linear-gradient(135deg, rgba(181, 92, 169, 0.14), rgba(138, 112, 214, 0.14))',
+                    border: editingBank ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(181, 92, 169, 0.38)',
+                    borderRadius: '10px',
+                    padding: '6px 14px',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 10px rgba(181, 92, 169, 0.22)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 6px rgba(0, 0, 0, 0.08)';
+                  }}
+                >
+                  <span style={{ fontSize: '11px' }}>{editingBank ? '✕' : '✏️'}</span>
+                  <span>{editingBank ? 'Cancel' : 'Edit Details'}</span>
+                </button>
+              </div>
+
+              {editingBank ? (
+                <form onSubmit={handleBankSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <input
+                    type="text"
+                    value={bankForm.upiId}
+                    onChange={e => setBankForm(prev => ({ ...prev, upiId: e.target.value }))}
+                    placeholder="UPI ID (e.g. name@bank)"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <input
+                    type="text"
+                    value={bankForm.bankName}
+                    onChange={e => setBankForm(prev => ({ ...prev, bankName: e.target.value }))}
+                    placeholder="Bank Name (e.g. HDFC Bank)"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <input
+                    type="text"
+                    value={bankForm.accountNumber}
+                    onChange={e => setBankForm(prev => ({ ...prev, accountNumber: e.target.value }))}
+                    placeholder="Account Number"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <input
+                    type="text"
+                    value={bankForm.ifsc}
+                    onChange={e => setBankForm(prev => ({ ...prev, ifsc: e.target.value }))}
+                    placeholder="IFSC Code"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <button type="submit" className="btnp btnw" style={{ height: '40px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer' }}>
+                    Save Payout Details
+                  </button>
+                </form>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--muted)' }}>UPI ID:</span>
+                    <span style={{ fontWeight: 600 }}>{user?.bankDetails?.upiId || 'Not set'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--muted)' }}>Bank Name:</span>
+                    <span style={{ fontWeight: 600 }}>{user?.bankDetails?.bankName || 'Not set'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--muted)' }}>Account No:</span>
+                    <span className="num" style={{ fontWeight: 600 }}>
+                      {user?.bankDetails?.accountNumber ? '•••• ' + String(user.bankDetails.accountNumber).slice(-4) : 'Not set'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--muted)' }}>IFSC:</span>
+                    <span className="num" style={{ fontWeight: 600 }}>{user?.bankDetails?.ifsc || 'Not set'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => setActiveModal(null)}
+              className="btnp btnw"
+              style={{ width: '100%', height: '44px', fontSize: '14px', marginTop: '6px' }}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Settings Modal */}
       {activeModal === 'settings' && (
         <div onClick={() => setActiveModal(null)} style={modalBackdropStyle}>
-          <div onClick={e => e.stopPropagation()} className="card" style={modalContentStyle}>
+          <div onClick={e => e.stopPropagation()} className="card" style={{ ...modalContentStyle, maxWidth: '440px' }}>
             <div style={modalHeaderStyle}>
               <h3 style={{ margin: 0, fontSize: '18px' }}>Platform Settings</h3>
-              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)' }}>✕</button>
+              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--divider)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--divider)' }}>
               <div>
                 <strong style={{ display: 'block', fontSize: '14px' }}>Appearance Mode</strong>
                 <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Current: {theme === 'dark' ? 'Dark' : 'Light'}</span>
@@ -537,17 +1066,36 @@ export function ProfilePage() {
               <button
                 onClick={toggleTheme}
                 className="chip on"
-                style={{ padding: '6px 14px', fontSize: '13px' }}
+                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
               >
                 {theme === 'dark' ? 'Switch to Light ☀️' : 'Switch to Dark 🌙'}
               </button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--divider)' }}>
               <div>
                 <strong style={{ display: 'block', fontSize: '14px' }}>Currency Display</strong>
-                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>INR (₹) / USDT (BEP-20)</span>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Current: {currency === 'USD' ? 'USD ($)' : 'INR (₹)'}</span>
               </div>
-              <span className="num" style={{ fontWeight: 600, fontSize: '13px' }}>1 USDT = ₹92</span>
+              <button
+                onClick={toggleCurrency}
+                className="chip on"
+                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
+              >
+                Switch to {currency === 'USD' ? 'INR (₹)' : 'USD ($)'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' }}>
+              <div>
+                <strong style={{ display: 'block', fontSize: '14px' }}>Security &amp; 2FA</strong>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Withdrawal protection active</span>
+              </div>
+              <button
+                onClick={() => setActiveModal('security')}
+                className="chip on"
+                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
+              >
+                View 2FA
+              </button>
             </div>
             <button
               onClick={() => setActiveModal(null)}

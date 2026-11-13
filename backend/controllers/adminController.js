@@ -52,9 +52,37 @@ exports.getAdminMetrics = async (req, res, next) => {
 exports.getAllUsers = async (req, res, next) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
+    const userIds = users.map(u => u._id);
+    const Wallet = require('../models/Wallet');
+    const Investment = require('../models/Investment');
+    const [wallets, investments] = await Promise.all([
+      Wallet.find({ userId: { $in: userIds }, type: { $in: ['MAIN', 'main'] } }),
+      Investment.find({ userId: { $in: userIds }, status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] } })
+    ]);
+
+    const walletMap = {};
+    wallets.forEach(w => {
+      walletMap[w.userId.toString()] = Number(w.balance || w.balanceINR || 0);
+    });
+
+    const investmentMap = {};
+    investments.forEach(inv => {
+      const uId = inv.userId.toString();
+      investmentMap[uId] = (investmentMap[uId] || 0) + (Number(inv.amount) || 0);
+    });
+
+    const enrichedUsers = users.map(u => {
+      const uObj = u.toObject();
+      const investedFromInvs = investmentMap[u._id.toString()] || 0;
+      uObj.mainWalletBalance = walletMap[u._id.toString()] || 0;
+      uObj.activeInvestedAmount = Math.max(Number(u.activeInvestedAmount || 0), investedFromInvs);
+      uObj.isReferralActivated = Boolean(u.isReferralActivated || uObj.activeInvestedAmount > 0);
+      return uObj;
+    });
+
     res.json({
       success: true,
-      users
+      users: enrichedUsers
     });
   } catch (error) {
     next(error);
@@ -104,17 +132,21 @@ exports.approveKyc = async (req, res, next) => {
     user.kycVerifiedAt = new Date();
     await user.save();
 
-    await AuditLog.create({
-      performedBy: req.user._id,
-      action: 'APPROVE_KYC',
-      entityType: 'User',
-      entityId: user._id,
-      details: {
-        documentType: user.kycDocumentType,
-        documentId: user.kycDocumentId,
-        notes: notes || 'Approved by Admin'
-      }
-    });
+    try {
+      await AuditLog.create({
+        performedBy: req.user._id,
+        action: 'APPROVE_KYC',
+        entityType: 'User',
+        entityId: user._id,
+        details: {
+          documentType: user.kycDocumentType,
+          documentId: user.kycDocumentId,
+          notes: notes || 'Approved by Admin'
+        }
+      });
+    } catch (auditErr) {
+      console.warn('AuditLog creation notice:', auditErr.message);
+    }
 
     res.json({
       success: true,
@@ -136,17 +168,21 @@ exports.rejectKyc = async (req, res, next) => {
     user.kycVerified = false;
     await user.save();
 
-    await AuditLog.create({
-      performedBy: req.user._id,
-      action: 'REJECT_KYC',
-      entityType: 'User',
-      entityId: user._id,
-      details: {
-        documentType: user.kycDocumentType,
-        documentId: user.kycDocumentId,
-        reason: reason || 'Rejected by Admin'
-      }
-    });
+    try {
+      await AuditLog.create({
+        performedBy: req.user._id,
+        action: 'REJECT_KYC',
+        entityType: 'User',
+        entityId: user._id,
+        details: {
+          documentType: user.kycDocumentType,
+          documentId: user.kycDocumentId,
+          reason: reason || 'Rejected by Admin'
+        }
+      });
+    } catch (auditErr) {
+      console.warn('AuditLog creation notice:', auditErr.message);
+    }
 
     res.json({
       success: true,

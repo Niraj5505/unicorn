@@ -18,6 +18,7 @@ const Rank = require('./Rank');
 const AchieverBonus = require('./AchieverBonus');
 const PlatformSettings = require('./PlatformSettings');
 const AuditLog = require('./AuditLog');
+const EmailOtp = require('./EmailOtp');
 
 module.exports = {
   User,
@@ -39,6 +40,7 @@ module.exports = {
   Rank,
   AchieverBonus,
   PlatformSettings,
-  AuditLog
+  AuditLog,
+  EmailOtp
 };
 

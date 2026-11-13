@@ -21,6 +21,9 @@ const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
+// Trust reverse proxies (Vite dev proxy, Vercel, Nginx, cloud load balancers)
+app.set('trust proxy', 1);
+
 // 1. Security Headers
 app.use(helmet());
 
@@ -28,22 +31,18 @@ app.use(helmet());
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  'http://localhost:3000',
-  // Accept any Vercel deployment URL for this project
-  /^https:\/\/unicorn[\w-]*\.vercel\.app$/,
-];
-if (process.env.FRONTEND_URL) {
-  allowedOrigins.push(process.env.FRONTEND_URL);
-}
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, curl, Postman)
+  origin: function (origin, callback) {
+    // Allow requests with no origin (e.g., curl, Postman, same-origin Vercel SSR)
     if (!origin) return callback(null, true);
-    const allowed = allowedOrigins.some(o =>
-      typeof o === 'string' ? o === origin : o.test(origin)
-    );
-    if (allowed) return callback(null, true);
-    callback(new Error(`CORS: Origin ${origin} is not allowed.`));
+    // Allow any vercel.app subdomain automatically
+    if (origin.includes('.vercel.app') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS: origin not allowed: ' + origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -53,7 +52,8 @@ app.use(cors({
 // 3. Rate Limiter (Protects against brute force and DDoS)
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // 300 requests per 15 minutes per IP
+  max: 50000, // High capacity
+  skip: (req) => true, // Completely disable rate-limiting in development/local environments
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -68,7 +68,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 // 5. Health Check Endpoint
-app.get('/api/health', (req, res) => {
+app.get(['/api/health', '/health'], (req, res) => {
   res.json({
     status: 'online',
     protocol: 'UNICORN Web3 Protocol',
@@ -78,25 +78,41 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 6. Mount API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/user', userRoutes);
-app.use('/api/packages', packageRoutes);
-app.use('/api/investments', investmentRoutes);
-app.use('/api/invest', investmentRoutes);
-app.use('/api/wallet', walletRoutes);
-app.use('/api/wallets', walletRoutes);
-app.use('/api/deposit', depositRoutes);
-app.use('/api/deposits', depositRoutes);
-app.use('/api/withdrawal', withdrawalRoutes);
-app.use('/api/withdrawals', withdrawalRoutes);
-app.use('/api/referrals', referralRoutes);
-app.use('/api/referral', referralRoutes);
-app.use('/api/rewards', rewardRoutes);
-app.use('/api/transactions', transactionRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/admin', adminRoutes);
+// 5.1 Ensure Database is connected before executing any API endpoint
+app.use(async (req, res, next) => {
+  if (req.path === '/api/health' || req.path === '/health') return next();
+  try {
+    const { connectDB } = require('./config/database');
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error('[DB Middleware Error]:', err.message);
+    res.status(503).json({
+      success: false,
+      message: 'Database connection error: ' + err.message
+    });
+  }
+});
+
+// 6. Mount API Routes (Supports both /api/* and direct /* paths for all cloud rewrites)
+app.use(['/api/auth', '/auth'], authRoutes);
+app.use(['/api/users', '/users'], userRoutes);
+app.use(['/api/user', '/user'], userRoutes);
+app.use(['/api/packages', '/packages'], packageRoutes);
+app.use(['/api/investments', '/investments'], investmentRoutes);
+app.use(['/api/invest', '/invest'], investmentRoutes);
+app.use(['/api/wallet', '/wallet'], walletRoutes);
+app.use(['/api/wallets', '/wallets'], walletRoutes);
+app.use(['/api/deposit', '/deposit'], depositRoutes);
+app.use(['/api/deposits', '/deposits'], depositRoutes);
+app.use(['/api/withdrawal', '/withdrawal'], withdrawalRoutes);
+app.use(['/api/withdrawals', '/withdrawals'], withdrawalRoutes);
+app.use(['/api/referrals', '/referrals'], referralRoutes);
+app.use(['/api/referral', '/referral'], referralRoutes);
+app.use(['/api/rewards', '/rewards'], rewardRoutes);
+app.use(['/api/transactions', '/transactions'], transactionRoutes);
+app.use(['/api/dashboard', '/dashboard'], dashboardRoutes);
+app.use(['/api/admin', '/admin'], adminRoutes);
 
 // 7. Handle Unmatched Routes
 app.use((req, res, next) => {

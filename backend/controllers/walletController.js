@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const User = require('../models/User');
 const ledgerService = require('../services/ledgerService');
 const Wallet = require('../models/Wallet');
 const Transaction = require('../models/Transaction');
@@ -103,36 +105,44 @@ exports.getWalletTransactions = async (req, res, next) => {
   }
 };
 
-// 5. Transfer between Wallets (ROI/Referral -> Main)
+// 5. Transfer between Wallets (ROI/Referral -> Main or Referral -> ROI)
 exports.transferToMainWallet = async (req, res, next) => {
   try {
-    const { fromWallet, amount } = req.body;
+    const { fromWallet, sourceWallet, toWallet, amount } = req.body;
     const numAmount = Number(amount);
 
     if (!numAmount || numAmount <= 0) {
-      return next(new ApiError(400, 'Please enter a valid transfer amount.'));
+      return next(new ApiError(400, 'Please enter a valid transfer amount greater than 0.'));
     }
 
-    if (!['roi', 'referral', 'ROI', 'REFERRAL'].includes(fromWallet)) {
+    const rawFrom = String(fromWallet || sourceWallet || '').toLowerCase();
+    const source = rawFrom.includes('ref') ? 'referral' : rawFrom.includes('roi') ? 'roi' : '';
+
+    if (!source) {
       return next(new ApiError(400, 'Source wallet must be ROI or Referral wallet.'));
     }
 
-    const source = fromWallet.toLowerCase();
+    const rawTo = String(toWallet || 'main').toLowerCase();
+    const target = rawTo.includes('roi') ? 'roi' : 'main';
 
-    // Debit source wallet
+    if (source === target) {
+      return next(new ApiError(400, 'Source and destination wallets must be different.'));
+    }
+
+    // Debit source wallet (enforces strict overdraft check in ledgerService)
     await ledgerService.debit({
       userId: req.user._id,
       walletType: source,
       amount: numAmount,
       type: 'transfer',
-      description: `Transfer to Main Wallet`,
+      description: `Transfer to ${target.toUpperCase()} Wallet`,
       subtitle: `From ${source.toUpperCase()} Wallet (0% Gas Fee)`
     });
 
-    // Credit Main Wallet
+    // Credit Target Wallet
     await ledgerService.credit({
       userId: req.user._id,
-      walletType: 'main',
+      walletType: target,
       amount: numAmount,
       type: 'transfer',
       description: `Internal Transfer In`,
@@ -141,10 +151,112 @@ exports.transferToMainWallet = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Successfully transferred ₹${numAmount.toLocaleString('en-IN')} to Main Wallet! Ready to invest.`
+      message: `Successfully transferred ₹${numAmount.toLocaleString('en-IN')} to ${target.toUpperCase()} Wallet!`
     });
   } catch (error) {
     next(error);
+  }
+};
+
+// 6. Peer-to-Peer Transfer: Send Main Wallet funds to another user by User ID, Referral Code, or Email
+exports.transferToUser = async (req, res, next) => {
+  try {
+    const { recipientId, recipient, amount, remarks } = req.body;
+    const targetQuery = (recipientId || recipient || '').trim();
+    const numAmount = Math.round(Number(amount));
+
+    if (!targetQuery) {
+      return next(new ApiError(400, 'Recipient User ID, Referral Code, or Email is required.'));
+    }
+
+    if (!numAmount || numAmount <= 0) {
+      return next(new ApiError(400, 'Please enter a valid transfer amount greater than ₹0.'));
+    }
+
+    // Lookup recipient user
+    const recipientUser = await User.findOne({
+      $or: [
+        { _id: mongoose.isValidObjectId(targetQuery) ? targetQuery : null },
+        { referralCode: targetQuery.toUpperCase() },
+        { email: targetQuery.toLowerCase() },
+        { phone: targetQuery }
+      ]
+    });
+
+    if (!recipientUser) {
+      return next(new ApiError(404, `Recipient "${targetQuery}" not found on UNICORN platform.`));
+    }
+
+    if (String(recipientUser._id) === String(req.user._id)) {
+      return next(new ApiError(400, 'You cannot transfer funds to yourself.'));
+    }
+
+    // Debit sender's MAIN wallet (strictly checks available balance)
+    await ledgerService.debit({
+      userId: req.user._id,
+      walletType: 'MAIN',
+      amount: numAmount,
+      type: 'transfer',
+      description: `Transfer to ${recipientUser.name || recipientUser.referralCode} (${recipientUser.referralCode})`,
+      subtitle: remarks ? `Note: ${remarks}` : `P2P Transfer to ${recipientUser.referralCode}`
+    });
+
+    // Credit recipient's MAIN wallet
+    await ledgerService.credit({
+      userId: recipientUser._id,
+      walletType: 'MAIN',
+      amount: numAmount,
+      type: 'transfer',
+      description: `Transfer from ${req.user.name || req.user.referralCode} (${req.user.referralCode})`,
+      subtitle: remarks ? `Note: ${remarks}` : `P2P Transfer from ${req.user.referralCode}`
+    });
+
+    res.json({
+      success: true,
+      message: `Successfully transferred ₹${numAmount.toLocaleString('en-IN')} to ${recipientUser.name} (${recipientUser.referralCode})!`,
+      recipient: {
+        id: recipientUser._id,
+        name: recipientUser.name,
+        referralCode: recipientUser.referralCode
+      },
+      amount: numAmount
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 7. Lookup recipient details for P2P preview
+exports.lookupRecipient = async (req, res, next) => {
+  try {
+    const { query } = req.params;
+    const clean = (query || '').trim();
+    if (!clean) return res.json({ success: false, user: null });
+
+    const recipient = await User.findOne({
+      $or: [
+        { _id: mongoose.isValidObjectId(clean) ? clean : null },
+        { referralCode: clean.toUpperCase() },
+        { email: clean.toLowerCase() },
+        { phone: clean }
+      ]
+    }).select('name referralCode email rank');
+
+    if (!recipient) {
+      return res.status(404).json({ success: false, message: 'Recipient not found' });
+    }
+
+    res.json({
+      success: true,
+      user: {
+        id: recipient._id,
+        name: recipient.name,
+        referralCode: recipient.referralCode,
+        rank: recipient.rank
+      }
+    });
+  } catch (err) {
+    next(err);
   }
 };
 

@@ -1,9 +1,10 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
+const EmailOtp = require('../models/EmailOtp');
 const { generateAccessToken, generateRefreshToken } = require('../utils/generateToken');
 const ApiError = require('../utils/ApiError');
-const { sendPasswordResetEmail } = require('../services/emailService');
+const { sendPasswordResetEmail, sendEmailVerificationOtp } = require('../services/emailService');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { ethers } = require('ethers');
@@ -14,20 +15,210 @@ function generateReferralCode(name) {
   return `${clean}${rand}`;
 }
 
-// 1. Register User
+async function getUserBalances(userId) {
+  try {
+    const wallets = await Wallet.find({ userId });
+    const mainWallet = wallets.find(w => w.type === 'MAIN' || w.type === 'main');
+    const roiWallet = wallets.find(w => w.type === 'ROI' || w.type === 'roi');
+    const referralWallet = wallets.find(w => w.type === 'REFERRAL' || w.type === 'referral');
+    return {
+      mainWalletBalance: mainWallet ? Number(mainWallet.balance || mainWallet.balanceINR || 0) : 0,
+      roiWalletBalance: roiWallet ? Number(roiWallet.balance || roiWallet.balanceINR || 0) : 0,
+      referralWalletBalance: referralWallet ? Number(referralWallet.balance || referralWallet.balanceINR || 0) : 0
+    };
+  } catch (e) {
+    return { mainWalletBalance: 0, roiWalletBalance: 0, referralWalletBalance: 0 };
+  }
+}
+
+async function getUserInvestmentStats(user) {
+  try {
+    const Investment = require('../models/Investment');
+    const activeInvestments = await Investment.find({
+      userId: user._id,
+      status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] }
+    }).sort({ createdAt: -1 });
+
+    const totalFromInvestments = activeInvestments.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+    const activeInvestedAmount = Math.max(Number(user.activeInvestedAmount || 0), totalFromInvestments);
+    const isReferralActivated = Boolean(user.isReferralActivated || activeInvestedAmount > 0 || activeInvestments.length > 0);
+    const todayRoiIncome = activeInvestments.reduce((acc, i) => acc + (Number(i.dailyRoiAmount) || 0), 0);
+
+    // Auto-heal User record in DB if it was missing the referral activation flag
+    if ((!user.isReferralActivated && isReferralActivated) || (!user.activeInvestedAmount && activeInvestedAmount > 0)) {
+      try {
+        await User.findByIdAndUpdate(user._id, {
+          $set: { isReferralActivated: true, activeInvestedAmount }
+        });
+      } catch (saveErr) {}
+    }
+
+    const directs = await User.find({ referredBy: user.referralCode });
+    const directIds = directs.map(d => d._id);
+    const directInvs = await Investment.find({
+      userId: { $in: directIds },
+      status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] }
+    });
+    const directBusiness = directInvs.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+
+    return {
+      activeInvestedAmount,
+      isReferralActivated,
+      todayRoiIncome,
+      directBusiness,
+      teamBusiness: directBusiness,
+      totalDirects: directs.length,
+      activePackage: activeInvestments[0] || null
+    };
+  } catch (err) {
+    console.warn('[Investment Stats Error]:', err.message);
+    const isRef = Boolean(user.isReferralActivated || (user.activeInvestedAmount && user.activeInvestedAmount > 0));
+    return {
+      activeInvestedAmount: Number(user.activeInvestedAmount || 0),
+      isReferralActivated: isRef,
+      todayRoiIncome: 0,
+      directBusiness: 0,
+      teamBusiness: 0,
+      totalDirects: 0,
+      activePackage: null
+    };
+  }
+}
+
+// 0a. Send Email Verification OTP
+exports.sendEmailOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return next(new ApiError(400, 'Please provide a valid email address.'));
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+
+    // Check if user already exists
+    const existing = await User.findOne({ email: cleanEmail });
+    if (existing) {
+      return next(new ApiError(400, 'An account with this email address already exists. Please sign in instead.'));
+    }
+
+    // Generate 6 digit numeric code
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // Store in EmailOtp collection (invalidate older OTPs for this email)
+    await EmailOtp.deleteMany({ email: cleanEmail });
+    await EmailOtp.create({
+      email: cleanEmail,
+      otp,
+      expiresAt
+    });
+
+    // Send real email via emailService
+    await sendEmailVerificationOtp(cleanEmail, otp);
+
+    res.json({
+      success: true,
+      message: `Verification code sent to ${cleanEmail}. Please check your email inbox (and spam folder).`,
+      email: cleanEmail
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 0b. Verify Email OTP
+exports.verifyEmailOtp = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) {
+      return next(new ApiError(400, 'Please provide both email and 6-digit OTP code.'));
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanOtp = String(otp).trim();
+
+    const record = await EmailOtp.findOne({ email: cleanEmail }).sort({ createdAt: -1 });
+    if (!record) {
+      return next(new ApiError(400, 'No verification request found for this email. Please request a new OTP.'));
+    }
+
+    if (new Date() > record.expiresAt) {
+      return next(new ApiError(400, 'Verification code has expired. Please request a new OTP.'));
+    }
+
+    if (record.otp !== cleanOtp) {
+      return next(new ApiError(400, 'Invalid verification code. Please check your email and try again.'));
+    }
+
+    const verificationToken = crypto.randomBytes(24).toString('hex');
+    record.isVerified = true;
+    record.verificationToken = verificationToken;
+    await record.save();
+
+    res.json({
+      success: true,
+      message: 'Email address verified successfully!',
+      email: cleanEmail,
+      verificationToken
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 1. Register User (Supports Email OR Phone Number)
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, phone, referralCode, walletAddress } = req.body;
+    const { name, email, password, phone, referralCode, walletAddress, signupMethod } = req.body;
 
     // Ensure database connection is active - do NOT allow phantom registrations
     if (mongoose.connection.readyState !== 1) {
       return next(new ApiError(503, 'Database is not connected. Unable to register user in MongoDB.'));
     }
 
+    if (!password || password.length < 6) {
+      return next(new ApiError(400, 'Password must be at least 6 characters.'));
+    }
+
+    const cleanPhone = phone ? String(phone).trim() : '';
+    const digitsOnly = cleanPhone.replace(/\D/g, '');
+    let cleanEmail = email ? String(email).trim().toLowerCase() : '';
+
+    const isPhoneSignup = signupMethod === 'phone' || (!cleanEmail && cleanPhone);
+
+    if (isPhoneSignup) {
+      if (!cleanPhone || digitsOnly.length < 8) {
+        return next(new ApiError(400, 'Please provide a valid mobile phone number (at least 8 digits).'));
+      }
+
+      // Check duplicate phone
+      const existingPhone = await User.findOne({
+        $or: [
+          { phone: cleanPhone },
+          { phone: cleanPhone.replace(/[\s\-\(\)]/g, '') },
+          { phone: `+${digitsOnly}` },
+          { phone: { $regex: `${digitsOnly.slice(-10)}$` } }
+        ]
+      });
+      if (existingPhone) {
+        return next(new ApiError(400, 'An account with this phone number already exists. Please sign in instead.'));
+      }
+
+      // If user registered with phone without email, assign clean unique fallback email
+      if (!cleanEmail) {
+        cleanEmail = `${digitsOnly}@unicorn.vip`;
+      }
+    } else {
+      // Email signup
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        return next(new ApiError(400, 'Please provide a valid email address.'));
+      }
+    }
+
     // Check duplicate email
-    const existing = await User.findOne({ email: email.toLowerCase() });
-    if (existing) {
-      return next(new ApiError(400, 'An account with this email address already exists.'));
+    const existingEmail = await User.findOne({ email: cleanEmail });
+    if (existingEmail) {
+      return next(new ApiError(400, 'An account with this email address already exists. Please sign in instead.'));
     }
 
     // Verify sponsor if provided
@@ -42,18 +233,22 @@ exports.register = async (req, res, next) => {
     // Generate unique referral code
     let userReferralCode;
     let isUnique = false;
+    const baseName = name || (cleanPhone ? `User${digitsOnly.slice(-4)}` : 'UNC');
     while (!isUnique) {
-      userReferralCode = generateReferralCode(name);
+      userReferralCode = generateReferralCode(baseName);
       const collision = await User.findOne({ referralCode: userReferralCode });
       if (!collision) isUnique = true;
     }
 
+    const finalName = (name && name.trim()) || (cleanPhone ? `User ${digitsOnly.slice(-4)}` : 'Investor');
+
     // Create user with UNVERIFIED KYC status (requires Admin review & approval)
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: finalName,
+      email: cleanEmail,
       password,
-      phone: phone || '',
+      phone: cleanPhone || '',
+      isEmailVerified: true,
       referralCode: userReferralCode,
       referredBy: sponsor ? sponsor.referralCode : null,
       sponsorId: sponsor ? sponsor._id : null,
@@ -129,12 +324,14 @@ exports.register = async (req, res, next) => {
   }
 };
 
-// 2. Login User
+// 2. Login User (Supports Email OR Phone Number)
 exports.login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return next(new ApiError(400, 'Please provide email and password.'));
+    const { email, phone, identifier, password } = req.body;
+    const loginId = (identifier || email || phone || '').trim();
+
+    if (!loginId || !password) {
+      return next(new ApiError(400, 'Please provide email or phone number and password.'));
     }
 
     // Ensure database connection is active - do NOT allow phantom logins
@@ -142,14 +339,33 @@ exports.login = async (req, res, next) => {
       return next(new ApiError(503, 'Database is not connected. Unable to verify credentials in MongoDB.'));
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+    let user;
+    if (loginId.includes('@')) {
+      // Login with Email
+      user = await User.findOne({ email: loginId.toLowerCase() }).select('+password');
+    } else {
+      // Login with Phone Number
+      const cleanPhone = loginId.replace(/[\s\-\(\)]/g, '');
+      const digitsOnly = loginId.replace(/\D/g, '');
+      const phoneQueries = [
+        { phone: loginId },
+        { phone: cleanPhone },
+        { phone: `+${cleanPhone.replace(/^\+/, '')}` }
+      ];
+      if (digitsOnly.length >= 7) {
+        phoneQueries.push({ phone: { $regex: `${digitsOnly.slice(-10)}$` } });
+        phoneQueries.push({ email: `${digitsOnly}@unicorn.vip` });
+      }
+      user = await User.findOne({ $or: phoneQueries }).select('+password');
+    }
+
     if (!user) {
-      return next(new ApiError(401, 'Invalid email or password.'));
+      return next(new ApiError(401, 'Invalid email/phone or password.'));
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return next(new ApiError(401, 'Invalid email or password.'));
+      return next(new ApiError(401, 'Invalid email/phone or password.'));
     }
 
     if (user.status === 'suspended' || user.status === 'SUSPENDED') {
@@ -159,9 +375,16 @@ exports.login = async (req, res, next) => {
     const accessToken = generateAccessToken(user._id, user.role);
     const refreshToken = generateRefreshToken(user._id);
 
-    user.refreshToken = refreshToken;
-    user.lastLoginAt = new Date();
-    await user.save();
+    try {
+      await User.findByIdAndUpdate(user._id, {
+        $set: { refreshToken, lastLoginAt: new Date() }
+      });
+    } catch (saveErr) {
+      console.warn('[Login Token Save Notice]:', saveErr.message);
+    }
+
+    const balances = await getUserBalances(user._id);
+    const invStats = await getUserInvestmentStats(user);
 
     res.json({
       success: true,
@@ -180,7 +403,17 @@ exports.login = async (req, res, next) => {
         walletAddress: user.walletAddress,
         web3Connected: user.web3Connected,
         kycStatus: user.kycStatus,
-        rank: user.rank
+        rank: user.rank,
+        mainWalletBalance: balances.mainWalletBalance,
+        roiWalletBalance: balances.roiWalletBalance,
+        referralWalletBalance: balances.referralWalletBalance,
+        activeInvestedAmount: invStats.activeInvestedAmount,
+        isReferralActivated: invStats.isReferralActivated,
+        todayRoiIncome: invStats.todayRoiIncome,
+        directBusiness: invStats.directBusiness,
+        teamBusiness: invStats.teamBusiness,
+        totalDirects: invStats.totalDirects,
+        activePackage: invStats.activePackage
       }
     });
   } catch (error) {
@@ -387,6 +620,9 @@ exports.getProfile = async (req, res, next) => {
       return next(new ApiError(404, 'User not found.'));
     }
 
+    const balances = await getUserBalances(user._id);
+    const invStats = await getUserInvestmentStats(user);
+
     res.json({
       success: true,
       user: {
@@ -402,6 +638,16 @@ exports.getProfile = async (req, res, next) => {
         kycStatus: user.kycStatus,
         rank: user.rank,
         twoFactorEnabled: user.twoFactorEnabled,
+        mainWalletBalance: balances.mainWalletBalance,
+        roiWalletBalance: balances.roiWalletBalance,
+        referralWalletBalance: balances.referralWalletBalance,
+        activeInvestedAmount: invStats.activeInvestedAmount,
+        isReferralActivated: invStats.isReferralActivated,
+        todayRoiIncome: invStats.todayRoiIncome,
+        directBusiness: invStats.directBusiness,
+        teamBusiness: invStats.teamBusiness,
+        totalDirects: invStats.totalDirects,
+        activePackage: invStats.activePackage,
         createdAt: user.createdAt
       }
     });
@@ -414,20 +660,34 @@ exports.getProfile = async (req, res, next) => {
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email: email ? email.toLowerCase() : '' });
+    const cleanEmail = email ? email.toLowerCase().trim() : '';
+    const user = await User.findOne({ email: cleanEmail });
+
+    let resetToken = null;
+    let resetUrl = null;
 
     if (user) {
-      const resetToken = crypto.randomBytes(20).toString('hex');
+      resetToken = crypto.randomBytes(20).toString('hex');
       user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
       user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 mins
       await user.save();
 
-      await sendPasswordResetEmail(user.email, resetToken);
+      const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+      resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
+
+      try {
+        await sendPasswordResetEmail(user.email, resetToken);
+        console.log(`[Auth] Password reset email sent to: ${user.email}`);
+      } catch (mailErr) {
+        console.warn(`[Auth] Failed to deliver reset email via SMTP (${mailErr.message}). Reset link: ${resetUrl}`);
+      }
     }
 
     res.json({
       success: true,
-      message: 'If an account matches that email, password reset instructions have been sent.'
+      message: 'If an account matches that email, password reset instructions have been sent.',
+      previewToken: process.env.NODE_ENV !== 'production' ? resetToken : undefined,
+      previewUrl: process.env.NODE_ENV !== 'production' ? resetUrl : undefined
     });
   } catch (error) {
     next(error);

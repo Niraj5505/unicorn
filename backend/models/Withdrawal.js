@@ -14,12 +14,12 @@ const withdrawalSchema = new mongoose.Schema({
   },
   walletSource: {
     type: String,
-    enum: ['roi', 'referral'],
+    enum: ['roi', 'referral', 'main', 'ROI', 'REFERRAL', 'MAIN'],
     required: true
   },
   payoutMethod: {
     type: String,
-    enum: ['crypto', 'bank', 'upi'],
+    enum: ['crypto', 'bank', 'upi', 'INR (UPI)', 'USDT (BEP-20)'],
     required: true
   },
   destinationAddress: {

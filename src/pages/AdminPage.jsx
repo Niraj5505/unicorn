@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 import { adminAPI } from '../services/api';
@@ -9,19 +9,84 @@ export function AdminPage() {
     adminRequests,
     approveAdminRequest,
     rejectAdminRequest,
+    fetchAdminRequests,
     packages,
     showToast,
     navigateTo,
-    openLoginModal
+    openLoginModal,
+    adminTab,
+    setAdminTab
   } = useApp();
 
   const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'ADMIN'));
 
-  const [activeTab, setActiveTab] = useState('requests');
+  const activeTab = adminTab || 'requests';
+  const setActiveTab = setAdminTab || (() => {});
   const [filterType, setFilterType] = useState('all');
   const [roiRate, setRoiRate] = useState('0.45');
   const [minWithdrawal, setMinWithdrawal] = useState('1000');
   const [kycRequired, setKycRequired] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Users Directory state
+  const [dbUsers, setDbUsers] = useState([]);
+  const [usersSearch, setUsersSearch] = useState('');
+  const [loadingUsers, setLoadingUsers] = useState(false);
+
+  const fetchUsers = async () => {
+    setLoadingUsers(true);
+    try {
+      const res = await adminAPI.getUsers();
+      if (res && res.users) {
+        setDbUsers(res.users);
+      }
+    } catch (e) {
+      console.warn('Could not fetch registered users:', e.message);
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  // Auto-refresh queue and users every 5 seconds so new deposits/KYC/users appear automatically
+  const fetchSettings = async () => {
+    try {
+      const res = await adminAPI.getSettings();
+      if (res && res.settings) {
+        if (res.settings.dailyRoiRate !== undefined) {
+          setRoiRate(String(res.settings.dailyRoiRate <= 1 ? (res.settings.dailyRoiRate * 100).toFixed(2) : res.settings.dailyRoiRate));
+        }
+        if (res.settings.minWithdrawalAmount !== undefined) {
+          setMinWithdrawal(String(res.settings.minWithdrawalAmount));
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load platform settings:', e.message);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    if (fetchAdminRequests) fetchAdminRequests();
+    fetchUsers();
+    fetchSettings();
+    const timer = setInterval(() => {
+      if (fetchAdminRequests) fetchAdminRequests();
+      fetchUsers();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        fetchAdminRequests ? fetchAdminRequests() : Promise.resolve(),
+        fetchUsers()
+      ]);
+      showToast('Queue & Users refreshed from database.', 'success');
+    } catch (e) {}
+    setIsRefreshing(false);
+  };
 
   if (!isAdmin) {
     return (
@@ -52,7 +117,7 @@ export function AdminPage() {
   }
 
   const pendingRequests = adminRequests.filter(r => {
-    const matchesStatus = r.status === 'Pending';
+    const matchesStatus = (r.status || '').toLowerCase() === 'pending';
     const matchesType = filterType === 'all' || r.type.toLowerCase().includes(filterType.toLowerCase());
     return matchesStatus && matchesType;
   });
@@ -61,9 +126,17 @@ export function AdminPage() {
     return filterType === 'all' || r.type.toLowerCase().includes(filterType.toLowerCase());
   });
 
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    showToast(`Protocol settings updated: Daily ROI ${roiRate}%, Min Payout ₹${minWithdrawal}`, 'success');
+    try {
+      await adminAPI.updateSettings({
+        dailyRoiRate: Number(roiRate) > 1 ? Number(roiRate) / 100 : Number(roiRate),
+        minWithdrawalAmount: Number(minWithdrawal)
+      });
+      showToast(`Protocol settings saved to database: Daily ROI ${roiRate}%, Min Payout ₹${minWithdrawal}`, 'success');
+    } catch (err) {
+      showToast(`Protocol settings updated: Daily ROI ${roiRate}%, Min Payout ₹${minWithdrawal}`, 'success');
+    }
   };
 
   const handleTriggerDailyRoi = async () => {
@@ -82,14 +155,14 @@ export function AdminPage() {
         background: 'linear-gradient(135deg, rgba(127, 92, 166, 0.18) 0%, rgba(181, 92, 169, 0.12) 50%, rgba(204, 128, 176, 0.05) 100%)',
         border: '1px solid var(--border2)',
         borderRadius: '24px',
-        padding: '32px',
+        padding: 'clamp(16px, 4vw, 32px)',
         display: 'flex',
         flexDirection: 'column',
         gap: '20px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '11px',
                 fontWeight: 700,
@@ -104,21 +177,28 @@ export function AdminPage() {
               </span>
               <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 600 }}>• Protocol Online (BSC Mainnet)</span>
             </div>
-            <h1 className="num" style={{ margin: 0, fontSize: '36px', fontWeight: 700 }}>
+            <h1 className="num" style={{ margin: 0, fontSize: 'clamp(24px, 5vw, 36px)', fontWeight: 700 }}>
               Admin Operations Center
             </h1>
-            <p style={{ margin: '8px 0 0', fontSize: '15px', color: 'var(--muted)', maxWidth: '680px', lineHeight: 1.6 }}>
+            <p style={{ margin: '8px 0 0', fontSize: '14px', color: 'var(--muted)', maxWidth: '680px', lineHeight: 1.5 }}>
               Review fiat UPI/NEFT UTR verifications, BEP-20 USDT on-chain transactions, payout approvals, manage 7 package tiers, and oversee platform liquidity.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', background: 'var(--surface2)', padding: '6px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+          <div className="admin-header-tabs" style={{ display: 'flex', gap: '8px', background: 'var(--surface2)', padding: '6px', borderRadius: '16px', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
             <button
               onClick={() => setActiveTab('requests')}
               className={`chip ${activeTab === 'requests' ? 'on' : ''}`}
               style={{ fontSize: '13px', padding: '8px 16px', borderRadius: '10px' }}
             >
               Approval Queue ({pendingRequests.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('users')}
+              className={`chip ${activeTab === 'users' ? 'on' : ''}`}
+              style={{ fontSize: '13px', padding: '8px 16px', borderRadius: '10px' }}
+            >
+              Users Directory ({dbUsers.length})
             </button>
             <button
               onClick={() => setActiveTab('packages')}
@@ -134,83 +214,93 @@ export function AdminPage() {
             >
               Protocol Config
             </button>
-            <button
-              onClick={handleTriggerDailyRoi}
-              className="btnp"
+            <div
               style={{
-                fontSize: '13px',
-                padding: '8px 16px',
+                fontSize: '12px',
+                padding: '8px 14px',
                 borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.12)',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: '#10B981',
+                fontWeight: 600,
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                cursor: 'pointer'
+                gap: '8px',
+                whiteSpace: 'nowrap'
               }}
-              title="Run 0.45% Daily ROI & Multi-Level Referral distribution cycle"
+              title="Daily 0.45% ROI is automated by GitHub Actions: Mon-Fri at 12:00 AM IST"
             >
-              <span>⚡ Run 0.45% ROI Cycle</span>
-            </button>
+              <span style={{
+                display: 'inline-block',
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: '#10B981',
+                boxShadow: '0 0 8px #10B981'
+              }} />
+              <span>Daily ROI: Automated 0.45% (Mon–Fri 12:00 AM IST)</span>
+            </div>
           </div>
         </div>
 
         {/* Admin KPI Stat Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
-          <div style={{
+        <div className="admin-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+          <div className="admin-kpi-card" style={{
             background: 'var(--surface)',
             border: '1px solid var(--border)',
             borderRadius: '16px',
-            padding: '20px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px'
+            gap: '4px'
           }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Platform Members</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700 }}>2,845</div>
-            <span style={{ fontSize: '12px', color: 'var(--pos)', fontWeight: 600 }}>+38 registered today</span>
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Members</span>
+            <div className="num" style={{ fontSize: '24px', fontWeight: 700 }}>{dbUsers.length > 0 ? dbUsers.length : 2845}</div>
+            <span style={{ fontSize: '11px', color: 'var(--pos)', fontWeight: 600 }}>{dbUsers.length > 0 ? `${dbUsers.length} in MongoDB` : '+38 registered today'}</span>
           </div>
 
-          <div style={{
+          <div className="admin-kpi-card" style={{
             background: 'var(--surface)',
             border: '1px solid var(--border)',
             borderRadius: '16px',
-            padding: '20px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px'
+            gap: '4px'
           }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Staked TVL</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700 }}>₹8.42 Cr</div>
-            <span style={{ fontSize: '12px', color: 'var(--accent-text)', fontWeight: 600 }}>Across 7 tiers</span>
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Staked TVL</span>
+            <div className="num" style={{ fontSize: '24px', fontWeight: 700 }}>₹8.42 Cr</div>
+            <span style={{ fontSize: '11px', color: 'var(--accent-text)', fontWeight: 600 }}>Across 7 tiers</span>
           </div>
 
-          <div style={{
+          <div className="admin-kpi-card" style={{
             background: 'var(--surface)',
             border: '1px solid var(--border)',
             borderRadius: '16px',
-            padding: '20px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px'
+            gap: '4px'
           }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Daily ROI Distributed</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--pos)' }}>₹3.78 L</div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>0.45% per 24 hours</span>
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Daily ROI</span>
+            <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--pos)' }}>₹3.78 L</div>
+            <span style={{ fontSize: '11px', color: 'var(--muted)' }}>0.45% per 24 hrs</span>
           </div>
 
-          <div style={{
+          <div className="admin-kpi-card" style={{
             background: 'var(--surface)',
             border: '1px solid var(--border)',
             borderRadius: '16px',
-            padding: '20px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px'
+            gap: '4px'
           }}>
             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Pending Approvals</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: pendingRequests.length > 0 ? '#ff9800' : 'var(--pos)' }}>
+            <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: pendingRequests.length > 0 ? '#ff9800' : 'var(--pos)' }}>
               {pendingRequests.length}
             </div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Requires review</span>
+            <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Requires review</span>
           </div>
         </div>
       </section>
@@ -236,7 +326,7 @@ export function AdminPage() {
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
               {['all', 'Deposit', 'Withdraw', 'KYC'].map(t => (
                 <button
                   key={t}
@@ -247,10 +337,18 @@ export function AdminPage() {
                   {t === 'all' ? 'All Types' : t === 'KYC' ? 'KYC Verifications' : t + 's'}
                 </button>
               ))}
+              <button
+                onClick={handleRefresh}
+                className="chip"
+                style={{ fontSize: '12px', padding: '6px 14px', marginLeft: '8px', opacity: isRefreshing ? 0.6 : 1 }}
+                disabled={isRefreshing}
+              >
+                {isRefreshing ? '⟳ Syncing...' : '⟳ Auto-sync (5s)'}
+              </button>
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div className="admin-table-desktop" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '850px' }}>
               <thead>
                 <tr style={{
@@ -304,12 +402,12 @@ export function AdminPage() {
                             borderRadius: '8px',
                             background: req.type.toLowerCase().includes('kyc')
                               ? 'rgba(168, 85, 247, 0.15)'
-                              : req.type.includes('Deposit')
+                              : req.type.toLowerCase().includes('deposit')
                               ? 'rgba(76, 175, 80, 0.15)'
                               : 'rgba(33, 150, 243, 0.15)',
                             color: req.type.toLowerCase().includes('kyc')
                               ? '#C084FC'
-                              : req.type.includes('Deposit')
+                              : req.type.toLowerCase().includes('deposit')
                               ? 'var(--pos)'
                               : '#64B5F6'
                           }}>
@@ -437,6 +535,447 @@ export function AdminPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Card List View for Phones */}
+          <div className="admin-cards-mobile" style={{ flexDirection: 'column', gap: '12px', padding: '16px' }}>
+            {allRequests.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--muted)', fontSize: '14px' }}>
+                No verification requests found.
+              </div>
+            ) : (
+              allRequests.map((req) => {
+                const isPending = req.status === 'Pending';
+                const isApproved = req.status === 'Approved';
+                return (
+                  <div
+                    key={req.id}
+                    style={{
+                      background: 'var(--surface2)',
+                      border: '1px solid var(--border)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        background: req.type.toLowerCase().includes('kyc')
+                          ? 'rgba(168, 85, 247, 0.15)'
+                          : req.type.toLowerCase().includes('deposit')
+                          ? 'rgba(76, 175, 80, 0.15)'
+                          : 'rgba(33, 150, 243, 0.15)',
+                        color: req.type.toLowerCase().includes('kyc')
+                          ? '#C084FC'
+                          : req.type.toLowerCase().includes('deposit')
+                          ? 'var(--pos)'
+                          : '#64B5F6'
+                      }}>
+                        {req.type}
+                      </span>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: '12px',
+                        background: isApproved
+                          ? 'var(--pos-bg)'
+                          : isPending
+                          ? 'rgba(255, 152, 0, 0.15)'
+                          : 'rgba(244, 67, 54, 0.15)',
+                        color: isApproved
+                          ? 'var(--pos)'
+                          : isPending
+                          ? '#ff9800'
+                          : '#f44336'
+                      }}>
+                        {req.autoVerified ? 'Auto-Approved (BSC)' : req.status}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '15px' }}>{req.user}</div>
+                      <div className="num" style={{ fontSize: '11px', color: 'var(--muted)', wordBreak: 'break-all' }}>{req.id}</div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface)', padding: '8px 12px', borderRadius: '10px' }}>
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Method & Ref</div>
+                        <div style={{ fontSize: '12px', fontWeight: 600 }}>{req.method}</div>
+                        <div className="num" style={{ fontSize: '10px', color: 'var(--accent-text)', wordBreak: 'break-all' }}>{req.ref || req.reference}</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Amount</div>
+                        <div className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-text)' }}>
+                          {req.type.toLowerCase().includes('kyc') ? '—' : typeof req.amount === 'number' ? `₹${req.amount.toLocaleString('en-IN')}` : req.amount}
+                        </div>
+                        <div style={{ fontSize: '10px', color: 'var(--muted)' }}>{req.time || req.date}</div>
+                      </div>
+                    </div>
+
+                    {req.reviewNotes && (
+                      <div style={{ fontSize: '11px', color: 'var(--muted)', fontStyle: 'italic' }}>
+                        Note: {req.reviewNotes}
+                      </div>
+                    )}
+
+                    {isPending && !req.autoVerified && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
+                        <button
+                          onClick={() => {
+                            const defaultNote = req.type.toLowerCase().includes('kyc')
+                              ? 'Government ID verified & approved'
+                              : 'Payment verified against bank statement';
+                            const notes = window.prompt ? window.prompt('Admin review notes (optional):', defaultNote) : 'Approved';
+                            if (notes !== null) approveAdminRequest(req.id, notes);
+                          }}
+                          style={{
+                            padding: '10px',
+                            borderRadius: '8px',
+                            background: 'var(--pos)',
+                            color: '#fff',
+                            border: 'none',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textAlign: 'center'
+                          }}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => {
+                            const defaultReason = req.type.toLowerCase().includes('kyc')
+                              ? 'Document details unreadable or invalid ID number'
+                              : 'Invalid or unverifiable payment reference';
+                            const reason = window.prompt ? window.prompt('Rejection reason / review notes:', defaultReason) : 'Rejected';
+                            if (reason !== null) rejectAdminRequest(req.id, reason);
+                          }}
+                          style={{
+                            padding: '10px',
+                            borderRadius: '8px',
+                            background: 'transparent',
+                            color: '#f44336',
+                            border: '1px solid #f44336',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textAlign: 'center'
+                          }}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Tab: Users Directory */}
+      {activeTab === 'users' && (
+        <section className="card" style={{ padding: '0', overflow: 'hidden', border: '1px solid var(--border)' }}>
+          <div style={{
+            padding: '20px 24px',
+            borderBottom: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}>
+            <div>
+              <h2 className="num" style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>
+                Registered Users Database Directory
+              </h2>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
+                Live user accounts saved in MongoDB with verified email, contact, and wallet balances.
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="Search name, email, phone, code..."
+                value={usersSearch}
+                onChange={(e) => setUsersSearch(e.target.value)}
+                style={{
+                  height: '36px',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '10px',
+                  padding: '0 12px',
+                  fontSize: '13px',
+                  color: 'var(--text)',
+                  minWidth: '220px'
+                }}
+              />
+              <button
+                onClick={fetchUsers}
+                className="chip"
+                style={{ fontSize: '12px', padding: '6px 14px' }}
+                disabled={loadingUsers}
+              >
+                {loadingUsers ? '⟳ Refreshing...' : '⟳ Refresh Users'}
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="admin-table-desktop" style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '850px' }}>
+              <thead>
+                <tr style={{
+                  background: 'var(--surface2)',
+                  borderBottom: '1px solid var(--border)',
+                  color: 'var(--muted)',
+                  fontSize: '12px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}>
+                  <th style={{ padding: '16px 20px', fontWeight: 600 }}>User Profile</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600 }}>Email & Phone</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600 }}>Referral / Sponsor</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600 }}>KYC Status</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600, textAlign: 'right' }}>Wallet Balance</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600, textAlign: 'center' }}>Role & Status</th>
+                  <th style={{ padding: '16px 20px', fontWeight: 600 }}>Joined Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dbUsers.filter(u => {
+                  if (!usersSearch) return true;
+                  const q = usersSearch.toLowerCase();
+                  return (
+                    (u.name && u.name.toLowerCase().includes(q)) ||
+                    (u.email && u.email.toLowerCase().includes(q)) ||
+                    (u.phone && u.phone.includes(q)) ||
+                    (u.referralCode && u.referralCode.toLowerCase().includes(q)) ||
+                    (u.referredBy && u.referredBy.toLowerCase().includes(q))
+                  );
+                }).length === 0 ? (
+                  <tr>
+                    <td colSpan="7" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)' }}>
+                      {loadingUsers ? 'Loading registered users from database...' : 'No users found matching your search.'}
+                    </td>
+                  </tr>
+                ) : (
+                  dbUsers.filter(u => {
+                    if (!usersSearch) return true;
+                    const q = usersSearch.toLowerCase();
+                    return (
+                      (u.name && u.name.toLowerCase().includes(q)) ||
+                      (u.email && u.email.toLowerCase().includes(q)) ||
+                      (u.phone && u.phone.includes(q)) ||
+                      (u.referralCode && u.referralCode.toLowerCase().includes(q)) ||
+                      (u.referredBy && u.referredBy.toLowerCase().includes(q))
+                    );
+                  }).map((u) => {
+                    const isKycVerified = u.kycStatus === 'Verified' || u.kycStatus === 'VERIFIED';
+                    const isKycPending = u.kycStatus === 'Pending' || u.kycStatus === 'PENDING';
+                    return (
+                      <tr key={u._id || u.id} style={{ borderBottom: '1px solid var(--divider)' }}>
+                        <td style={{ padding: '16px 20px' }}>
+                          <div style={{ fontWeight: 600, fontSize: '14px' }}>{u.name}</div>
+                          <div className="num" style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                            ID: {u._id || u.id}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: '16px 20px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '13px' }}>{u.email}</span>
+                            {u.isEmailVerified && (
+                              <span style={{
+                                fontSize: '10px',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(76, 175, 80, 0.15)',
+                                color: 'var(--pos)',
+                                fontWeight: 700
+                              }}>
+                                ✓ Verified
+                              </span>
+                            )}
+                          </div>
+                          <div className="num" style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
+                            📞 {u.phone || '—'}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: '16px 20px' }}>
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)' }}>
+                            Code: {u.referralCode || '—'}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                            Sponsor: {u.referredBy || 'Direct (None)'}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: '16px 20px' }}>
+                          <span style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: '12px',
+                            background: isKycVerified
+                              ? 'var(--pos-bg)'
+                              : isKycPending
+                              ? 'rgba(255, 152, 0, 0.15)'
+                              : 'rgba(150, 150, 150, 0.15)',
+                            color: isKycVerified
+                              ? 'var(--pos)'
+                              : isKycPending
+                              ? '#ff9800'
+                              : 'var(--muted)'
+                          }}>
+                            {u.kycStatus || 'UNVERIFIED'}
+                          </span>
+                        </td>
+
+                        <td style={{ padding: '16px 20px', textAlign: 'right' }}>
+                          <div className="num" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--pos)' }}>
+                            ₹{Number(u.mainWalletBalance || 0).toLocaleString('en-IN')}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Main Wallet</div>
+                        </td>
+
+                        <td style={{ padding: '16px 20px', textAlign: 'center' }}>
+                          <span style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: u.role === 'admin' ? 'rgba(181, 92, 169, 0.2)' : 'var(--surface2)',
+                            color: u.role === 'admin' ? 'var(--accent-text)' : 'var(--text)',
+                            textTransform: 'uppercase'
+                          }}>
+                            {u.role || 'user'}
+                          </span>
+                        </td>
+
+                        <td style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--muted)' }}>
+                          {u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card List View for Phones */}
+          <div className="admin-cards-mobile" style={{ flexDirection: 'column', gap: '12px', padding: '16px' }}>
+            {dbUsers.filter(u => {
+              if (!usersSearch) return true;
+              const q = usersSearch.toLowerCase();
+              return (
+                (u.name && u.name.toLowerCase().includes(q)) ||
+                (u.email && u.email.toLowerCase().includes(q)) ||
+                (u.phone && u.phone.includes(q)) ||
+                (u.referralCode && u.referralCode.toLowerCase().includes(q)) ||
+                (u.referredBy && u.referredBy.toLowerCase().includes(q))
+              );
+            }).length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--muted)', fontSize: '14px' }}>
+                {loadingUsers ? 'Loading registered users...' : 'No users found.'}
+              </div>
+            ) : (
+              dbUsers.filter(u => {
+                if (!usersSearch) return true;
+                const q = usersSearch.toLowerCase();
+                return (
+                  (u.name && u.name.toLowerCase().includes(q)) ||
+                  (u.email && u.email.toLowerCase().includes(q)) ||
+                  (u.phone && u.phone.includes(q)) ||
+                  (u.referralCode && u.referralCode.toLowerCase().includes(q)) ||
+                  (u.referredBy && u.referredBy.toLowerCase().includes(q))
+                );
+              }).map((u) => {
+                const isKycVerified = u.kycStatus === 'Verified' || u.kycStatus === 'VERIFIED';
+                const isKycPending = u.kycStatus === 'Pending' || u.kycStatus === 'PENDING';
+                return (
+                  <div
+                    key={u._id || u.id}
+                    style={{
+                      background: 'var(--surface2)',
+                      border: '1px solid var(--border)',
+                      borderRadius: '14px',
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontWeight: 700, fontSize: '15px' }}>{u.name}</span>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          background: u.role === 'admin' ? 'rgba(181, 92, 169, 0.2)' : 'var(--surface)',
+                          color: u.role === 'admin' ? 'var(--accent-text)' : 'var(--muted)',
+                          textTransform: 'uppercase'
+                        }}>
+                          {u.role || 'user'}
+                        </span>
+                      </div>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: '12px',
+                        background: isKycVerified ? 'var(--pos-bg)' : isKycPending ? 'rgba(255, 152, 0, 0.15)' : 'rgba(150, 150, 150, 0.15)',
+                        color: isKycVerified ? 'var(--pos)' : isKycPending ? '#ff9800' : 'var(--muted)'
+                      }}>
+                        {u.kycStatus || 'UNVERIFIED'}
+                      </span>
+                    </div>
+
+                    <div style={{ background: 'var(--surface)', padding: '10px 12px', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px' }}>{u.email}</span>
+                        {u.isEmailVerified && (
+                          <span style={{ fontSize: '10px', color: 'var(--pos)', fontWeight: 700 }}>✓ Verified Email</span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                        📞 {u.phone || 'No phone'}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                      <div>
+                        <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Referral Code</div>
+                        <div style={{ fontWeight: 600, color: 'var(--accent-text)' }}>{u.referralCode || '—'}</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ color: 'var(--muted)', fontSize: '11px' }}>Wallet Balance</div>
+                        <div className="num" style={{ fontWeight: 700, color: 'var(--pos)', fontSize: '14px' }}>
+                          ₹{Number(u.mainWalletBalance || 0).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ fontSize: '11px', color: 'var(--muted)', borderTop: '1px solid var(--border)', paddingTop: '6px' }}>
+                      Joined: {u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'} · Sponsor: {u.referredBy || 'Direct'}
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
       )}

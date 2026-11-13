@@ -5,7 +5,7 @@ const ledgerService = require('./ledgerService');
 // Configurable referral tier definitions per PDF Section 10
 const REFERRAL_CONFIG = {
   tiers: [
-    { level: 1, rate: 0.05, minDirects: 2, label: 'Level 1' },
+    { level: 1, rate: 0.05, minDirects: 2, label: 'Level 1' }, // 2 direct referrals required to unlock Level 1 (per spec)
     { levelRange: [2, 5], rate: 0.02, minDirects: 4, label: 'Levels 2–5' },
     { levelRange: [6, 10], rate: 0.01, minDirects: 7, label: 'Levels 6–10' },
     { levelRange: [11, 25], rate: 0.0025, minDirects: 12, label: 'Levels 11–25' },

@@ -361,3 +361,27 @@ export const INITIAL_NOTIFICATIONS = [
 // Admin Platform Data
 export const INITIAL_ADMIN_PENDING_REQUESTS = [];
 
+export const INITIAL_ADMIN_NOTIFICATIONS = [
+  {
+    id: 'admin-notif-roi',
+    title: 'Daily ROI Cycle Engine',
+    body: 'Automated 0.45% ROI engine active via GitHub Actions (Mon–Fri at 12:00 AM IST).',
+    time: 'System Live',
+    unread: false,
+    type: 'roi',
+    iconType: 'roi',
+    target: 'admin'
+  },
+  {
+    id: 'admin-notif-sec',
+    title: 'Protocol Operations Hub Online',
+    body: 'Connected to BSC Mainnet & MongoDB Atlas. Verification queue monitoring active.',
+    time: 'System Live',
+    unread: false,
+    type: 'security',
+    iconType: 'security',
+    target: 'admin'
+  }
+];
+
+

@@ -129,44 +129,72 @@ exports.forgotPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Registered email is required.' });
     }
 
-    const user = await DB.users.findOne({ email: email.toLowerCase() });
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await DB.users.findOne({ email: cleanEmail });
     if (!user) {
       return res.status(404).json({ success: false, message: 'No account found with this email address.' });
     }
 
-    // Generate 6-digit recovery OTP
+    // Generate 6-digit recovery OTP and token
+    const crypto = require('crypto');
+    const resetToken = crypto.randomBytes(20).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
     const resetOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const expires = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
 
     await DB.users.updateOne(
       { _id: user._id },
-      { $set: { twoFactorOtp: resetOtp, twoFactorOtpExpires: expires } }
+      { 
+        $set: { 
+          twoFactorOtp: resetOtp, 
+          twoFactorOtpExpires: expires,
+          resetPasswordToken: hashedToken,
+          resetPasswordExpires: expires
+        } 
+      }
     );
 
-    // In production, send via SendGrid / AWS SES. For dev, output clearly:
+    const resetUrl = `http://localhost:5173/reset-password?token=${resetToken}`;
+    console.log(`[Account Recovery] Password reset link for ${user.email}: ${resetUrl}`);
     console.log(`[Account Recovery] Password reset OTP for ${user.email}: ${resetOtp}`);
 
     res.json({
       success: true,
-      message: `Password reset instructions and verification code sent to ${user.email}.`,
-      previewOtp: resetOtp // Handy preview for seamless testing
+      message: `Password reset instructions sent to ${user.email}.`,
+      previewOtp: resetOtp,
+      previewToken: resetToken,
+      previewUrl: resetUrl
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to process password recovery.' });
   }
 };
 
-// 5. Reset Password with OTP
+// 5. Reset Password with Token or OTP
 exports.resetPassword = async (req, res) => {
   try {
-    const { email, otp, newPassword } = req.body;
-    if (!email || !otp || !newPassword) {
-      return res.status(400).json({ success: false, message: 'Email, OTP code, and new password are required.' });
+    const { email, otp, token, newPassword } = req.body;
+    if (!newPassword || (!token && (!email || !otp))) {
+      return res.status(400).json({ success: false, message: 'Reset token (or email + OTP) and new password are required.' });
     }
 
-    const user = await DB.users.findOne({ email: email.toLowerCase() });
-    if (!user || user.twoFactorOtp !== String(otp)) {
-      return res.status(400).json({ success: false, message: 'Invalid or expired OTP code.' });
+    let user = null;
+    if (token) {
+      const crypto = require('crypto');
+      const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+      user = await DB.users.findOne({
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: { $gt: new Date() }
+      });
+    } else if (email && otp) {
+      user = await DB.users.findOne({ email: email.toLowerCase() });
+      if (!user || user.twoFactorOtp !== String(otp)) {
+        user = null;
+      }
+    }
+
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired reset token / OTP code.' });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -178,7 +206,9 @@ exports.resetPassword = async (req, res) => {
         $set: {
           password: hashedPassword,
           twoFactorOtp: null,
-          twoFactorOtpExpires: null
+          twoFactorOtpExpires: null,
+          resetPasswordToken: null,
+          resetPasswordExpires: null
         }
       }
     );

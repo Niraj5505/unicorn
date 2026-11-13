@@ -9,9 +9,10 @@ import {
   INITIAL_TRANSACTIONS,
   INITIAL_TEAM,
   INITIAL_NOTIFICATIONS,
-  INITIAL_ADMIN_PENDING_REQUESTS
+  INITIAL_ADMIN_PENDING_REQUESTS,
+  INITIAL_ADMIN_NOTIFICATIONS
 } from '../data/mockData';
-import { authAPI, walletAPI, investAPI, adminAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
+import { authAPI, walletAPI, investAPI, adminAPI, userAPI, referralAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
 
 const AppContext = createContext();
 
@@ -67,6 +68,7 @@ export function AppProvider({ children }) {
 
   const [theme, setTheme] = useState(initial?.theme || 'dark');
   const [activeScreen, setActiveScreen] = useState(getInitialScreen);
+  const [adminTab, setAdminTab] = useState('requests'); // 'requests' | 'users' | 'packages' | 'settings'
   const [screenHistory, setScreenHistory] = useState([getInitialScreen()]);
   const [viewportMode, setViewportMode] = useState('phone'); // 'phone' | 'expanded'
 
@@ -101,11 +103,13 @@ export function AppProvider({ children }) {
   const [transactions, setTransactions] = useState(initial?.transactions || INITIAL_TRANSACTIONS);
   const [team, setTeam] = useState(initial?.team || INITIAL_TEAM);
   const [notifications, setNotifications] = useState(initial?.notifications || INITIAL_NOTIFICATIONS);
+  const [adminNotifications, setAdminNotifications] = useState(initial?.adminNotifications || INITIAL_ADMIN_NOTIFICATIONS);
   const [adminRequests, setAdminRequests] = useState(initial?.adminRequests || INITIAL_ADMIN_PENDING_REQUESTS);
   
   // Deposit flow state
   const [depositCurrency, setDepositCurrency] = useState('INR'); // 'INR' | 'USD'
-  const [depositAmount, setDepositAmount] = useState('100000');
+  // Custom deposit amount (defaults to empty so user enters custom amount)
+  const [depositAmount, setDepositAmount] = useState('10000');
   
   // Live Toast Messages
   const [toast, setToast] = useState(null);
@@ -115,9 +119,10 @@ export function AppProvider({ children }) {
   const [pendingWithdrawData, setPendingWithdrawData] = useState(null);
   const [twoFactorOtpCode, setTwoFactorOtpCode] = useState('839214');
 
-  // Auth Modal (Login / Register) state
+  // Auth Modal (Login / Register / Forgot / Reset) state
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
+  const [resetPasswordToken, setResetPasswordToken] = useState('');
 
   const openLoginModal = () => {
     setAuthMode('login');
@@ -129,14 +134,49 @@ export function AppProvider({ children }) {
     setIsAuthModalOpen(true);
   };
 
+  const openForgotPasswordModal = () => {
+    setAuthMode('forgot');
+    setIsAuthModalOpen(true);
+  };
+
+  const openResetPasswordModal = (token = '') => {
+    if (token) setResetPasswordToken(token);
+    setAuthMode('reset');
+    setIsAuthModalOpen(true);
+  };
+
   const closeAuthModal = () => {
     setIsAuthModalOpen(false);
   };
 
-  const login = async (email, password) => {
-    const cleanEmail = (email || '').trim().toLowerCase();
+  // Detect password reset token or link in URL upon page load
+  useEffect(() => {
     try {
-      const res = await authAPI.login({ email: cleanEmail, password });
+      const searchParams = new URLSearchParams(window.location.search);
+      const urlToken = searchParams.get('token') || searchParams.get('resetToken');
+      const isResetPath = window.location.pathname.includes('reset-password');
+
+      if (urlToken) {
+        setResetPasswordToken(urlToken);
+        setAuthMode('reset');
+        setIsAuthModalOpen(true);
+      } else if (isResetPath) {
+        setAuthMode('reset');
+        setIsAuthModalOpen(true);
+      }
+    } catch (e) {
+      // Ignore URL parsing errors
+    }
+  }, []);
+
+  const login = async (identifier, password) => {
+    const cleanId = (identifier || '').trim();
+    try {
+      const res = await authAPI.login({
+        identifier: cleanId,
+        email: cleanId,
+        password
+      });
       if (res && res.user) {
         if (res.token || res.accessToken) setStoredToken(res.token || res.accessToken);
         const backendAddr = res.user.walletAddress || res.user.web3Address || '';
@@ -144,17 +184,28 @@ export function AppProvider({ children }) {
         const rawKyc = String(res.user.kycStatus || (res.user.kycVerified ? 'VERIFIED' : 'UNVERIFIED')).toUpperCase();
         const normalizedKyc = rawKyc === 'VERIFIED' ? 'VERIFIED' : rawKyc === 'PENDING' ? 'PENDING' : 'UNVERIFIED';
 
+        const displayName = res.user.name || (cleanId.includes('@') ? cleanId.split('@')[0].toUpperCase() : `User ${cleanId.slice(-4)}`);
+
         const loggedUser = {
           ...INITIAL_USER,
           ...res.user,
           id: res.user.id || res.user._id || `UNC-${Math.floor(10000 + Math.random() * 90000)}`,
-          name: res.user.name || cleanEmail.split('@')[0].toUpperCase(),
+          name: res.user.name || displayName,
+          email: res.user.email || (cleanId.includes('@') ? cleanId : ''),
+          phone: res.user.phone || (!cleanId.includes('@') ? cleanId : ''),
           rank: res.user.rank || 'Starter Unicorn',
           kycStatus: normalizedKyc,
           initials: res.user.name ? res.user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'U',
-          role: res.user.role || (cleanEmail.includes('admin') ? 'admin' : 'user'),
+          role: res.user.role || (cleanId.toLowerCase().includes('admin') ? 'admin' : 'user'),
           web3Connected: backendConnected,
-          web3Address: backendAddr
+          web3Address: backendAddr,
+          activeInvestedAmount: res.user.activeInvestedAmount !== undefined ? Number(res.user.activeInvestedAmount) : 0,
+          isReferralActivated: Boolean(res.user.isReferralActivated || Number(res.user.activeInvestedAmount || 0) > 0),
+          todayRoiIncome: Number(res.user.todayRoiIncome || 0),
+          directBusiness: Number(res.user.directBusiness || 0),
+          teamBusiness: Number(res.user.teamBusiness || 0),
+          totalDirects: Number(res.user.totalDirects || 0),
+          activePackage: res.user.activePackage || null
         };
         setUser(loggedUser);
         if (backendAddr) {
@@ -166,14 +217,136 @@ export function AppProvider({ children }) {
         const targetScreen = loggedUser.role === 'admin' ? 'admin' : 'home';
         setActiveScreen(targetScreen);
         setScreenHistory([targetScreen]);
+        // If admin, load real requests from backend; if user, load their transactions
+        if (loggedUser.role === 'admin' || loggedUser.role === 'ADMIN') {
+          setTimeout(() => fetchAdminRequests(), 500);
+        } else {
+          setTimeout(() => fetchUserTransactions(), 500);
+        }
         return true;
       }
     } catch (e) {
       showToast(e.message || 'Login failed. Invalid credentials or server error.', 'error');
       return false;
     }
-    showToast('Invalid email or password.', 'error');
+    showToast('Invalid email/phone or password.', 'error');
     return false;
+  };
+
+  // Fetch real KYC pending requests from backend (admin only)
+  const fetchAdminRequests = async () => {
+    try {
+      const [usersRes, depositsRes, withdrawalsRes] = await Promise.allSettled([
+        adminAPI.getUsers(),
+        adminAPI.getDeposits(),
+        adminAPI.getWithdrawals()
+      ]);
+
+      const allRequests = [];
+
+      // Pending KYC requests
+      if (usersRes.status === 'fulfilled' && usersRes.value?.users) {
+        const kycItems = usersRes.value.users
+          .filter(u => String(u.kycStatus || '').toUpperCase() === 'PENDING')
+          .map(u => ({
+            id: u._id || u.id,
+            _backendId: u._id || u.id,
+            type: 'KYC Verification',
+            user: `${u.name} (${u.email})`,
+            userId: u._id || u.id,
+            method: u.kycDocumentType || 'Document',
+            amount: 0,
+            reference: u.kycDocumentId || '-',
+            date: u.kycSubmittedAt ? new Date(u.kycSubmittedAt).toLocaleDateString('en-GB') : 'Pending',
+            status: 'Pending'
+          }));
+        allRequests.push(...kycItems);
+      }
+
+      // Deposits
+      if (depositsRes.status === 'fulfilled' && depositsRes.value?.deposits) {
+        const depItems = depositsRes.value.deposits
+          .map(d => {
+            const st = (d.status || '').toLowerCase();
+            const normStatus = st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+            return {
+              id: d._id,
+              _backendId: d._id,
+              type: 'Deposit',
+              user: d.userId ? `${d.userId.name || 'User'} (${d.userId.email || ''})` : 'Unknown User',
+              userId: d.userId?._id || d.userId,
+              method: d.paymentMethod || 'UPI',
+              amount: d.amount || 0,
+              reference: d.transactionReference || '-',
+              ref: d.transactionReference || '-',
+              date: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : 'Just now',
+              time: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : 'Just now',
+              status: normStatus,
+              reviewedBy: d.reviewedBy ? 'Administrator' : undefined,
+              reviewNotes: d.reviewNotes || ''
+            };
+          });
+        allRequests.push(...depItems);
+      }
+
+      // Withdrawals
+      if (withdrawalsRes.status === 'fulfilled' && withdrawalsRes.value?.withdrawals) {
+        const wdItems = withdrawalsRes.value.withdrawals
+          .map(w => {
+            const st = (w.status || '').toLowerCase();
+            const normStatus = (st === 'approved' || st === 'paid') ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+            return {
+              id: w._id,
+              _backendId: w._id,
+              type: 'Withdrawal',
+              user: w.userId ? `${w.userId.name || 'User'} (${w.userId.email || ''})` : 'Unknown User',
+              userId: w.userId?._id || w.userId,
+              method: w.payoutMethod || w.method || 'Bank Transfer',
+              amount: w.amount || 0,
+              reference: w.destinationAddress || w.walletAddress || w.upiId || '-',
+              ref: w.destinationAddress || w.walletAddress || w.upiId || '-',
+              walletSource: w.walletSource || w.walletType || 'ROI Wallet',
+              date: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : 'Just now',
+              time: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : 'Just now',
+              status: normStatus,
+              reviewedBy: w.reviewedBy ? 'Administrator' : undefined,
+              reviewNotes: w.reviewNotes || ''
+            };
+          });
+        allRequests.push(...wdItems);
+      }
+
+      // Ensure Pending items appear first in the admin review queue
+      allRequests.sort((a, b) => {
+        if (a.status === 'Pending' && b.status !== 'Pending') return -1;
+        if (a.status !== 'Pending' && b.status === 'Pending') return 1;
+        return 0;
+      });
+
+      setAdminRequests(allRequests);
+
+      // Generate dedicated Admin alerts for pending review items
+      const pendingItems = allRequests.filter(r => r.status === 'Pending' || r.status === 'PENDING');
+      if (pendingItems.length > 0) {
+        const queueNotifs = pendingItems.map(item => ({
+          id: `admin-req-${item.id}`,
+          title: `${item.type} Review Required`,
+          body: `${item.amount > 0 ? `₹${Number(item.amount).toLocaleString('en-IN')} ` : ''}${item.method ? `(${item.method}) ` : ''}submitted by ${item.user}. Action needed in Approval Queue.`,
+          time: item.date || 'Pending',
+          unread: true,
+          type: item.type === 'Deposit' ? 'deposit' : item.type === 'Withdrawal' ? 'wallet' : 'security',
+          iconType: item.type === 'Deposit' ? 'deposit' : item.type === 'Withdrawal' ? 'wallet' : 'security',
+          target: 'admin'
+        }));
+        setAdminNotifications(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const newItems = queueNotifs.filter(q => !existingIds.has(q.id));
+          return [...newItems, ...prev];
+        });
+      }
+    } catch (e) {
+      console.warn('[Admin] Could not fetch requests:', e.message);
+    }
   };
 
   const logout = () => {
@@ -197,7 +370,7 @@ export function AppProvider({ children }) {
       email: cleanEmail,
       phone: apiUser?.phone || '',
       initials,
-      role: 'user',
+      role: apiUser?.role || 'user',
       rank: 'Starter Unicorn',     // Clean initial rank (not Gold Unicorn!)
       kycStatus: 'UNVERIFIED',     // Brand new account is UNVERIFIED!
       kycDocumentId: '',
@@ -227,16 +400,26 @@ export function AppProvider({ children }) {
     };
   };
 
-  const register = async (name, email, password, referralCode) => {
+  const register = async (name, email, password, referralCode, phone, verificationToken, signupMethod = 'email') => {
     const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanPhone = (phone || '').trim();
     try {
-      const res = await authAPI.register({ name, email: cleanEmail, password, referralCode });
+      const res = await authAPI.register({
+        name: (name || '').trim(),
+        email: cleanEmail,
+        password,
+        referralCode: referralCode ? referralCode.trim() : undefined,
+        phone: cleanPhone,
+        verificationToken,
+        signupMethod
+      });
       if (res && res.user) {
         if (res.token || res.accessToken) setStoredToken(res.token || res.accessToken);
-        const newUser = createFreshUser(name, cleanEmail, res.user, referralCode);
+        const newUser = createFreshUser(name || res.user.name, res.user.email || cleanEmail, res.user, referralCode);
+        if (cleanPhone) newUser.phone = cleanPhone;
         setUser(newUser);
         setTransactions([]); // Clear old transactions for new user
-        showToast(`Welcome to UNICORN, ${name}! Registered successfully.`);
+        showToast(`Welcome to UNICORN, ${newUser.name}! Registered successfully.`);
         setIsAuthModalOpen(false);
         setActiveScreen('home');
         setScreenHistory(['home']);
@@ -244,10 +427,64 @@ export function AppProvider({ children }) {
       }
     } catch (e) {
       showToast(e.message || 'Registration failed. Could not save to database.', 'error');
-      return false;
+      throw e;
     }
     showToast('Registration failed. Unable to create account.', 'error');
     return false;
+  };
+
+  const updateUserProfile = async ({ name, email, phone, otp }) => {
+    try {
+      const res = await userAPI.updateProfile({ name, email, phone, otp });
+      if (res && res.user) {
+        setUser(prev => prev ? {
+          ...prev,
+          name: res.user.name || prev.name,
+          email: res.user.email || prev.email,
+          phone: res.user.phone !== undefined ? res.user.phone : prev.phone
+        } : null);
+      } else {
+        setUser(prev => prev ? {
+          ...prev,
+          name: name || prev.name,
+          email: email || prev.email,
+          phone: phone !== undefined ? phone : prev.phone
+        } : null);
+      }
+      showToast('Contact details updated successfully!');
+      return true;
+    } catch (e) {
+      showToast(e.message || 'Failed to update profile.', 'error');
+      throw e;
+    }
+  };
+
+  const requestEmailChangeOtp = async (newEmail) => {
+    try {
+      const res = await userAPI.requestEmailChangeOtp(newEmail);
+      showToast(res.message || 'Verification OTP sent to new email!');
+      return res;
+    } catch (e) {
+      showToast(e.message || 'Failed to send OTP to new email.', 'error');
+      throw e;
+    }
+  };
+
+  const verifyEmailChangeOtp = async (newEmail, otp) => {
+    try {
+      const res = await userAPI.verifyEmailChangeOtp(newEmail, otp);
+      if (res && res.user) {
+        setUser(prev => prev ? {
+          ...prev,
+          email: res.user.email || newEmail
+        } : null);
+      }
+      showToast(res.message || 'Email address updated successfully!');
+      return res;
+    } catch (e) {
+      showToast(e.message || 'Invalid or expired verification code.', 'error');
+      throw e;
+    }
   };
 
   const updateBankDetails = (details) => {
@@ -324,6 +561,232 @@ export function AppProvider({ children }) {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // Synchronize user's personal deposits & withdrawals from the database
+  const fetchUserTransactions = async () => {
+    const token = getStoredToken();
+    if (!token) return;
+    try {
+      const [depRes, withRes, txRes] = await Promise.allSettled([
+        walletAPI.getMyDeposits(),
+        walletAPI.getMyWithdrawals(),
+        walletAPI.getMyTransactions ? walletAPI.getMyTransactions() : Promise.resolve({})
+      ]);
+
+      const backendTxns = [];
+
+      if (depRes.status === 'fulfilled' && depRes.value?.deposits) {
+        depRes.value.deposits.forEach(d => {
+          const statusLower = (d.status || '').toLowerCase();
+          const statusNormalized =
+            statusLower === 'approved' ? 'Completed' :
+            statusLower === 'rejected' ? 'Rejected' : 'Pending';
+
+          backendTxns.push({
+            id: d._id,
+            _backendId: d._id,
+            type: 'deposit',
+            method: d.paymentMethod === 'USDT (BEP-20)' ? 'USDT (BEP-20)' : 'INR (UPI)',
+            title: `Deposit · ${d.paymentMethod === 'USDT (BEP-20)' ? 'USDT (BEP-20)' : 'INR (UPI)'}`,
+            date: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            timestamp: d.createdAt ? new Date(d.createdAt).getTime() : Date.now(),
+            amount: d.amount,
+            amountFormatted: `+₹${Number(d.amount).toLocaleString('en-IN')}`,
+            status: statusNormalized,
+            txHash: d.transactionReference || d.blockchainTxHash || '',
+            wallet: 'Main Deposit Wallet',
+            reviewNotes: d.reviewNotes || ''
+          });
+        });
+      }
+
+      if (withRes.status === 'fulfilled' && withRes.value?.withdrawals) {
+        withRes.value.withdrawals.forEach(w => {
+          const statusLower = (w.status || '').toLowerCase();
+          const statusNormalized =
+            statusLower === 'approved' || statusLower === 'paid' ? 'Completed' :
+            statusLower === 'rejected' ? 'Rejected' : 'Pending';
+
+          backendTxns.push({
+            id: w._id,
+            _backendId: w._id,
+            type: 'withdrawal',
+            method: w.payoutMethod || 'Bank Transfer',
+            title: `Withdrawal · ${w.walletSource || 'ROI'}`,
+            date: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            timestamp: w.createdAt ? new Date(w.createdAt).getTime() : Date.now(),
+            amount: w.amount,
+            amountFormatted: `-₹${Number(w.amount).toLocaleString('en-IN')}`,
+            status: statusNormalized,
+            txHash: w.destinationAddress || '',
+            wallet: `${w.walletSource || 'ROI'} Wallet`,
+            reviewNotes: w.reviewNotes || ''
+          });
+        });
+      }
+
+      if (txRes.status === 'fulfilled' && txRes.value?.transactions) {
+        txRes.value.transactions.forEach(t => {
+          backendTxns.push({
+            id: t._id,
+            _backendId: t._id,
+            type: t.type === 'ROI' ? 'roi' : t.type === 'REFERRAL' ? 'referral' : (t.type || '').toLowerCase(),
+            method: t.description || 'Daily 0.45% ROI',
+            title: t.title || (t.type === 'ROI' ? 'ROI income · Daily 0.45%' : t.description || 'Transaction'),
+            date: t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Today',
+            timestamp: t.createdAt ? new Date(t.createdAt).getTime() : Date.now(),
+            amount: t.amount,
+            amountFormatted: `+₹${Number(t.amount).toLocaleString('en-IN')}`,
+            status: 'Completed',
+            txHash: t.reference || 'System Automated Cycle',
+            wallet: t.walletType ? `${t.walletType} Wallet` : 'ROI Wallet'
+          });
+        });
+      }
+
+      if (backendTxns.length > 0) {
+        setTransactions(prev => {
+          // Keep non-deposit and non-withdrawal transactions (like ROI or Referral income)
+          const otherTxns = (prev || []).filter(t => {
+            const isDup = backendTxns.some(bt => bt.id === t.id || (bt.txHash && t.txHash && bt.txHash.includes(t.txHash.replace('UTR: ', ''))));
+            return !isDup && t.type !== 'deposit' && t.type !== 'withdrawal';
+          });
+          const merged = [...backendTxns, ...otherTxns];
+          merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          return merged;
+        });
+      }
+    } catch (err) {
+      console.warn('Could not sync user transactions:', err.message);
+    }
+  };
+
+  // Periodic background synchronization every 5 seconds
+  // Refreshes profile, kycStatus, balances, and transactions automatically from the database
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || !user) return;
+    // Skip mock/legacy users
+    if (user.id === 'UNC-88294' || user.email === 'rutajeet@unicorn.vip') return;
+
+    const syncFromDatabase = () => {
+      authAPI.getProfile()
+        .then(res => {
+          if (res && res.user) {
+            const rawKyc = String(res.user.kycStatus || (res.user.kycVerified ? 'VERIFIED' : 'UNVERIFIED')).toUpperCase();
+            const normalizedKyc = rawKyc === 'VERIFIED' ? 'VERIFIED' : rawKyc === 'PENDING' ? 'PENDING' : 'UNVERIFIED';
+            setUser(prev => {
+              if (!prev) return prev;
+              const serverInvested = res.user.activeInvestedAmount !== undefined ? Number(res.user.activeInvestedAmount) : (prev.activeInvestedAmount || 0);
+              const finalInvested = Math.max(Number(prev.activeInvestedAmount || 0), Number(serverInvested || 0));
+              const finalActivated = Boolean(prev.isReferralActivated || res.user.isReferralActivated || finalInvested > 0);
+              return {
+                ...prev,
+                kycStatus: normalizedKyc,
+                kycVerified: res.user.kycVerified || normalizedKyc === 'VERIFIED',
+                kycDocumentType: res.user.kycDocumentType || prev.kycDocumentType,
+                kycDocumentId: res.user.kycDocumentId || prev.kycDocumentId,
+                rank: res.user.rank || prev.rank,
+                status: res.user.status || prev.status,
+                role: res.user.role || prev.role,
+                mainWalletBalance: res.user.mainWalletBalance !== undefined ? res.user.mainWalletBalance : prev.mainWalletBalance,
+                roiWalletBalance: res.user.roiWalletBalance !== undefined ? res.user.roiWalletBalance : prev.roiWalletBalance,
+                referralWalletBalance: res.user.referralWalletBalance !== undefined ? res.user.referralWalletBalance : prev.referralWalletBalance,
+                // Preserve activation status once activated
+                activeInvestedAmount: finalInvested,
+                isReferralActivated: finalActivated,
+                todayRoiIncome: res.user.todayRoiIncome !== undefined ? Number(res.user.todayRoiIncome) : prev.todayRoiIncome,
+                directBusiness: res.user.directBusiness !== undefined ? Number(res.user.directBusiness) : prev.directBusiness,
+                teamBusiness: res.user.teamBusiness !== undefined ? Number(res.user.teamBusiness) : prev.teamBusiness,
+                totalDirects: res.user.totalDirects !== undefined ? Number(res.user.totalDirects) : prev.totalDirects,
+                activePackage: res.user.activePackage || prev.activePackage
+              };
+            });
+          }
+        })
+        .catch(() => {});
+
+      // Sync active investments directly from investment catalog
+      investAPI.getUserInvestments()
+        .then(invRes => {
+          if (invRes && invRes.investments && invRes.investments.length > 0) {
+            const activeInvs = invRes.investments.filter(i => {
+              const st = (i.status || '').toLowerCase();
+              return st === 'confirmed' || st === 'active';
+            });
+            if (activeInvs.length > 0) {
+              const totalActive = activeInvs.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+              const totalDaily = activeInvs.reduce((acc, i) => acc + (Number(i.dailyRoiAmount) || 0), 0);
+              setUser(prev => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  activeInvestedAmount: Math.max(Number(prev.activeInvestedAmount || 0), totalActive),
+                  isReferralActivated: true,
+                  todayRoiIncome: (prev.todayRoiIncome && prev.todayRoiIncome > 0) ? prev.todayRoiIncome : totalDaily,
+                  activePackage: activeInvs[0] || prev.activePackage
+                };
+              });
+            }
+          }
+        })
+        .catch(() => {});
+
+      walletAPI.getData()
+        .then(wRes => {
+          if (wRes && wRes.balances) {
+            setUser(prev => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                mainWalletBalance: wRes.balances.main ?? wRes.balances.mainBalance ?? prev.mainWalletBalance,
+                roiWalletBalance: wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance,
+                referralWalletBalance: wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance,
+              };
+            });
+          }
+        })
+        .catch(() => {});
+
+      // Sync real referral team & direct business from MongoDB
+      referralAPI.getOverview()
+        .then(refRes => {
+          if (refRes && refRes.data) {
+            const { directs, directVolume, totalBusiness, directsCount } = refRes.data;
+            if (Array.isArray(directs)) {
+              setTeam(prev => ({
+                ...prev,
+                1: directs
+              }));
+            }
+            setUser(prev => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                totalDirects: directsCount !== undefined ? directsCount : (directs?.length ?? prev.totalDirects),
+                directBusiness: directVolume !== undefined ? directVolume : prev.directBusiness,
+                teamBusiness: totalBusiness !== undefined ? totalBusiness : prev.teamBusiness
+              };
+            });
+          }
+        })
+        .catch(() => {});
+
+      if (user.role === 'admin' || user.role === 'ADMIN') {
+        fetchAdminRequests();
+      } else {
+        fetchUserTransactions();
+      }
+    };
+
+    syncFromDatabase();
+    // Refresh periodically every 30 seconds only when tab is visible to prevent 429 rate limit errors
+    const intervalTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      syncFromDatabase();
+    }, 30000);
+    return () => clearInterval(intervalTimer);
+  }, [user?.role]);
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => {
@@ -336,6 +799,12 @@ export function AppProvider({ children }) {
     if (screenName === 'admin' && (!user || (user.role !== 'admin' && user.role !== 'ADMIN'))) {
       showToast('Access restricted: Only administrators can access the Admin Console.', 'error');
       return;
+    }
+    if (screenName === 'transactions') {
+      fetchUserTransactions();
+    }
+    if (screenName === 'admin') {
+      fetchAdminRequests();
     }
     setScreenHistory(prev => [...prev, screenName]);
     setActiveScreen(screenName);
@@ -356,6 +825,50 @@ export function AppProvider({ children }) {
   // Toggle Theme
   const toggleTheme = () => {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  // Global Currency State (INR / USD)
+  const [currency, setCurrency] = useState(() => {
+    return localStorage.getItem('unicorn_currency') || 'INR';
+  });
+
+  const toggleCurrency = () => {
+    setCurrency(prev => {
+      const next = prev === 'INR' ? 'USD' : 'INR';
+      try {
+        localStorage.setItem('unicorn_currency', next);
+      } catch (e) {
+        // ignore
+      }
+      showToast(`Currency changed to ${next === 'USD' ? 'USD ($)' : 'INR (₹)'}`);
+      return next;
+    });
+  };
+
+  // Currency helpers (1 USD = 100 INR rate across platform)
+  const currencyRate = 100;
+  const currencySymbol = currency === 'USD' ? '$' : '₹';
+
+  const convertAmount = (inrAmount) => {
+    const num = Number(inrAmount) || 0;
+    if (currency === 'USD') {
+      const val = num / currencyRate;
+      return val % 1 === 0 ? val : Number(val.toFixed(2));
+    }
+    return Math.round(num);
+  };
+
+  const formatCurrency = (inrAmount, options = {}) => {
+    const num = Number(inrAmount) || 0;
+    const isNegative = num < 0;
+    const abs = Math.abs(num);
+    const converted = currency === 'USD' ? abs / currencyRate : abs;
+    const formatted = converted.toLocaleString(currency === 'USD' ? 'en-US' : 'en-IN', {
+      maximumFractionDigits: currency === 'USD' ? 2 : 0,
+      minimumFractionDigits: (options.fixedDecimals && currency === 'USD') ? 2 : 0
+    });
+    const prefix = isNegative ? '-' : (options.includePlus && num > 0 ? '+' : '');
+    return `${prefix}${currencySymbol}${formatted}`;
   };
 
   // Reset to default data
@@ -603,29 +1116,35 @@ export function AppProvider({ children }) {
 
   // Submit INR Deposit (Manual Verification Flow)
   const submitInrDeposit = async (utrNumber, amount) => {
-    const amtNum = Number(amount) || Number(depositAmount) || 100000;
-    const ref = utrNumber || `UTR${Date.now()}`;
+    const amtNum = Number(amount) || (depositAmount ? Number(depositAmount) : 0);
+    if (!amtNum || amtNum <= 0) {
+      showToast('Please enter a valid deposit amount', 'error');
+      return false;
+    }
+    const ref = (utrNumber || '').trim() || `UTR${Date.now()}`;
 
+    let backendDeposit = null;
     // Sync with MongoDB backend
     try {
-      if (!getStoredToken()) {
-        const authRes = await authAPI.login({ email: 'demo@unicorn.vip', password: 'UserPassword2026!' }).catch(() => null);
-        if (authRes && (authRes.token || authRes.accessToken)) {
-          setStoredToken(authRes.token || authRes.accessToken);
-        }
-      }
-      await walletAPI.submitDeposit({
+      const res = await walletAPI.submitDeposit({
         amount: amtNum,
         currency: 'INR',
-        paymentMethod: 'INR (UPI)',
+        paymentMethod: 'UPI',
         transactionReference: ref
-      }).catch(err => console.warn('Backend deposit notice:', err.message));
+      });
+      if (res && res.deposit) {
+        backendDeposit = res.deposit;
+      }
     } catch (e) {
       console.warn('Backend deposit notice:', e.message);
     }
 
+    const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
+    const finalRef = backendDeposit?.transactionReference || ref;
+
     const newTx = {
-      id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
+      id: assignedId,
+      _backendId: backendDeposit?._id,
       type: 'deposit',
       method: 'INR (UPI)',
       title: 'Deposit · INR (UPI)',
@@ -634,28 +1153,27 @@ export function AppProvider({ children }) {
       amount: amtNum,
       amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
       status: 'Pending',
-      txHash: `UTR: ${ref}`,
+      txHash: `UTR: ${finalRef}`,
       wallet: 'Main Deposit Wallet'
     };
 
     const newAdminReq = {
-      id: `DEP-REQ-${Math.floor(100 + Math.random() * 900)}`,
-      type: 'deposit',
-      user: `${user.name} (${user.id})`,
-      userId: user.id,
+      id: assignedId,
+      _backendId: backendDeposit?._id,
+      type: 'Deposit',
+      user: `${user?.name || 'Investor'} (${user?.email || user?.id || 'UNC-ID'})`,
+      userId: user?.id || user?._id,
       method: 'INR (UPI)',
       amount: amtNum,
-      reference: `UTR: ${ref}`,
-      ref: `UTR: ${ref}`,
+      reference: `UTR: ${finalRef}`,
+      ref: `UTR: ${finalRef}`,
       date: 'Just now',
       time: 'Just now',
       status: 'Pending'
     };
 
-    setTransactions(prev => [newTx, ...prev]);
-    setAdminRequests(prev => [newAdminReq, ...prev]);
-
-    // Do NOT credit mainWalletBalance yet - awaits manual administrator approval per requirements!
+    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
+    setAdminRequests(prev => [newAdminReq, ...prev.filter(r => r.id !== assignedId)]);
 
     // Add notification
     const newNotif = {
@@ -669,36 +1187,61 @@ export function AppProvider({ children }) {
     };
     setNotifications(prev => [newNotif, ...prev]);
 
+    // Add Admin Notification for deposit
+    const adminDepNotif = {
+      id: `admin-dep-${Date.now()}`,
+      title: 'New Deposit Verification Required',
+      body: `₹${amtNum.toLocaleString('en-IN')} via UPI (UTR: ${finalRef}) submitted by ${user?.name || 'User'}. Action required in Approval Queue.`,
+      time: 'Just now',
+      unread: true,
+      type: 'deposit',
+      iconType: 'deposit',
+      target: 'admin'
+    };
+    setAdminNotifications(prev => [adminDepNotif, ...prev]);
+
     showToast(`Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted! Status: Pending Admin Review.`);
     navigateTo('transactions');
+    setTimeout(() => {
+      fetchUserTransactions();
+      if (user?.role === 'admin' || user?.role === 'ADMIN') {
+        fetchAdminRequests();
+      }
+    }, 600);
+    return true;
   };
 
   // Submit USDT Deposit (Automatic Blockchain Verification Flow on BNB Smart Chain)
   const submitUsdtDeposit = async (txHash, amount) => {
-    const amtNum = Number(amount) || Number(depositAmount) || 100000;
-    const hash = txHash || `0x${Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+    const amtNum = Number(amount) || (depositAmount ? Number(depositAmount) : 0);
+    if (!amtNum || amtNum <= 0) {
+      showToast('Please enter a valid deposit amount', 'error');
+      return false;
+    }
+    const hash = (txHash || '').trim() || `0x${Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
 
+    let backendDeposit = null;
     // Sync with MongoDB backend
     try {
-      if (!getStoredToken()) {
-        const authRes = await authAPI.login({ email: 'demo@unicorn.vip', password: 'UserPassword2026!' }).catch(() => null);
-        if (authRes && (authRes.token || authRes.accessToken)) {
-          setStoredToken(authRes.token || authRes.accessToken);
-        }
-      }
-      await walletAPI.submitDeposit({
+      const res = await walletAPI.submitDeposit({
         amount: amtNum,
         currency: 'USDT',
         paymentMethod: 'USDT (BEP-20)',
         blockchainTxHash: hash,
         transactionReference: hash
-      }).catch(err => console.warn('Backend deposit notice:', err.message));
+      });
+      if (res && res.deposit) {
+        backendDeposit = res.deposit;
+      }
     } catch (e) {
-      console.warn('Backend deposit notice:', e.message);
+      console.warn('Backend USDT deposit notice:', e.message);
     }
 
+    const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
+
     const newTx = {
-      id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
+      id: assignedId,
+      _backendId: backendDeposit?._id,
       type: 'deposit',
       method: 'USDT (BEP-20)',
       title: 'Deposit · USDT (BEP-20)',
@@ -706,66 +1249,48 @@ export function AppProvider({ children }) {
       timestamp: Date.now(),
       amount: amtNum,
       amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
-      status: 'Approved',
+      status: backendDeposit?.status === 'approved' ? 'Completed' : 'Pending',
       txHash: hash,
       wallet: 'Main Deposit Wallet',
       autoVerified: true,
       confirmations: 3
     };
 
-    const newAdminReq = {
-      id: `DEP-REQ-${Math.floor(100 + Math.random() * 900)}`,
-      type: 'deposit',
-      user: `${user.name} (${user.id})`,
-      userId: user.id,
-      method: 'USDT (BEP-20)',
-      amount: amtNum,
-      reference: hash,
-      ref: hash,
-      date: 'Just now',
-      time: 'Just now',
-      status: 'Approved',
-      autoVerified: true,
-      confirmations: 3
-    };
-
-    setTransactions(prev => [newTx, ...prev]);
-    setAdminRequests(prev => [newAdminReq, ...prev]);
-
-    // Automatically approved on-chain: credit Main Wallet exactly once
-    setUser(prev => ({
-      ...prev,
-      mainWalletBalance: prev.mainWalletBalance + amtNum
-    }));
-
-    const newNotif = {
-      id: `notif-${Date.now()}`,
-      title: 'USDT Deposit Confirmed',
-      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (BEP-20) verified on BNB Smart Chain and credited to Main Wallet.`,
-      time: 'Just now',
-      unread: true,
-      type: 'deposit',
-      iconType: 'deposit'
-    };
-    setNotifications(prev => [newNotif, ...prev]);
-
-    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} verified on-chain & credited!`);
+    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
+    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted!`);
     navigateTo('transactions');
+    setTimeout(() => {
+      fetchUserTransactions();
+      if (user?.role === 'admin' || user?.role === 'ADMIN') {
+        fetchAdminRequests();
+      }
+    }, 600);
+    return true;
   };
 
   // Invest in a Package
-  const investInPackage = async (pkgId) => {
+  const investInPackage = async (pkgId, customAmount) => {
     const pkg = packages.find(p => p.id === pkgId);
-    if (!pkg) return;
+    if (!pkg) return false;
 
-    if (user.mainWalletBalance < pkg.amount) {
-      showToast(`Insufficient balance in Main Wallet! Available: ₹${user.mainWalletBalance.toLocaleString('en-IN')}`, 'error');
-      return;
+    const minAmount = Number(pkg.amount);
+    const investAmount = (customAmount !== undefined && customAmount !== null && Number(customAmount) > 0)
+      ? Number(customAmount)
+      : minAmount;
+
+    if (investAmount < minAmount) {
+      showToast(`Minimum investment for ${pkg.name} is ₹${minAmount.toLocaleString('en-IN')}`, 'error');
+      return false;
+    }
+
+    if ((user?.mainWalletBalance || 0) < investAmount) {
+      showToast(`Insufficient balance in Main Wallet! Available: ₹${(user?.mainWalletBalance || 0).toLocaleString('en-IN')}`, 'error');
+      return false;
     }
 
     // Sync with MongoDB backend
     try {
-      await investAPI.invest(pkg.id).catch(err => console.warn('Backend invest notice:', err.message));
+      await investAPI.invest(pkg.id, investAmount).catch(err => console.warn('Backend invest notice:', err.message));
     } catch (e) {
       console.warn('Backend invest notice:', e.message);
     }
@@ -777,22 +1302,25 @@ export function AppProvider({ children }) {
       title: `Activated · ${pkg.name}`,
       date: 'Just now',
       timestamp: Date.now(),
-      amount: -pkg.amount,
-      amountFormatted: `-₹${pkg.amount.toLocaleString('en-IN')}`,
+      amount: -investAmount,
+      amountFormatted: `-₹${investAmount.toLocaleString('en-IN')}`,
       status: 'Completed',
       txHash: 'Internal · Package Contract',
       wallet: 'Main Deposit Wallet'
     };
 
     // Calculate new daily return
-    const newActiveInvested = user.activeInvestedAmount + pkg.amount;
-    const addedDailyRoi = Math.round(pkg.amount * 0.0045);
+    const currentActiveInvested = Number(user.activeInvestedAmount || 0);
+    const newActiveInvested = currentActiveInvested + investAmount;
+    const addedDailyRoi = Math.round(investAmount * 0.0045);
 
     setUser(prev => ({
       ...prev,
-      mainWalletBalance: prev.mainWalletBalance - pkg.amount,
+      mainWalletBalance: (prev.mainWalletBalance || 0) - investAmount,
       activeInvestedAmount: newActiveInvested,
-      todayRoiIncome: prev.todayRoiIncome + addedDailyRoi
+      isReferralActivated: true,
+      activePackage: pkg,
+      todayRoiIncome: Number(prev.todayRoiIncome || 0) + addedDailyRoi
     }));
 
     setTransactions(prev => [newTx, ...prev]);
@@ -800,7 +1328,7 @@ export function AppProvider({ children }) {
     const newNotif = {
       id: `notif-${Date.now()}`,
       title: 'Package activated!',
-      body: `You have successfully activated ${pkg.name} (₹${pkg.amount.toLocaleString('en-IN')}). Daily ROI: +₹${addedDailyRoi.toLocaleString('en-IN')} (0.45%).`,
+      body: `You have successfully activated ${pkg.name} (₹${investAmount.toLocaleString('en-IN')}). Daily ROI: +₹${addedDailyRoi.toLocaleString('en-IN')} (0.45%).`,
       time: 'Just now',
       unread: true,
       type: 'roi',
@@ -808,8 +1336,22 @@ export function AppProvider({ children }) {
     };
     setNotifications(prev => [newNotif, ...prev]);
 
-    showToast(`Successfully invested ₹${pkg.amount.toLocaleString('en-IN')} in ${pkg.name}!`);
+    // Add Admin Notification for investment
+    const adminPkgNotif = {
+      id: `admin-pkg-${Date.now()}`,
+      title: 'Member Investment Package Activated',
+      body: `${user?.name || 'Investor'} activated ${pkg.name} (₹${investAmount.toLocaleString('en-IN')}). Daily ROI: +₹${addedDailyRoi.toLocaleString('en-IN')}.`,
+      time: 'Just now',
+      unread: false,
+      type: 'invest',
+      iconType: 'roi',
+      target: 'admin'
+    };
+    setAdminNotifications(prev => [adminPkgNotif, ...prev]);
+
+    showToast(`Successfully invested ₹${investAmount.toLocaleString('en-IN')} in ${pkg.name}!`);
     navigateTo('home');
+    return true;
   };
 
   // Trigger Withdrawal (Pre-check and open 2FA modal)
@@ -922,6 +1464,19 @@ export function AppProvider({ children }) {
     };
     setNotifications(prev => [newNotif, ...prev]);
 
+    // Add Admin Notification for withdrawal
+    const adminWdNotif = {
+      id: `admin-wd-${Date.now()}`,
+      title: 'New Withdrawal Payout Request',
+      body: `Withdrawal of ₹${Number(amount).toLocaleString('en-IN')} requested by ${user?.name || 'Investor'}. Verification required.`,
+      time: 'Just now',
+      unread: true,
+      type: 'withdraw',
+      iconType: 'wallet',
+      target: 'admin'
+    };
+    setAdminNotifications(prev => [adminWdNotif, ...prev]);
+
     setIs2FAModalOpen(false);
     setPendingWithdrawData(null);
     showToast(`Withdrawal of ₹${amount.toLocaleString('en-IN')} submitted successfully!`);
@@ -943,6 +1498,55 @@ export function AppProvider({ children }) {
     if (otp && otp !== twoFactorOtpCode && otp !== '123456') {
       showToast('Invalid 2FA code! Please check Google Authenticator and try again.', 'error');
       return false;
+    }
+
+    // If withdrawing from referral wallet, funds are credited directly to ROI wallet
+    if (walletType === 'referral' || walletType === 'ref') {
+      setUser(prev => ({
+        ...prev,
+        referralWalletBalance: prev.referralWalletBalance - amtNum,
+        roiWalletBalance: prev.roiWalletBalance + amtNum
+      }));
+
+      const newTx = {
+        id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
+        type: 'withdraw',
+        method: 'ROI Wallet',
+        title: 'Withdraw to ROI Wallet',
+        date: 'Just now',
+        timestamp: Date.now(),
+        amount: amtNum,
+        amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
+        status: 'Completed',
+        txHash: 'Referral Wallet ➔ ROI Wallet',
+        wallet: 'ROI Wallet'
+      };
+
+      const debitTx = {
+        id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
+        type: 'withdraw',
+        method: 'ROI Wallet',
+        title: 'Referral Funds Withdrawn',
+        date: 'Just now',
+        timestamp: Date.now(),
+        amount: -amtNum,
+        amountFormatted: `-₹${amtNum.toLocaleString('en-IN')}`,
+        status: 'Completed',
+        txHash: 'Referral Wallet ➔ ROI Wallet',
+        wallet: 'Referral Wallet'
+      };
+
+      setTransactions(prev => [newTx, debitTx, ...prev]);
+
+      try {
+        walletAPI.transferToMain({ fromWallet: 'referral', toWallet: 'roi', amount: amtNum })
+          .catch(err => console.warn('Backend transfer notice:', err.message));
+      } catch (e) {
+        console.warn('Backend transfer notice:', e.message);
+      }
+
+      showToast(`Successfully withdrawn ₹${amtNum.toLocaleString('en-IN')} to ROI Wallet!`);
+      return true;
     }
 
     // Deduct from wallet
@@ -1008,76 +1612,252 @@ export function AppProvider({ children }) {
     };
     setNotifications(prev => [newNotif, ...prev]);
 
+    // Add Admin Notification for withdrawal
+    const adminDirectWdNotif = {
+      id: `admin-wd-${Date.now()}`,
+      title: 'New Withdrawal Payout Request',
+      body: `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} requested by ${user?.name || 'Investor'}. Verification required.`,
+      time: 'Just now',
+      unread: true,
+      type: 'withdraw',
+      iconType: 'wallet',
+      target: 'admin'
+    };
+    setAdminNotifications(prev => [adminDirectWdNotif, ...prev]);
+
     showToast(`Withdrawal of ₹${amtNum.toLocaleString('en-IN')} submitted successfully!`);
     navigateTo('transactions');
     return true;
   };
 
-  // Transfer funds between wallets
-  const transferFunds = (fromWallet, toWallet, amount) => {
-    const amtNum = Number(amount);
-    if (!amtNum || amtNum <= 0) return;
-
-    if (fromWallet === 'roi' && user.roiWalletBalance < amtNum) {
-      showToast('Insufficient ROI Wallet balance', 'error');
-      return;
-    }
-    if (fromWallet === 'referral' && user.referralWalletBalance < amtNum) {
-      showToast('Insufficient Referral Wallet balance', 'error');
-      return;
+  // Transfer funds between wallets (Strict zero-overdraft protection)
+  const transferFunds = async (fromWallet, toWallet, amount) => {
+    const amtNum = Math.round(Number(amount));
+    if (!amtNum || amtNum <= 0) {
+      showToast('Please enter a valid transfer amount greater than ₹0.', 'error');
+      return false;
     }
 
-    // Sync with MongoDB backend
-    try {
-      walletAPI.transferToMain({ fromWallet, amount: amtNum }).catch(err => console.warn('Backend transfer notice:', err.message));
-    } catch (e) {
-      console.warn('Backend transfer notice:', e.message);
+    const cleanFrom = String(fromWallet || '').toLowerCase();
+    const source = (cleanFrom === 'ref' || cleanFrom.includes('ref')) ? 'referral' : 'roi';
+    const cleanTo = String(toWallet || 'main').toLowerCase();
+    const target = cleanTo.includes('roi') ? 'roi' : 'main';
+
+    if (source === target) {
+      showToast('Source and destination wallets must be different.', 'error');
+      return false;
     }
 
+    const available = source === 'roi'
+      ? Number(user?.roiWalletBalance || 0)
+      : Number(user?.referralWalletBalance || 0);
+
+    if (available < amtNum || available <= 0) {
+      showToast(
+        `Insufficient ${source === 'roi' ? 'ROI' : 'Referral'} Wallet balance! Available: ₹${available.toLocaleString('en-IN')}`,
+        'error'
+      );
+      return false;
+    }
+
+    // If authenticated, sync with backend API first
+    const token = getStoredToken();
+    if (token) {
+      try {
+        const res = await walletAPI.transferToMain({
+          fromWallet: source,
+          sourceWallet: source,
+          toWallet: target,
+          amount: amtNum
+        });
+        if (res && res.message) {
+          showToast(res.message);
+        } else {
+          showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to ${target === 'roi' ? 'ROI' : 'Main'} Wallet!`);
+        }
+      } catch (err) {
+        showToast(err.message || 'Transfer failed on server. Overdraft blocked.', 'error');
+        return false;
+      }
+    } else {
+      showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to ${target === 'roi' ? 'ROI' : 'Main'} Wallet!`);
+    }
+
+    // Safely debit source and credit destination in state with non-negative guard
+    setUser(prev => {
+      const curRoi = Number(prev?.roiWalletBalance || 0);
+      const curRef = Number(prev?.referralWalletBalance || 0);
+      const curMain = Number(prev?.mainWalletBalance || 0);
+
+      const newRoi = source === 'roi'
+        ? Math.max(0, curRoi - amtNum)
+        : target === 'roi'
+        ? curRoi + amtNum
+        : curRoi;
+
+      const newRef = source === 'referral'
+        ? Math.max(0, curRef - amtNum)
+        : curRef;
+
+      const newMain = target === 'main'
+        ? curMain + amtNum
+        : curMain;
+
+      return {
+        ...prev,
+        roiWalletBalance: newRoi,
+        referralWalletBalance: newRef,
+        mainWalletBalance: newMain
+      };
+    });
+
+    // Record internal transfer transaction
+    const newTx = {
+      id: `TX-TRF-${Date.now()}`,
+      type: 'transfer',
+      title: `Transfer to ${target === 'roi' ? 'ROI' : 'Main'} Wallet`,
+      subtitle: `From ${source === 'roi' ? 'ROI' : 'Referral'} Wallet (0% Gas Fee)`,
+      amount: amtNum,
+      amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
+      status: 'completed',
+      date: 'Just now',
+      timestamp: Date.now()
+    };
+    setTransactions(prev => [newTx, ...(prev || [])]);
+    return true;
+  };
+
+  // Peer-to-Peer Transfer: Send Main Wallet funds to another user
+  const transferToUser = async (recipientId, amount, remarks = '') => {
+    const amtNum = Math.round(Number(amount));
+    if (!amtNum || amtNum <= 0) {
+      showToast('Please enter a valid transfer amount greater than ₹0.', 'error');
+      return false;
+    }
+
+    const available = Number(user?.mainWalletBalance || 0);
+    if (available < amtNum || available <= 0) {
+      showToast(`Insufficient Main Wallet balance! Available: ₹${available.toLocaleString('en-IN')}`, 'error');
+      return false;
+    }
+
+    const cleanRecipient = (recipientId || '').trim();
+    if (!cleanRecipient) {
+      showToast('Please enter recipient User ID, Referral Code, or Email.', 'error');
+      return false;
+    }
+
+    // Check self-transfer
+    if (
+      (user?.id && cleanRecipient.toUpperCase() === String(user.id).toUpperCase()) ||
+      (user?.referralCode && cleanRecipient.toUpperCase() === String(user.referralCode).toUpperCase()) ||
+      (user?.email && cleanRecipient.toLowerCase() === String(user.email).toLowerCase())
+    ) {
+      showToast('You cannot transfer funds to yourself.', 'error');
+      return false;
+    }
+
+    const token = getStoredToken();
+    let recipientDisplayName = cleanRecipient;
+    if (token) {
+      try {
+        const res = await walletAPI.transferToUser({
+          recipientId: cleanRecipient,
+          amount: amtNum,
+          remarks
+        });
+        if (res && res.recipient?.name) {
+          recipientDisplayName = `${res.recipient.name} (${res.recipient.referralCode || cleanRecipient})`;
+        }
+        showToast(res.message || `Successfully transferred ₹${amtNum.toLocaleString('en-IN')} to ${recipientDisplayName}!`);
+      } catch (err) {
+        showToast(err.message || 'Transfer failed on server.', 'error');
+        return false;
+      }
+    } else {
+      showToast(`Successfully transferred ₹${amtNum.toLocaleString('en-IN')} to ${cleanRecipient}!`);
+    }
+
+    // Safely debit sender's Main Wallet
     setUser(prev => ({
       ...prev,
-      roiWalletBalance: fromWallet === 'roi' ? prev.roiWalletBalance - amtNum : prev.roiWalletBalance,
-      referralWalletBalance: fromWallet === 'referral' ? prev.referralWalletBalance - amtNum : prev.referralWalletBalance,
-      mainWalletBalance: toWallet === 'main' ? prev.mainWalletBalance + amtNum : prev.mainWalletBalance
+      mainWalletBalance: Math.max(0, Number(prev?.mainWalletBalance || 0) - amtNum)
     }));
 
-    showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to Main Wallet!`);
+    // Record P2P Transfer transaction in local history
+    const newTx = {
+      id: `TX-P2P-${Date.now()}`,
+      type: 'transfer',
+      title: `Transfer to ${recipientDisplayName}`,
+      subtitle: remarks ? `Note: ${remarks}` : `Sent from Main Wallet (P2P)`,
+      amount: amtNum,
+      amountFormatted: `-₹${amtNum.toLocaleString('en-IN')}`,
+      status: 'completed',
+      date: 'Just now',
+      timestamp: Date.now()
+    };
+    setTransactions(prev => [newTx, ...(prev || [])]);
+    return true;
   };
 
   // Admin Actions
-  const approveAdminRequest = (reqId, reviewNotes = 'Payment verified against UTR/statement') => {
+  const approveAdminRequest = async (reqId, reviewNotes = 'Payment verified against UTR/statement') => {
     const targetReq = adminRequests.find(r => r.id === reqId);
     if (!targetReq) return;
-
-    // Self-approval check: User cannot approve their own deposit
-    if (user && targetReq.userId && targetReq.userId === user.id) {
-      showToast('Administrators are strictly prohibited from approving their own deposit requests.', 'error');
-      return;
-    }
 
     if (targetReq.status === 'Approved') {
       showToast('Request is already approved.', 'error');
       return;
     }
 
-    // If it was a KYC Verification request
-    if (targetReq.type.toLowerCase().includes('kyc')) {
-      setUser(prev => {
-        if (!prev) return prev;
-        if (targetReq.userId && prev.id === targetReq.userId) {
-          return { ...prev, kycStatus: 'VERIFIED', kycVerified: true };
-        }
-        return prev;
-      });
+    const backendId = targetReq._backendId || reqId;
 
-      try {
-        if (targetReq.userId) {
-          adminAPI.approveKyc(targetReq.userId).catch(() => null);
-        }
-      } catch (e) {}
+    try {
+      if (targetReq.type.toLowerCase().includes('kyc')) {
+        await adminAPI.approveKyc(targetReq._backendId || targetReq.userId);
+        setUser(prev => {
+          if (!prev) return prev;
+          if (targetReq.userId && (prev.id === targetReq.userId || prev._id === targetReq.userId)) {
+            return { ...prev, kycStatus: 'VERIFIED', kycVerified: true };
+          }
+          return prev;
+        });
+        showToast(`KYC for ${targetReq.user} has been APPROVED! Account is now Verified.`);
+      } else if (targetReq.type.toLowerCase().includes('deposit')) {
+        await adminAPI.approveDeposit(backendId, { reviewNotes });
 
+        // If the current logged-in user is the one whose deposit was approved, immediately credit balance
+        setUser(prev => {
+          if (!prev) return prev;
+          const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
+          if (isTargetUser) {
+            return {
+              ...prev,
+              mainWalletBalance: (prev.mainWalletBalance || 0) + Number(targetReq.amount || 0)
+            };
+          }
+          return prev;
+        });
+
+        // Update corresponding transaction in ledger
+        setTransactions(prev => prev.map(t => {
+          const matchesRef = targetReq.reference && t.txHash && t.txHash.includes(targetReq.reference.replace('UTR: ', ''));
+          const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
+          if (matchesRef || matchesId) {
+            return { ...t, status: 'Completed' };
+          }
+          return t;
+        }));
+
+        showToast(`Deposit of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved & Credited to Main Wallet!`);
+      } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
+        await adminAPI.approveWithdrawal(backendId);
+        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved!`);
+      }
+
+      // Mark request approved in local admin queue
       setAdminRequests(prev => prev.map(req => {
-        if (req.id === reqId) {
+        if (req.id === reqId || req._backendId === backendId) {
           return {
             ...req,
             status: 'Approved',
@@ -1089,52 +1869,40 @@ export function AppProvider({ children }) {
         return req;
       }));
 
-      showToast(`KYC for ${targetReq.user} has been APPROVED! Account is now Verified.`);
-      return;
-    }
+      // Add Admin Notification
+      setAdminNotifications(prev => [{
+        id: `admin-act-${Date.now()}`,
+        title: `${targetReq.type} Approved`,
+        body: `Approved ${targetReq.amount > 0 ? `₹${Number(targetReq.amount).toLocaleString('en-IN')}` : 'request'} for ${targetReq.user}.`,
+        time: 'Just now',
+        unread: false,
+        type: 'admin',
+        iconType: 'security',
+        target: 'admin'
+      }, ...prev]);
 
-    // If it was a pending deposit, release verified funds to user's Main Wallet
-    if (targetReq.type === 'deposit') {
-      setUser(prev => ({
-        ...prev,
-        mainWalletBalance: prev.mainWalletBalance + targetReq.amount
-      }));
-
-      // Update corresponding transaction in ledger
-      setTransactions(prev => prev.map(t => {
-        const matchesRef = targetReq.reference && t.txHash && t.txHash.includes(targetReq.reference.replace('UTR: ', ''));
-        const matchesId = t.id === targetReq.id;
-        if (matchesRef || matchesId) {
-          return { ...t, status: 'Approved' };
+      // Immediately fetch latest data from backend so state stays synced
+      fetchAdminRequests();
+      walletAPI.getData().then(wRes => {
+        if (wRes && wRes.balances) {
+          setUser(prev => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              mainWalletBalance: wRes.balances.main ?? wRes.balances.mainBalance ?? prev.mainWalletBalance,
+              roiWalletBalance: wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance,
+              referralWalletBalance: wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance,
+            };
+          });
         }
-        return t;
-      }));
+      }).catch(() => {});
+    } catch (err) {
+      console.error('[Admin Action] Error approving request:', err);
+      showToast(err.message || 'Failed to approve request on backend', 'error');
     }
-
-    // Call backend API if connected
-    try {
-      adminAPI.approveDeposit(reqId, { reviewNotes }).catch(() => null);
-    } catch (e) {
-      // Backend sync fallback
-    }
-
-    setAdminRequests(prev => prev.map(req => {
-      if (req.id === reqId) {
-        return {
-          ...req,
-          status: 'Approved',
-          reviewedBy: user?.name || 'Administrator',
-          reviewedAt: new Date().toISOString(),
-          reviewNotes
-        };
-      }
-      return req;
-    }));
-
-    showToast(`Request ${reqId} Approved & ₹${targetReq.amount.toLocaleString('en-IN')} credited to Main Wallet!`);
   };
 
-  const rejectAdminRequest = (reqId, reviewNotes = 'Invalid or unverifiable payment reference') => {
+  const rejectAdminRequest = async (reqId, reviewNotes = 'Invalid or unverifiable payment reference') => {
     const targetReq = adminRequests.find(r => r.id === reqId);
     if (!targetReq) return;
 
@@ -1143,24 +1911,49 @@ export function AppProvider({ children }) {
       return;
     }
 
-    // If it was a KYC Verification request
-    if (targetReq.type.toLowerCase().includes('kyc')) {
-      setUser(prev => {
-        if (!prev) return prev;
-        if (targetReq.userId && prev.id === targetReq.userId) {
-          return { ...prev, kycStatus: 'UNVERIFIED', kycVerified: false };
-        }
-        return prev;
-      });
+    const backendId = targetReq._backendId || reqId;
 
-      try {
-        if (targetReq.userId) {
-          adminAPI.rejectKyc(targetReq.userId, { reason: reviewNotes }).catch(() => null);
-        }
-      } catch (e) {}
+    try {
+      if (targetReq.type.toLowerCase().includes('kyc')) {
+        await adminAPI.rejectKyc(targetReq._backendId || targetReq.userId, { reason: reviewNotes });
+        setUser(prev => {
+          if (!prev) return prev;
+          if (targetReq.userId && (prev.id === targetReq.userId || prev._id === targetReq.userId)) {
+            return { ...prev, kycStatus: 'UNVERIFIED', kycVerified: false };
+          }
+          return prev;
+        });
+        showToast(`KYC for ${targetReq.user} has been REJECTED.`);
+      } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
+        await adminAPI.rejectWithdrawal(backendId, { reviewNotes });
+        setUser(prev => {
+          if (!prev) return prev;
+          const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
+          if (isTargetUser) {
+            if (targetReq.walletSource === 'ROI Wallet' || targetReq.walletSource === 'roi') {
+              return { ...prev, roiWalletBalance: prev.roiWalletBalance + targetReq.amount };
+            } else {
+              return { ...prev, referralWalletBalance: prev.referralWalletBalance + targetReq.amount };
+            }
+          }
+          return prev;
+        });
+        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected & Refunded.`);
+      } else if (targetReq.type.toLowerCase().includes('deposit')) {
+        await adminAPI.rejectDeposit(backendId, { reviewNotes });
+        setTransactions(prev => prev.map(t => {
+          const matchesRef = targetReq.reference && t.txHash && t.txHash.includes(targetReq.reference.replace('UTR: ', ''));
+          const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
+          if (matchesRef || matchesId) {
+            return { ...t, status: 'Rejected' };
+          }
+          return t;
+        }));
+        showToast(`Deposit request of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected.`);
+      }
 
       setAdminRequests(prev => prev.map(r => {
-        if (r.id === reqId) {
+        if (r.id === reqId || r._backendId === backendId) {
           return {
             ...r,
             status: 'Rejected',
@@ -1172,50 +1965,23 @@ export function AppProvider({ children }) {
         return r;
       }));
 
-      showToast(`KYC for ${targetReq.user} has been REJECTED.`);
-      return;
+      // Add Admin Notification
+      setAdminNotifications(prev => [{
+        id: `admin-act-${Date.now()}`,
+        title: `${targetReq.type} Rejected`,
+        body: `Rejected request for ${targetReq.user}. Reason: ${reviewNotes}`,
+        time: 'Just now',
+        unread: false,
+        type: 'admin',
+        iconType: 'security',
+        target: 'admin'
+      }, ...prev]);
+
+      fetchAdminRequests();
+    } catch (err) {
+      console.error('[Admin Action] Error rejecting request:', err);
+      showToast(err.message || 'Failed to reject request on backend', 'error');
     }
-
-    // If withdrawal, refund locked balance
-    if (targetReq.type === 'withdrawal') {
-      if (targetReq.walletSource === 'ROI Wallet') {
-        setUser(prev => ({ ...prev, roiWalletBalance: prev.roiWalletBalance + targetReq.amount }));
-      } else {
-        setUser(prev => ({ ...prev, referralWalletBalance: prev.referralWalletBalance + targetReq.amount }));
-      }
-    } else if (targetReq.type === 'deposit') {
-      // Deposit rejected: do NOT credit wallet, mark transaction rejected
-      setTransactions(prev => prev.map(t => {
-        const matchesRef = targetReq.reference && t.txHash && t.txHash.includes(targetReq.reference.replace('UTR: ', ''));
-        const matchesId = t.id === targetReq.id;
-        if (matchesRef || matchesId) {
-          return { ...t, status: 'Rejected' };
-        }
-        return t;
-      }));
-    }
-
-    // Call backend API if connected
-    try {
-      adminAPI.rejectDeposit(reqId, { reviewNotes }).catch(() => null);
-    } catch (e) {
-      // Backend sync fallback
-    }
-
-    setAdminRequests(prev => prev.map(r => {
-      if (r.id === reqId) {
-        return {
-          ...r,
-          status: 'Rejected',
-          reviewedBy: user?.name || 'Administrator',
-          reviewedAt: new Date().toISOString(),
-          reviewNotes
-        };
-      }
-      return r;
-    }));
-
-    showToast(`Request ${reqId} Rejected`);
   };
 
   return (
@@ -1223,7 +1989,14 @@ export function AppProvider({ children }) {
       value={{
         theme,
         toggleTheme,
+        currency,
+        toggleCurrency,
+        currencySymbol,
+        formatCurrency,
+        convertAmount,
         activeScreen,
+        adminTab,
+        setAdminTab,
         navigateTo,
         goBack,
         viewportMode,
@@ -1234,6 +2007,9 @@ export function AppProvider({ children }) {
         transactions,
         team,
         notifications,
+        setNotifications,
+        adminNotifications,
+        setAdminNotifications,
         adminRequests,
         depositCurrency,
         setDepositCurrency,
@@ -1250,6 +2026,7 @@ export function AppProvider({ children }) {
         twoFactorOtpCode,
         pendingWithdrawData,
         transferFunds,
+        transferToUser,
         web3Address,
         web3Connected,
         connectWeb3Wallet,
@@ -1259,19 +2036,28 @@ export function AppProvider({ children }) {
         closeWalletModal,
         connectWeb3MetaMask,
         connectWeb3Demo,
+        updateUserProfile,
+        requestEmailChangeOtp,
+        verifyEmailChangeOtp,
         updateBankDetails,
         submitKyc,
         approveAdminRequest,
         rejectAdminRequest,
+        fetchAdminRequests,
+        fetchUserTransactions,
         resetToDefaults,
         toast,
         showToast,
         isAuthModalOpen,
         openLoginModal,
         openRegisterModal,
+        openForgotPasswordModal,
+        openResetPasswordModal,
         closeAuthModal,
         authMode,
         setAuthMode,
+        resetPasswordToken,
+        setResetPasswordToken,
         login,
         logout,
         register,

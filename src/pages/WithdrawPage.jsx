@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 
 export function WithdrawPage() {
-  const { user, web3Address, submitDirectWithdraw, navigateTo, showToast, openLoginModal } = useApp();
+  const { user, web3Address, submitDirectWithdraw, navigateTo, showToast, openLoginModal, currency, currencySymbol, formatCurrency } = useApp();
 
   const [wallet, setWallet] = useState('roi'); // 'roi' | 'referral'
   const [method, setMethod] = useState('upi'); // 'upi' | 'usdt'
@@ -52,7 +52,7 @@ export function WithdrawPage() {
       showToast('Insufficient wallet balance', 'error');
       return;
     }
-    if (!destination || destination.trim().length === 0) {
+    if (wallet === 'roi' && (!destination || destination.trim().length === 0)) {
       showToast(method === 'upi' ? 'Please enter your UPI ID' : 'Please enter your BEP-20 address', 'error');
       return;
     }
@@ -63,36 +63,15 @@ export function WithdrawPage() {
 
     submitDirectWithdraw({
       walletType: wallet,
-      method,
+      method: wallet === 'referral' ? 'roi' : method,
       amount: numAmt,
-      destination: destination.trim(),
+      destination: wallet === 'referral' ? 'ROI Wallet' : destination.trim(),
       otp: twoFactorCode.trim()
     });
   };
 
   return (
     <div style={{ width: '100%', maxWidth: '540px', margin: '0 auto', display: 'flex', flexDirection: 'column' }}>
-      {/* Back button matching reference design */}
-      <button
-        onClick={() => navigateTo('home')}
-        style={{
-          alignSelf: 'flex-start',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          background: 'none',
-          border: 'none',
-          color: '#9499ad',
-          fontSize: '14px',
-          fontWeight: 500,
-          cursor: 'pointer',
-          padding: '0 0 16px 4px'
-        }}
-      >
-        <Icon d={ICONS.arrowBack} size={16} />
-        <span>Back</span>
-      </button>
-
       {/* Main Withdraw Card matching Image 1 */}
       <form
         onSubmit={handleSubmit}
@@ -107,10 +86,35 @@ export function WithdrawPage() {
           boxShadow: 'var(--shadow)'
         }}
       >
-        {/* Title */}
-        <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
-          Withdraw
-        </h1>
+        {/* Prominent Header with Back Button matching reference */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <button
+            type="button"
+            onClick={() => navigateTo('home')}
+            aria-label="Back to dashboard"
+            className="header-back-btn"
+          >
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '32px',
+              height: '32px',
+              borderRadius: '10px',
+              background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+              color: '#ffffff',
+              boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+              flexShrink: 0
+            }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </span>
+          </button>
+          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
+            Withdraw
+          </h1>
+        </div>
 
         {/* Section 1: Withdraw from */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -138,7 +142,7 @@ export function WithdrawPage() {
                 ROI wallet
               </span>
               <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                ₹{user.roiWalletBalance.toLocaleString('en-IN')}
+                {formatCurrency(user.roiWalletBalance)}
               </span>
             </button>
 
@@ -162,7 +166,7 @@ export function WithdrawPage() {
                 Referral wallet
               </span>
               <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                ₹{user.referralWalletBalance.toLocaleString('en-IN')}
+                {formatCurrency(user.referralWalletBalance)}
               </span>
             </button>
           </div>
@@ -173,64 +177,88 @@ export function WithdrawPage() {
           <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
             Receive in
           </span>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              padding: '4px',
-              background: 'var(--surface2)',
-              border: '1px solid var(--border)',
-              borderRadius: '14px',
-              gap: '4px'
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => handleMethodChange('upi')}
+          {wallet === 'referral' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '12px 16px',
+                  borderRadius: '14px',
+                  background: 'var(--grad)',
+                  color: '#ffffff',
+                  boxShadow: '0 4px 14px rgba(181, 92, 169, 0.28)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '16px' }}>💼</span>
+                  <span style={{ fontSize: '14px', fontWeight: 700 }}>ROI wallet</span>
+                </div>
+              </div>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Referral wallet funds can only be withdrawn in ROI wallet.
+              </span>
+            </div>
+          ) : (
+            <div
               style={{
-                padding: '10px 14px',
-                borderRadius: '10px',
-                fontSize: '13.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                background: method === 'upi' ? 'var(--grad)' : 'transparent',
-                color: method === 'upi' ? '#ffffff' : 'var(--muted)',
-                transition: 'all 0.15s ease'
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                padding: '4px',
+                background: 'var(--surface2)',
+                border: '1px solid var(--border)',
+                borderRadius: '14px',
+                gap: '4px'
               }}
             >
-              INR (UPI)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleMethodChange('usdt')}
-              style={{
-                padding: '10px 14px',
-                borderRadius: '10px',
-                fontSize: '13.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                background: method === 'usdt' ? 'var(--grad)' : 'transparent',
-                color: method === 'usdt' ? '#ffffff' : 'var(--muted)',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              USDT (BEP-20)
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => handleMethodChange('upi')}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  fontSize: '13.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: 'none',
+                  background: method === 'upi' ? 'var(--grad)' : 'transparent',
+                  color: method === 'upi' ? '#ffffff' : 'var(--muted)',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                INR (UPI)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMethodChange('usdt')}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  fontSize: '13.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: 'none',
+                  background: method === 'usdt' ? 'var(--grad)' : 'transparent',
+                  color: method === 'usdt' ? '#ffffff' : 'var(--muted)',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                USDT (BEP-20)
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Section 3: Amount */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            Amount ({method === 'upi' ? 'INR' : 'USDT'})
+            Amount ({wallet === 'referral' || method === 'upi' ? (currency === 'USD' ? 'USD' : 'INR') : 'USDT'})
           </span>
           <input
             type="number"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="₹0"
+            placeholder={`${currencySymbol}0`}
             style={{
               height: '48px',
               borderRadius: '12px',
@@ -249,29 +277,71 @@ export function WithdrawPage() {
         </div>
 
         {/* Section 4: Destination */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            {method === 'upi' ? 'UPI ID' : 'BEP-20 Address'}
-          </span>
-          <input
-            type="text"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder={method === 'upi' ? 'name@bank' : '0x... BEP-20 address'}
-            style={{
-              height: '48px',
-              borderRadius: '12px',
-              background: 'var(--surface2)',
-              border: '1px solid var(--border)',
-              color: 'var(--text)',
-              fontSize: '14px',
-              padding: '0 16px',
-              outline: 'none',
-              width: '100%',
-              boxSizing: 'border-box'
-            }}
-          />
-        </div>
+        {wallet === 'referral' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+              Destination Account
+            </span>
+            <div
+              style={{
+                padding: '14px 16px',
+                borderRadius: '12px',
+                background: 'var(--surface2)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '20px' }}>💼</span>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
+                    Your ROI Wallet
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                    Current balance: {formatCurrency(user.roiWalletBalance || 0)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+                {method === 'upi' ? 'UPI ID' : 'USDT Receiving Address'}
+              </span>
+              {method === 'usdt' && (
+                <span style={{ fontSize: '11.5px', color: 'var(--accent-text)', fontWeight: 600, background: 'var(--surface2)', padding: '2px 8px', borderRadius: '6px' }}>
+                  Network: BEP-20
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              placeholder={method === 'upi' ? 'name@bank' : '0x... BEP-20 address'}
+              style={{
+                height: '48px',
+                borderRadius: '12px',
+                background: 'var(--surface2)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
+                fontSize: '14px',
+                padding: '0 16px',
+                outline: 'none',
+                width: '100%',
+                boxSizing: 'border-box'
+              }}
+            />
+            {method === 'usdt' && (
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Please provide a valid <strong>BEP-20 (BNB Smart Chain)</strong> address for USDT payout.
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Section 5: 2FA Code */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -304,7 +374,8 @@ export function WithdrawPage() {
         <div style={{ marginTop: '6px' }}>
           <button
             type="submit"
-            className="btnp"
+            onClick={handleSubmit}
+            className="btnp btnw"
             style={{
               width: '100%',
               height: '48px',
@@ -314,12 +385,12 @@ export function WithdrawPage() {
               borderRadius: '12px',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text)',
-              background: 'transparent'
+              justifyContent: 'center'
             }}
           >
-            Withdraw
+            <span className="gt">
+              {wallet === 'referral' ? 'Withdraw to ROI Wallet' : 'Withdraw'}
+            </span>
           </button>
         </div>
       </form>

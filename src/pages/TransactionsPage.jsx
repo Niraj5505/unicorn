@@ -1,23 +1,62 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 
 export function TransactionsPage() {
-  const { transactions, showToast } = useApp();
+  const { transactions, showToast, fetchUserTransactions, currency, formatCurrency } = useApp();
   const [filter, setFilter] = useState('all');
   const [selectedTx, setSelectedTx] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const formatTxAmount = (t, isPos) => {
+    if (!t) return '';
+    if (t.amount !== undefined && t.amount !== null && !isNaN(Number(t.amount))) {
+      const formatted = formatCurrency(Math.abs(Number(t.amount)));
+      return isPos ? `+${formatted}` : `-${formatted}`;
+    }
+    if (t.amountFormatted && typeof t.amountFormatted === 'string') {
+      const rawNum = Number(t.amountFormatted.replace(/[₹$,+\-]/g, ''));
+      if (!isNaN(rawNum) && rawNum > 0) {
+        const formatted = formatCurrency(rawNum);
+        return isPos ? `+${formatted}` : `-${formatted}`;
+      }
+    }
+    return t.amountFormatted || String(t.amount || '');
+  };
+
+  // Auto-refresh user transactions every 5 seconds so approvals/rejections appear automatically
+  useEffect(() => {
+    if (!fetchUserTransactions) return;
+    fetchUserTransactions();
+    const timer = setInterval(() => {
+      fetchUserTransactions();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      if (fetchUserTransactions) await fetchUserTransactions();
+      showToast('Transactions refreshed from database.');
+    } catch (e) {}
+    setIsRefreshing(false);
+  };
 
   const filterOptions = [
     { id: 'all', label: 'All' },
     { id: 'deposit', label: 'Deposits' },
+    { id: 'withdraw', label: 'Withdrawals' },
     { id: 'roi', label: 'ROI' },
     { id: 'referral', label: 'Referral' }
   ];
 
   const filteredTxns = transactions.filter(t => {
-    if (t.type === 'withdraw') return false;
     if (filter === 'all') return true;
-    return t.type === filter;
+    const tType = (t.type || '').toLowerCase();
+    if (filter === 'withdraw') return tType.includes('withdraw') || tType.includes('payout');
+    if (filter === 'deposit') return tType.includes('deposit');
+    return tType === filter;
   });
 
   return (
@@ -25,7 +64,7 @@ export function TransactionsPage() {
       {/* Title & Filter Chips Bar matching Unicorn_Mobile_App.html Screen 16 */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
         <h1 className="num" style={{ margin: 0, fontSize: '32px', fontWeight: 600, color: 'var(--text)' }}>Transactions</h1>
-        <div role="group" aria-label="Filter by type" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div role="group" aria-label="Filter by type" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {filterOptions.map((opt) => (
             <button
               key={opt.id}
@@ -85,7 +124,7 @@ export function TransactionsPage() {
                 ? ICONS.wallet
                 : ICONS.invest;
 
-              const isPositive = t.amountFormatted.startsWith('+');
+              const isPositive = String(t.amountFormatted || t.amount || '').startsWith('+') || t.type === 'deposit' || t.type === 'roi' || t.type === 'referral';
 
               return (
                 <div
@@ -128,12 +167,12 @@ export function TransactionsPage() {
 
                   {/* Col 2: Method */}
                   <span style={{ fontSize: '14px', color: 'var(--text2)' }}>
-                    {t.sub}
+                    {t.method || t.sub || (t.type === 'roi' ? 'Daily ROI (0.45%)' : t.type === 'referral' ? 'Referral Share' : 'Protocol')}
                   </span>
 
                   {/* Col 3: Date */}
                   <span style={{ fontSize: '14px', color: 'var(--text2)' }}>
-                    {t.date}
+                    {t.date || (t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}
                   </span>
 
                   {/* Col 4: Amount */}
@@ -146,12 +185,29 @@ export function TransactionsPage() {
                       textAlign: 'right'
                     }}
                   >
-                    {t.amountFormatted}
+                    {formatTxAmount(t, isPositive)}
                   </span>
 
                   {/* Col 5: Status */}
-                  <span style={{ fontSize: '13px', color: 'var(--text2)', textAlign: 'right' }}>
-                    {t.status}
+                  <span style={{ textAlign: 'right' }}>
+                    <span style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      background: t.status === 'Completed'
+                        ? 'var(--pos-bg)'
+                        : t.status === 'Rejected'
+                        ? 'rgba(239, 68, 68, 0.15)'
+                        : 'rgba(255, 184, 0, 0.15)',
+                      color: t.status === 'Completed'
+                        ? 'var(--pos)'
+                        : t.status === 'Rejected'
+                        ? '#ef4444'
+                        : '#ff9800'
+                    }}>
+                      {t.status}
+                    </span>
                   </span>
                 </div>
               );
@@ -177,7 +233,7 @@ export function TransactionsPage() {
               : t.type === 'withdraw'
               ? ICONS.wallet
               : ICONS.invest;
-            const isPositive = t.amountFormatted.startsWith('+');
+            const isPositive = String(t.amountFormatted || t.amount || '').startsWith('+') || t.type === 'deposit' || t.type === 'roi' || t.type === 'referral';
 
             return (
               <div
@@ -210,19 +266,19 @@ export function TransactionsPage() {
                     {t.title}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                    {t.date} · {t.sub || t.type}
+                    {t.date || (t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'Today')} · {t.method || t.sub || (t.type === 'roi' ? 'Daily 0.45% ROI' : t.type)}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', flexShrink: 0 }}>
                   <span className="num" style={{ fontSize: '15px', fontWeight: 600, color: isPositive ? 'var(--pos)' : 'var(--text)' }}>
-                    {t.amountFormatted}
+                    {formatTxAmount(t, isPositive)}
                   </span>
                   <span style={{
                     fontSize: '10px',
                     fontWeight: 700,
-                    color: t.status === 'Completed' ? 'var(--pos)' : t.status === 'Pending' ? '#FFB800' : 'var(--muted)',
-                    background: t.status === 'Completed' ? 'rgba(94, 224, 168, 0.12)' : 'var(--surface2)',
-                    padding: '2px 6px',
+                    color: t.status === 'Completed' ? 'var(--pos)' : t.status === 'Rejected' ? '#ef4444' : '#FFB800',
+                    background: t.status === 'Completed' ? 'rgba(94, 224, 168, 0.12)' : t.status === 'Rejected' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(255, 184, 0, 0.12)',
+                    padding: '2px 8px',
                     borderRadius: '4px'
                   }}>
                     {t.status}
@@ -277,11 +333,11 @@ export function TransactionsPage() {
                 style={{
                   fontSize: '36px',
                   fontWeight: 600,
-                  color: selectedTx.amountFormatted.startsWith('+') ? 'var(--pos)' : 'var(--text)',
+                  color: (String(selectedTx.amountFormatted || selectedTx.amount || '').startsWith('+') || selectedTx.type === 'deposit' || selectedTx.type === 'roi' || selectedTx.type === 'referral') ? 'var(--pos)' : 'var(--text)',
                   marginTop: '4px'
                 }}
               >
-                {selectedTx.amountFormatted}
+                {formatTxAmount(selectedTx, (String(selectedTx.amountFormatted || selectedTx.amount || '').startsWith('+') || selectedTx.type === 'deposit' || selectedTx.type === 'roi' || selectedTx.type === 'referral'))}
               </div>
             </div>
 
@@ -308,8 +364,19 @@ export function TransactionsPage() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--muted)' }}>Status:</span>
-                <span style={{ color: 'var(--pos)', fontWeight: 600 }}>{selectedTx.status}</span>
+                <span style={{
+                  color: selectedTx.status === 'Completed' ? 'var(--pos)' : selectedTx.status === 'Rejected' ? '#ef4444' : '#FFB800',
+                  fontWeight: 600
+                }}>
+                  {selectedTx.status}
+                </span>
               </div>
+              {selectedTx.reviewNotes && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ef4444' }}>
+                  <span>Admin Note:</span>
+                  <span style={{ fontWeight: 500, textAlign: 'right', maxWidth: '220px' }}>{selectedTx.reviewNotes}</span>
+                </div>
+              )}
             </div>
 
             <button

@@ -27,10 +27,9 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.4",
     "nodemailer": "^10.3.1",
-    "otplib": "^13.5.0",
-    "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "speakeasy": "^2.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

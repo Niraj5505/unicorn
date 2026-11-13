@@ -1,20 +1,43 @@
 const Investment = require('../models/Investment');
 const Package = require('../models/Package');
+const User = require('../models/User');
 const ledgerService = require('../services/ledgerService');
 const { evaluateAndAwardRewards } = require('../services/rewardService');
 const ApiError = require('../utils/ApiError');
 
+const mongoose = require('mongoose');
+
 // 1. Create / Activate Investment Package
 exports.createInvestment = async (req, res, next) => {
   try {
-    const { packageId, paymentMethod, transactionReference } = req.body;
+    const { packageId, amount: requestedAmount, paymentMethod, transactionReference } = req.body || {};
 
-    const pkg = await Package.findOne({ id: packageId }) || await Package.findById(packageId);
+    let pkg = null;
+    if (packageId && mongoose.Types.ObjectId.isValid(packageId)) {
+      pkg = await Package.findById(packageId);
+    }
+    if (!pkg && packageId) {
+      pkg = await Package.findOne({
+        $or: [
+          { id: packageId },
+          { tier: Number(packageId) || -1 }
+        ]
+      });
+    }
     if (!pkg || pkg.status !== 'active') {
       return next(new ApiError(404, 'Selected investment package is not active or not found.'));
     }
 
-    const cost = Number(pkg.amount);
+    const minAmount = Number(pkg.amount);
+    const parsedAmount = (requestedAmount !== undefined && requestedAmount !== null && !isNaN(Number(requestedAmount)) && Number(requestedAmount) > 0)
+      ? Number(requestedAmount)
+      : minAmount;
+
+    if (parsedAmount < minAmount) {
+      return next(new ApiError(400, `Minimum investment for ${pkg.name} is ₹${minAmount.toLocaleString('en-IN')}.`));
+    }
+
+    const cost = parsedAmount;
     const dailyRoiAmount = Math.round(cost * (pkg.dailyRoiRate || 0.0045));
 
     // Atomically debit Main Wallet through ledger service (fails if balance is insufficient)
@@ -25,15 +48,19 @@ exports.createInvestment = async (req, res, next) => {
       type: 'invest',
       referenceId: pkg.id,
       description: `Package Activation · ${pkg.name}`,
-      subtitle: `Tier ${pkg.tier} (0.45% Daily ROI)`
+      subtitle: `Tier ${pkg.tier} (₹${cost.toLocaleString('en-IN')})`
     });
 
-    // Credit bonus UNC tokens (BEP-20)
-    if (pkg.bonusUnc > 0) {
+    // Credit bonus UNC tokens (BEP-20) proportionally
+    const bonusUnc = pkg.bonusUnc > 0
+      ? Math.round((cost / minAmount) * pkg.bonusUnc)
+      : Math.round(cost / 100);
+
+    if (bonusUnc > 0) {
       await ledgerService.credit({
         userId: req.user._id,
         walletType: 'unc',
-        amount: pkg.bonusUnc,
+        amount: bonusUnc,
         type: 'roi_credit',
         description: `Bonus UNC Tokens · ${pkg.name}`,
         subtitle: `Tier ${pkg.tier} Welcome Reward`
@@ -55,6 +82,16 @@ exports.createInvestment = async (req, res, next) => {
       transactionReference: transactionReference || '',
       startDate: new Date()
     });
+
+    // Explicitly record referral activation and active invested volume on user
+    try {
+      await User.findByIdAndUpdate(req.user._id, {
+        $inc: { activeInvestedAmount: cost },
+        $set: { isReferralActivated: true }
+      });
+    } catch (uErr) {
+      console.warn('[Investment User Update Notice]:', uErr.message);
+    }
 
     // Trigger Rank & Achiever evaluations for user and uplines
     await evaluateAndAwardRewards(req.user);

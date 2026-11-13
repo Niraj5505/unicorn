@@ -3,13 +3,24 @@ import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 
 export function DepositPage() {
-  const { submitInrDeposit, submitUsdtDeposit, showToast } = useApp();
+  const {
+    submitInrDeposit,
+    submitUsdtDeposit,
+    showToast,
+    navigateTo,
+    depositAmount,
+    setDepositAmount
+  } = useApp();
+
+  // Local deposit method — does NOT affect the global app currency setting
+  const [depositMethod, setDepositMethod] = useState('INR'); // 'INR' | 'USD'
 
   const [step, setStep] = useState('amount'); // 'amount' | 'method' | 'inr' | 'usdt'
-  const [currency, setCurrency] = useState('INR'); // 'INR' | 'USD'
-  const [amountInput, setAmountInput] = useState('100000');
+  // Use custom deposit amount passed from Invest or default to '10000' (Starter min), allowing full custom editing
+  const [amountInput, setAmountInput] = useState(() => depositAmount ? String(depositAmount) : '10000');
   const [utrNumber, setUtrNumber] = useState('');
   const [txHash, setTxHash] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -17,6 +28,8 @@ export function DepositPage() {
   const upiId = 'unicornpay@hdfcbank';
   const bep20Address = '0x9B15e98f06a2340E7D2361B86F2aA9b3B08C91a7';
 
+  // Use local depositMethod for deposit-page display — keeps global currency untouched
+  const currency = depositMethod;
   const numAmount = Number(amountInput) || 0;
   const displayAmount = currency === 'INR'
     ? `₹${numAmount.toLocaleString('en-IN')}`
@@ -38,81 +51,115 @@ export function DepositPage() {
     setTimeout(() => setCopiedAddress(false), 2000);
   };
 
-  const handleInrSubmit = (e) => {
-    e.preventDefault();
-    if (!utrNumber || utrNumber.trim().length < 8) {
-      showToast('Please enter a valid 12-digit UTR reference', 'error');
+  const handleInrSubmit = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (isSubmitting) return;
+
+    const cleanUtr = (utrNumber || '').trim();
+    if (!cleanUtr || cleanUtr.length < 6) {
+      showToast('Please enter your 12-digit UPI / UTR reference number', 'error');
       return;
     }
-    const finalInr = currency === 'INR' ? numAmount : numAmount * 100;
-    submitInrDeposit(utrNumber.trim(), finalInr || 100000);
-    setUtrNumber('');
-    setStep('amount');
+    const cleanAmount = Number(amountInput);
+    if (!cleanAmount || cleanAmount <= 0) {
+      showToast('Please enter a valid deposit amount', 'error');
+      return;
+    }
+    const finalInr = currency === 'INR' ? cleanAmount : cleanAmount * 100;
+    setIsSubmitting(true);
+    try {
+      const ok = await submitInrDeposit(cleanUtr, finalInr);
+      if (ok !== false) {
+        setUtrNumber('');
+        setStep('amount');
+        if (navigateTo) navigateTo('transactions');
+      }
+    } catch (err) {
+      showToast(err.message || 'Deposit submission failed', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleUsdtSubmit = (e) => {
-    e.preventDefault();
-    if (!txHash || txHash.trim().length < 8) {
+  const handleUsdtSubmit = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (isSubmitting) return;
+
+    const cleanHash = (txHash || '').trim();
+    if (!cleanHash || cleanHash.length < 8) {
       showToast('Please enter your BEP-20 TxID Hash', 'error');
       return;
     }
-    const finalInr = (currency === 'USD' ? numAmount : Math.round(numAmount / 100)) * 100;
-    submitUsdtDeposit(txHash.trim(), finalInr || 100000);
-    setTxHash('');
-    setStep('amount');
+    const cleanAmount = Number(amountInput);
+    if (!cleanAmount || cleanAmount <= 0) {
+      showToast('Please enter a valid deposit amount', 'error');
+      return;
+    }
+    const finalInr = (currency === 'USD' ? cleanAmount : Math.round(cleanAmount / 100)) * 100;
+    setIsSubmitting(true);
+    try {
+      const ok = await submitUsdtDeposit(cleanHash, finalInr);
+      if (ok !== false) {
+        setTxHash('');
+        setStep('amount');
+        if (navigateTo) navigateTo('transactions');
+      }
+    } catch (err) {
+      showToast(err.message || 'Deposit submission failed', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '520px', margin: '20px auto 0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Back Button matching Unicorn_Mobile_App.html Screen 14 */}
-      {step !== 'amount' && (
-        <button
-          onClick={() => {
-            if (step === 'inr' || step === 'usdt') setStep('method');
-            else setStep('amount');
-          }}
-          style={{
-            alignSelf: 'flex-start',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            height: '44px',
-            padding: '0 12px 0 4px',
-            background: 'transparent',
-            border: 0,
-            fontSize: '15px',
-            fontWeight: 500,
-            color: 'var(--text2)',
-            cursor: 'pointer'
-          }}
-        >
-          <Icon d={ICONS.back} size={20} />
-          <span>Back</span>
-        </button>
-      )}
-
+    <div style={{ width: '100%', maxWidth: '520px', margin: '20px auto 0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* Main Card */}
       <section className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', display: 'flex', flexDirection: 'column', gap: '28px' }}>
         {/* STEP 1: Enter Amount */}
         {step === 'amount' && (
           <>
-            <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit</h1>
-
-            {/* Currency Selector (.seg matching file) */}
-            <div role="group" aria-label="Currency" style={{ display: 'flex', gap: '4px', padding: '4px', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <button
-                onClick={() => setCurrency('INR')}
-                className={`seg ${currency === 'INR' ? 'on' : ''}`}
+                type="button"
+                onClick={() => (navigateTo ? navigateTo('home') : window.history.back())}
+                aria-label="Back to dashboard"
+                className="header-back-btn"
+              >
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+                  flexShrink: 0
+                }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit</h1>
+            </div>
+
+            {/* Deposit Method Selector — local to this page, never touches global currency */}
+            <div role="group" aria-label="Deposit method" style={{ display: 'flex', gap: '4px', padding: '4px', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '14px' }}>
+              <button
+                onClick={() => setDepositMethod('INR')}
+                className={`seg ${depositMethod === 'INR' ? 'on' : ''}`}
                 style={{ flex: 1, padding: '10px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600 }}
               >
                 INR (₹)
               </button>
               <button
-                onClick={() => setCurrency('USD')}
-                className={`seg ${currency === 'USD' ? 'on' : ''}`}
+                onClick={() => setDepositMethod('USD')}
+                className={`seg ${depositMethod === 'USD' ? 'on' : ''}`}
                 style={{ flex: 1, padding: '10px 16px', borderRadius: '10px', fontSize: '14px', fontWeight: 600 }}
               >
-                USD / USDT ($)
+                USDT (BEP-20)
               </button>
             </div>
 
@@ -146,6 +193,33 @@ export function DepositPage() {
                   }}
                 />
               </div>
+
+              {/* Quick Preset Amount Chips */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '4px' }}>
+                {(currency === 'INR' ? [10000, 25000, 50000, 100000] : [100, 250, 500, 1000]).map(val => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => {
+                      setAmountInput(String(val));
+                      if (setDepositAmount) setDepositAmount(String(val));
+                    }}
+                    className="chip"
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: Number(amountInput) === val ? '1px solid var(--accent-text)' : '1px solid var(--border)',
+                      background: Number(amountInput) === val ? 'var(--icon-bg)' : 'var(--surface2)',
+                      color: Number(amountInput) === val ? 'var(--accent-text)' : 'var(--text)'
+                    }}
+                  >
+                    {currency === 'INR' ? `₹${val.toLocaleString('en-IN')}` : `$${val.toLocaleString('en-US')}`}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button
@@ -167,6 +241,33 @@ export function DepositPage() {
         {/* STEP 2: Choose Method (.opt buttons matching file) */}
         {step === 'method' && (
           <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setStep('amount')}
+                aria-label="Back to enter amount"
+                className="header-back-btn"
+              >
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+                  flexShrink: 0
+                }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit</h1>
+            </div>
+
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', textAlign: 'center' }}>
               <span style={{ fontSize: '14px', color: 'var(--muted)' }}>You are depositing</span>
               <span className="num" style={{ fontSize: '44px', fontWeight: 600 }}>{displayAmount}</span>
@@ -263,7 +364,32 @@ export function DepositPage() {
         {/* STEP 3A: Deposit with INR (matching screen 4/14) */}
         {step === 'inr' && (
           <form onSubmit={handleInrSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with INR</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setStep('method')}
+                aria-label="Back to deposit methods"
+                className="header-back-btn"
+              >
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+                  flexShrink: 0
+                }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with INR</h1>
+            </div>
 
             {/* UPI Badge Banner */}
             <div style={{
@@ -300,7 +426,7 @@ export function DepositPage() {
             </div>
 
             {/* QR Code & Amount */}
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '20px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
               <div style={{
                 width: '168px',
                 height: '168px',
@@ -315,7 +441,7 @@ export function DepositPage() {
                 padding: '8px'
               }}>
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=upi://pay?pa=${upiId}%26pn=UnicornWeb3%26am=${currency === 'INR' ? numAmount : numAmount * 100}%26cu=INR`}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=upi://pay?pa=${upiId}%26pn=UnicornFintech%26am=${currency === 'INR' ? numAmount : numAmount * 100}%26cu=INR`}
                   alt="UPI QR Code"
                   style={{ width: '100%', height: '100%' }}
                 />
@@ -374,10 +500,21 @@ export function DepositPage() {
 
             <button
               type="submit"
+              onClick={handleInrSubmit}
+              disabled={isSubmitting}
               className="btnp btnw"
-              style={{ width: '100%', height: '52px', fontSize: '16px', fontWeight: 600, cursor: 'pointer' }}
+              style={{
+                width: '100%',
+                height: '52px',
+                fontSize: '16px',
+                fontWeight: 600,
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                opacity: isSubmitting ? 0.75 : 1
+              }}
             >
-              <span className="gt">I have paid — submit UTR</span>
+              <span className="gt">
+                {isSubmitting ? 'Submitting Deposit...' : 'I have paid — submit UTR'}
+              </span>
             </button>
           </form>
         )}
@@ -385,7 +522,32 @@ export function DepositPage() {
         {/* STEP 3B: Deposit with USDT BEP-20 (matching screen 5/14) */}
         {step === 'usdt' && (
           <form onSubmit={handleUsdtSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with USDT</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setStep('method')}
+                aria-label="Back to deposit methods"
+                className="header-back-btn"
+              >
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+                  flexShrink: 0
+                }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with USDT</h1>
+            </div>
 
             {/* USDT Badge Banner */}
             <div style={{
@@ -422,7 +584,7 @@ export function DepositPage() {
             </div>
 
             {/* QR Code & Amount */}
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '20px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
               <div style={{
                 width: '168px',
                 height: '168px',
@@ -502,10 +664,21 @@ export function DepositPage() {
 
             <button
               type="submit"
+              onClick={handleUsdtSubmit}
+              disabled={isSubmitting}
               className="btnp btnw"
-              style={{ width: '100%', height: '52px', fontSize: '16px', fontWeight: 600, cursor: 'pointer' }}
+              style={{
+                width: '100%',
+                height: '52px',
+                fontSize: '16px',
+                fontWeight: 600,
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                opacity: isSubmitting ? 0.75 : 1
+              }}
             >
-              <span className="gt">I have sent the USDT</span>
+              <span className="gt">
+                {isSubmitting ? 'Verifying on BNB Chain...' : 'I have sent the USDT'}
+              </span>
             </button>
           </form>
         )}

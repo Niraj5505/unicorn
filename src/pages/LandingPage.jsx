@@ -10,13 +10,18 @@ export function LandingPage() {
     packages,
     navigateTo,
     connectWeb3Wallet,
-    user
+    user,
+    currency,
+    currencySymbol,
+    formatCurrency
   } = useApp();
 
-  const [selectedCalcPkg, setSelectedCalcPkg] = useState(packages[2] || packages[0]);
+  const [selectedCalcPkg, setSelectedCalcPkg] = useState(null);
+  const defaultPkg = packages?.[2] || packages?.[0] || { id: 'pro', name: 'Pro Trader', amount: 250000 };
+  const currentCalcPkg = selectedCalcPkg || defaultPkg;
   const [activeFaq, setActiveFaq] = useState(null);
 
-  const calcAmount = Number(selectedCalcPkg.amount || 250000);
+  const calcAmount = Number(currentCalcPkg?.amount || 250000);
   const calcDaily = Math.floor((calcAmount * 45) / 10000);
   const calcMonthly = calcDaily * 22;
   const calcBonusUnc = Math.round(calcAmount / 100);
@@ -31,8 +36,8 @@ export function LandingPage() {
       a: 'To guarantee institutional-grade auditability and prevent capital co-mingling, UNICORN separates funds into three ledger accounts: (1) Main Deposit Wallet for uncommitted deposits ready to invest, (2) ROI Wallet for daily yields, and (3) Referral Wallet for commissions and milestone rewards.'
     },
     {
-      q: 'How do deposits work across fiat (INR) and crypto (USDT)?',
-      a: 'We support dual-rail inbound capital: instant Indian Rupee (INR) deposits via dynamic UPI QR code with 12-digit UTR reconciliation, and BNB Smart Chain USDT (BEP-20) with automated on-chain verification at a 1 USDT = ₹100 platform reference rate.'
+      q: 'How do deposits work across INR (UPI) and USDT?',
+      a: 'We support dual-rail inbound capital: instant Indian Rupee (INR) deposits via dynamic UPI QR code with 12-digit UTR reconciliation, and USDT (BEP-20) with automated verification at a 1 USDT = ₹100 platform reference rate.'
     },
     {
       q: 'When is Two-Factor Authentication (2FA) required?',
@@ -71,8 +76,8 @@ export function LandingPage() {
           fontSize: '13px',
           fontWeight: 600
         }}>
-          <span>🦄</span>
-          <span>UNICORN PROTOCOL · BEP-20 WEB3 ENGINE</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '4px', background: 'var(--grad)', color: '#fff', fontSize: '10px', fontWeight: 800 }}>U</span>
+          <span>UNICORN · MODERN FINTECH PLATFORM</span>
         </div>
 
         <h1 style={{
@@ -83,7 +88,7 @@ export function LandingPage() {
           maxWidth: '900px',
           margin: 0
         }}>
-          Decentralized Wealth &amp; Yields with{' '}
+          Smart Wealth &amp; Daily Yields with{' '}
           <span className="gt" style={{
             background: 'var(--grad)',
             WebkitBackgroundClip: 'text',
@@ -100,7 +105,7 @@ export function LandingPage() {
           lineHeight: 1.6,
           margin: 0
         }}>
-          The next-generation Web3 rewards platform powered by BNB Smart Chain. Isolated 3-wallet ledgers, dual-rail INR &amp; USDT deposits, 22 monthly trading days, and multi-tier community rewards.
+          The next-generation fintech investment &amp; rewards platform. Isolated 3-wallet ledgers, dual-rail INR &amp; USDT deposits, 22 monthly trading days, and multi-tier community rewards.
         </p>
 
         {/* Hero CTA Action Group */}
@@ -181,7 +186,7 @@ export function LandingPage() {
           </div>
           <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
             <span style={{ fontSize: '12px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Minimum Investment</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text)', marginTop: '4px' }}>₹10,000</div>
+            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text)', marginTop: '4px' }}>{formatCurrency(10000)}+</div>
             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Starting from $100</span>
           </div>
           <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
@@ -215,10 +220,10 @@ export function LandingPage() {
               <button
                 key={pkg.id}
                 onClick={() => setSelectedCalcPkg(pkg)}
-                className={`chip ${selectedCalcPkg.id === pkg.id ? 'on' : ''}`}
+                className={`chip ${(currentCalcPkg?.id || currentCalcPkg?._id) === (pkg.id || pkg._id) ? 'on' : ''}`}
                 style={{ padding: '10px 16px', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
               >
-                {pkg.name} (₹{(pkg.amount / 1000).toLocaleString()}k)
+                {pkg.name} ({formatCurrency(pkg.amount)}+)
               </button>
             ))}
           </div>
@@ -238,10 +243,10 @@ export function LandingPage() {
                 Selected Package Tier
               </span>
               <h3 style={{ fontSize: '26px', fontWeight: 700, margin: '4px 0 12px 0' }}>
-                {selectedCalcPkg.name}
+                {currentCalcPkg?.name}
               </h3>
               <div className="num" style={{ fontSize: '36px', fontWeight: 700, color: 'var(--text)' }}>
-                ₹{calcAmount.toLocaleString('en-IN')}
+                {formatCurrency(calcAmount)}+
               </div>
               <span style={{ fontSize: '14px', color: 'var(--muted)' }}>
                 Reference Value: ${(calcAmount / 100).toLocaleString()} USDT
@@ -258,14 +263,14 @@ export function LandingPage() {
               <div>
                 <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Daily Return (0.45% Mon–Fri)</span>
                 <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--pos)' }}>
-                  +₹{calcDaily.toLocaleString('en-IN')} / day
+                  +{formatCurrency(calcDaily)} / day
                 </div>
               </div>
 
               <div>
                 <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Monthly Return (22 Working Days)</span>
                 <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
-                  ₹{calcMonthly.toLocaleString('en-IN')} / mo
+                  {formatCurrency(calcMonthly)} / mo
                 </div>
               </div>
 
@@ -283,7 +288,7 @@ export function LandingPage() {
                 className="btnp btnw"
                 style={{ height: '48px', fontSize: '15px', fontWeight: 600, borderRadius: '12px', cursor: 'pointer' }}
               >
-                Deploy ₹{calcAmount.toLocaleString('en-IN')}
+                Deploy {formatCurrency(calcAmount)}+
               </button>
               <span style={{ fontSize: '12px', color: 'var(--muted)', textAlign: 'center' }}>
                 Instant activation upon deposit confirmation
@@ -304,7 +309,7 @@ export function LandingPage() {
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
           gap: '20px'
         }}>
           {/* Main Deposit Wallet */}
@@ -324,7 +329,7 @@ export function LandingPage() {
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>1. Main Deposit Wallet</h3>
             <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
-              Holds fresh fiat (UPI INR) and crypto (USDT BEP-20) inbound capital. Ready to be deployed into investment packages. Cannot be withdrawn prior to plan deployment (anti-money laundering buffer).
+              Holds fresh INR (UPI) and USDT (BEP-20) inbound capital. Ready to be deployed into investment packages. Cannot be withdrawn prior to plan deployment (security buffer).
             </p>
             <div style={{ marginTop: 'auto', paddingTop: '10px', fontSize: '12px', fontWeight: 600, color: '#4C8CF5' }}>
               ✓ Dual-Rail Inbound Verification
@@ -348,7 +353,7 @@ export function LandingPage() {
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>2. ROI Yield Wallet</h3>
             <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
-              Receives daily trading profits (0.45% Mon–Fri) every night at 00:05 IST via automated background cron. Funds are available for immediate withdrawal or reinvestment into larger package tiers.
+              Receives daily trading profits (0.45% Mon–Fri) every night at 12:00 AM (Midnight) via automated background cron. Funds are available for immediate withdrawal or reinvestment into larger package tiers.
             </p>
             <div style={{ marginTop: 'auto', paddingTop: '10px', fontSize: '12px', fontWeight: 600, color: 'var(--pos)' }}>
               ✓ 22 Working Days Per Month
@@ -384,7 +389,7 @@ export function LandingPage() {
       {/* 4. Referral Matrix & Achiever Travel Passes */}
       <section style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
         gap: '24px'
       }}>
         {/* Left: Referral Matrix */}
@@ -438,23 +443,23 @@ export function LandingPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
               <span>🌴 <strong>Goa Trip (3D/2N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>₹5,00,000 Direct</span>
+              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(500000)} Direct</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
               <span>🌊 <strong>Andaman Trip (4D/3N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>₹15,00,000 Direct</span>
+              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(1500000)} Direct</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
               <span>✈️ <strong>Thailand Trip (5D/4N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>₹30,00,000 Direct</span>
+              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(3000000)} Direct</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
               <span>🏙️ <strong>Dubai Grand Tour (5D/4N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>₹50,00,000 Direct</span>
+              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(5000000)} Direct</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
               <span>🏰 <strong>Europe Luxury Tour (7D/6N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>₹1,00,00,000 Direct</span>
+              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(10000000)} Direct</span>
             </div>
           </div>
         </div>
@@ -517,7 +522,7 @@ export function LandingPage() {
           Start Earning 0.45% Daily Today
         </h2>
         <p style={{ color: 'var(--muted)', fontSize: '16px', maxWidth: '600px', margin: 0 }}>
-          Join thousands of investors generating automated yields on the UNICORN Web3 protocol. Create your account in under 60 seconds.
+          Join thousands of investors generating automated yields on the UNICORN Fintech Platform. Create your account in under 60 seconds.
         </p>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
           <button

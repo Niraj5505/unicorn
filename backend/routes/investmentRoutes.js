@@ -4,9 +4,11 @@ const investmentController = require('../controllers/investmentController');
 const packageController = require('../controllers/packageController');
 const { protect } = require('../middleware/authMiddleware');
 
+// Public route: anyone can view packages
+router.get('/packages', packageController.getPackages);
+
 router.use(protect);
 
-router.get('/packages', packageController.getPackages);
 router.post('/invest', investmentController.createInvestment);
 router.get('/my-investments', investmentController.getMyInvestments);
 

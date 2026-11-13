@@ -91,7 +91,8 @@ exports.approveDeposit = async (req, res) => {
     if (!deposit) {
       return res.status(404).json({ success: false, message: 'Deposit request not found.' });
     }
-    if (deposit.status !== 'pending') {
+    const allowableStatuses = ['pending', 'under_review', 'detected', 'confirming'];
+    if (!allowableStatuses.includes(String(deposit.status || '').toLowerCase())) {
       return res.status(400).json({ success: false, message: `Deposit request is already ${deposit.status}.` });
     }
 

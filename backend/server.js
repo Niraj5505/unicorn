@@ -34,9 +34,6 @@ async function seedInitialData() {
 }
 
 async function startServer() {
-  await connectDB();
-  await seedInitialData();
-
   const server = app.listen(PORT, () => {
     console.log(`====================================================`);
     console.log(`🦄 UNICORN Enterprise Backend active on port ${PORT}`);
@@ -45,6 +42,13 @@ async function startServer() {
     console.log(`⚙️ Database: MongoDB with Mongoose Schema Engine`);
     console.log(`====================================================`);
   });
+
+  try {
+    await connectDB();
+    await seedInitialData();
+  } catch (err) {
+    console.warn('[Database] Initial connection notice (will auto-reconnect):', err.message);
+  }
 
   // Automated 24-Hour Daily ROI Background Cycle
   setInterval(async () => {

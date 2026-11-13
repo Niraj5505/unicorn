@@ -14,7 +14,7 @@ const transactionSchema = new mongoose.Schema({
   },
   walletType: {
     type: String,
-    enum: ['main', 'roi', 'referral', 'unc', 'MAIN', 'REFERRAL'],
+    enum: ['main', 'roi', 'referral', 'unc', 'MAIN', 'ROI', 'REFERRAL', 'UNC'],
     required: true
   },
   type: {

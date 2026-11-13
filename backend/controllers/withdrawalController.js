@@ -5,7 +5,7 @@ const ledgerService = require('../services/ledgerService');
 const { sendWithdrawalOtpEmail } = require('../services/emailService');
 const ApiError = require('../utils/ApiError');
 const crypto = require('crypto');
-const { verifySync } = require('otplib');
+const speakeasy = require('speakeasy');
 
 // 1. Request Time-Limited 2FA OTP for Withdrawal
 exports.requestWithdrawalOtp = async (req, res, next) => {
@@ -47,8 +47,12 @@ exports.verifyWithdrawalOtp = async (req, res, next) => {
 
     // Check TOTP if user has twoFactorSecret configured
     if (user.twoFactorSecret) {
-      const check = verifySync({ token: tokenToVerify, secret: user.twoFactorSecret });
-      isValid = check && check.valid;
+      isValid = speakeasy.totp.verify({
+        secret: user.twoFactorSecret,
+        encoding: 'base32',
+        token: tokenToVerify,
+        window: 1
+      });
     }
 
     // Check email OTP fallback
@@ -88,13 +92,19 @@ exports.submitWithdrawal = async (req, res, next) => {
   try {
     const { amount, walletSource, payoutMethod, destinationAddress, network, otp } = req.body;
     const numAmount = Number(amount);
+    const effectiveWalletSource = (walletSource || req.body.fromWallet || 'roi').toLowerCase();
+    const effectivePayoutMethod = payoutMethod || req.body.paymentMethod || 'upi';
 
     if (!numAmount || numAmount < 500) {
       return next(new ApiError(400, 'Minimum withdrawal amount is ₹500.'));
     }
 
-    if (!['roi', 'referral'].includes(walletSource)) {
+    if (!['roi', 'referral', 'main'].includes(effectiveWalletSource)) {
       return next(new ApiError(400, 'Source must be ROI or Referral wallet.'));
+    }
+
+    if (effectiveWalletSource === 'referral' && effectivePayoutMethod !== 'roi') {
+      return next(new ApiError(400, 'Referral wallet funds can only be withdrawn in ROI wallet.'));
     }
 
     if (!destinationAddress) {
@@ -119,13 +129,13 @@ exports.submitWithdrawal = async (req, res, next) => {
     }
 
     // Atomically reserve funds (deducts from withdrawable balance & moves to reservedWithdrawal)
-    await ledgerService.reserveForWithdrawal(req.user._id, walletSource, numAmount);
+    await ledgerService.reserveForWithdrawal(req.user._id, effectiveWalletSource, numAmount);
 
     const withdrawal = await Withdrawal.create({
       userId: req.user._id,
       amount: numAmount,
-      walletSource,
-      payoutMethod: payoutMethod || 'crypto',
+      walletSource: effectiveWalletSource,
+      payoutMethod: effectivePayoutMethod,
       destinationAddress,
       network: network || 'BNB Smart Chain (BEP-20)',
       netAmount: numAmount,
@@ -192,7 +202,7 @@ exports.getAllWithdrawals = async (req, res, next) => {
 // 6. Admin: Approve Withdrawal
 exports.approveWithdrawal = async (req, res, next) => {
   try {
-    const { adminNotes } = req.body;
+    const { adminNotes } = req.body || {};
     const withdrawal = await Withdrawal.findById(req.params.id);
 
     if (!withdrawal) {
@@ -228,7 +238,7 @@ exports.approveWithdrawal = async (req, res, next) => {
 // 7. Admin: Reject Withdrawal (Releases reserved funds back to user wallet)
 exports.rejectWithdrawal = async (req, res, next) => {
   try {
-    const { adminNotes } = req.body;
+    const { adminNotes } = req.body || {};
     const withdrawal = await Withdrawal.findById(req.params.id);
 
     if (!withdrawal) {

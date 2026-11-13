@@ -10,8 +10,9 @@ const userSchema = new mongoose.Schema({
   },
   email: {
     type: String,
-    required: [true, 'Please provide an email address'],
+    required: false,
     unique: true,
+    sparse: true,
     lowercase: true,
     trim: true,
     match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address']
@@ -49,6 +50,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['active', 'suspended', 'pending', 'ACTIVE', 'SUSPENDED', 'PENDING'],
     default: 'active'
+  },
+  isEmailVerified: {
+    type: Boolean,
+    default: false
   },
   kycStatus: {
     type: String,
@@ -120,6 +125,14 @@ const userSchema = new mongoose.Schema({
   rank: {
     type: String,
     default: 'Starter Unicorn'
+  },
+  isReferralActivated: {
+    type: Boolean,
+    default: false
+  },
+  activeInvestedAmount: {
+    type: Number,
+    default: 0
   },
   resetPasswordToken: {
     type: String,

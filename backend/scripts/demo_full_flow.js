@@ -17,7 +17,7 @@ const { generateAccessToken } = require('../utils/generateToken');
 const { calculateDailyRoi, calculateMonthlyRoi, runDailyRoiJob } = require('../jobs/roiJob');
 const { verifyUsdtDepositOnChain, PLATFORM_USDT_DEPOSIT_ADDRESS } = require('../services/blockchainService');
 const { getTierRuleForLevel } = require('../services/referralService');
-const { generateSecret, generateSync, verifySync } = require('otplib');
+const speakeasy = require('speakeasy');
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -165,9 +165,9 @@ async function runDemoFlow() {
   console.log('▶ STEP 8: 2FA TOTP WITHDRAWAL REQUEST & RESERVED LEDGER');
   const withdrawAmount = 400;
   console.log(`  • User Requests ROI Wallet Withdrawal: ₹${withdrawAmount}`);
-  const totpSecret = generateSecret();
-  const validToken = generateSync({ secret: totpSecret });
-  const is2FAValid = verifySync({ token: validToken, secret: totpSecret }).valid;
+  const totpSecret = speakeasy.generateSecret().base32;
+  const validToken = speakeasy.totp({ secret: totpSecret, encoding: 'base32' });
+  const is2FAValid = speakeasy.totp.verify({ token: validToken, secret: totpSecret, encoding: 'base32' });
   console.log(`  • TOTP 2FA Verification: ${is2FAValid ? 'PASS (6-Digit Code Verified)' : 'FAIL'}`);
   
   // Reserve balance (Double-entry protection)

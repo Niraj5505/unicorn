@@ -12,6 +12,8 @@ router.get('/data', walletController.getWalletBalances); // Used by frontend wal
 router.get('/summary', walletController.getWalletsSummary);
 router.get('/:type/transactions', walletController.getWalletTransactions);
 router.post('/transfer', walletController.transferToMainWallet);
+router.post('/transfer-user', walletController.transferToUser);
+router.get('/lookup-recipient/:query', walletController.lookupRecipient);
 
 // Delegated frontend endpoints (for frontend walletAPI compatibility)
 router.post('/deposit', walletController.submitDeposit);

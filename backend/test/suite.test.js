@@ -7,7 +7,7 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const { ethers } = require('ethers');
 const jwt = require('jsonwebtoken');
-const { generateSecret, generateSync, verifySync } = require('otplib');
+const speakeasy = require('speakeasy');
 
 // 1. Models
 const {
@@ -203,15 +203,15 @@ async function runTestSuite() {
 
   // TEST 9: TOTP 2FA Verification (Required strictly at withdrawal)
   console.log('\n[Test 9] TOTP 2FA Security (Required strictly at withdrawal)...');
-  const totpSecret = generateSecret();
-  assert(typeof totpSecret === 'string' && totpSecret.length > 10, 'TOTP Secret generated via otplib');
+  const totpSecret = speakeasy.generateSecret().base32;
+  assert(typeof totpSecret === 'string' && totpSecret.length > 10, 'TOTP Secret generated via speakeasy');
 
-  const validToken = generateSync({ secret: totpSecret });
-  const verification = verifySync({ token: validToken, secret: totpSecret });
-  assert(verification && verification.valid === true, '6-digit TOTP token successfully verified against user secret');
+  const validToken = speakeasy.totp({ secret: totpSecret, encoding: 'base32' });
+  const verification = speakeasy.totp.verify({ token: validToken, secret: totpSecret, encoding: 'base32' });
+  assert(verification === true, '6-digit TOTP token successfully verified against user secret');
 
-  const invalidVerification = verifySync({ token: '000000', secret: totpSecret });
-  assert(!invalidVerification || invalidVerification.valid === false, 'Invalid TOTP token correctly rejected');
+  const invalidVerification = speakeasy.totp.verify({ token: '000000', secret: totpSecret, encoding: 'base32' });
+  assert(invalidVerification === false, 'Invalid TOTP token correctly rejected');
 
   // TEST 10: PlatformSettings Configurable Business Rules
   console.log('\n[Test 10] PlatformSettings Configurable Business Rules...');
