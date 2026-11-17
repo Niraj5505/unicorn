@@ -1,7 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { Navbar } from './Navbar';
-import { Footer } from './Footer';
 import { BottomNav } from './BottomNav';
 import { TwoFactorModal } from './TwoFactorModal';
 import { AuthModal } from './AuthModal';
@@ -9,7 +8,20 @@ import { WalletModal } from './WalletModal';
 import { Toast } from './Toast';
 
 export function WebsiteLayout({ children }) {
-  const { theme } = useApp();
+  const { theme, activeScreen } = useApp();
+  const isLanding = activeScreen === 'landing';
+
+  if (isLanding) {
+    return (
+      <div className="landing-root" data-theme="dark" style={{ width: '100%', minHeight: '100vh', background: '#0A0B12' }}>
+        {children}
+        <TwoFactorModal />
+        <AuthModal />
+        <WalletModal />
+        <Toast />
+      </div>
+    );
+  }
 
   return (
     <div className="website-wrapper" data-theme={theme}>

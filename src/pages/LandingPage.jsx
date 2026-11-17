@@ -1,547 +1,547 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Icon, ICONS } from '../components/Icons';
+import '../styles/landing.css';
 
 export function LandingPage() {
-  const {
-    openLoginModal,
-    openRegisterModal,
-    login,
-    packages,
-    navigateTo,
-    connectWeb3Wallet,
-    user,
-    currency,
-    currencySymbol,
-    formatCurrency
-  } = useApp();
+  const { openLoginModal, openRegisterModal, user, navigateTo } = useApp();
+  const [amount, setAmount] = useState(50000);
 
-  const [selectedCalcPkg, setSelectedCalcPkg] = useState(null);
-  const defaultPkg = packages?.[2] || packages?.[0] || { id: 'pro', name: 'Pro Trader', amount: 250000 };
-  const currentCalcPkg = selectedCalcPkg || defaultPkg;
-  const [activeFaq, setActiveFaq] = useState(null);
+  const chips = [10000, 50000, 250000, 500000];
 
-  const calcAmount = Number(currentCalcPkg?.amount || 250000);
-  const calcDaily = Math.floor((calcAmount * 45) / 10000);
-  const calcMonthly = calcDaily * 22;
-  const calcBonusUnc = Math.round(calcAmount / 100);
+  const formatINR = (n) => {
+    return '₹' + Math.round(n).toLocaleString('en-IN');
+  };
 
-  const faqs = [
-    {
-      q: 'How does the 0.45% Daily ROI yield work?',
-      a: 'Every active investment package accrues a fixed 0.45% daily return calculated on business trading days (Monday through Friday, 22 days per calendar month = 9.9% monthly return). Weekends (Saturday and Sunday) are non-trading pause days to protect platform liquidity.'
-    },
-    {
-      q: 'What is the Isolated Three-Wallet system?',
-      a: 'To guarantee institutional-grade auditability and prevent capital co-mingling, UNICORN separates funds into three ledger accounts: (1) Main Deposit Wallet for uncommitted deposits ready to invest, (2) ROI Wallet for daily yields, and (3) Referral Wallet for commissions and milestone rewards.'
-    },
-    {
-      q: 'How do deposits work across INR (UPI) and USDT?',
-      a: 'We support dual-rail inbound capital: instant Indian Rupee (INR) deposits via dynamic UPI QR code with 12-digit UTR reconciliation, and USDT (BEP-20) with automated verification at a 1 USDT = ₹100 platform reference rate.'
-    },
-    {
-      q: 'When is Two-Factor Authentication (2FA) required?',
-      a: 'In accordance with our user-friendly security policy, 2FA is not required for daily browsing or deposits; it is strictly and mandatorily enforced at the moment of withdrawal to safeguard your accumulated funds.'
-    },
-    {
-      q: 'How are referral commissions structured?',
-      a: 'Referral rewards are calculated as an override on the daily ROI earned by your team members (ROI-on-ROI), not an unsustainable percentage of principal: 5% on Level 1 (requires 2 directs), 2% on Levels 2–5 (requires 4 directs), 1% on Levels 6–10, 0.25% on Levels 11–25, and 0.125% for Level 26+.'
+  const dailyRoi = Math.round(amount * 0.0045);
+  const monthlyRoi = Math.round(amount * 0.099);
+
+  const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
     }
-  ];
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '64px', maxWidth: '1180px', margin: '0 auto', width: '100%', padding: '20px 0 60px' }}>
-      
-      {/* 1. Hero Section */}
-      <section style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        textAlign: 'center',
-        gap: '24px',
-        padding: 'clamp(32px, 6vw, 64px) 20px',
-        background: 'linear-gradient(180deg, rgba(181, 92, 169, 0.12) 0%, rgba(18, 20, 31, 0) 100%)',
-        borderRadius: '32px',
-        border: '1px solid var(--border)'
-      }}>
-        <div style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '6px 16px',
-          borderRadius: '20px',
-          background: 'rgba(181, 92, 169, 0.15)',
-          border: '1px solid rgba(181, 92, 169, 0.3)',
-          color: 'var(--accent-text)',
-          fontSize: '13px',
-          fontWeight: 600
-        }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '4px', background: 'var(--grad)', color: '#fff', fontSize: '10px', fontWeight: 800 }}>U</span>
-          <span>UNICORN · MODERN FINTECH PLATFORM</span>
-        </div>
+    <div className="landing-wrapper">
+      {/* 1. Dedicated Header / Navbar */}
+      <header className="nav">
+        <div className="c">
+          <a href="/" aria-label="UC Fincorp home" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+            <span className="lg">
+              <svg width="34" height="36" viewBox="5 2 31 33.2" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
+                <defs>
+                  <linearGradient id="gp101" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#7F5CA6" />
+                    <stop offset="0.55" stopColor="#B55CA9" />
+                    <stop offset="1" stopColor="#CC80B0" />
+                  </linearGradient>
+                </defs>
+                <path d="M10 16v7a10 10 0 0 0 20 0V13" stroke="url(#gp101)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M30 3l-4.2 11h8.4z" fill="url(#gp101)" />
+              </svg>
+              <span className="wm" style={{ fontSize: '19px' }}>UC FINCORP</span>
+            </span>
+          </a>
 
-        <h1 style={{
-          fontSize: 'clamp(36px, 6vw, 64px)',
-          fontWeight: 700,
-          lineHeight: 1.15,
-          letterSpacing: '-0.03em',
-          maxWidth: '900px',
-          margin: 0
-        }}>
-          Smart Wealth &amp; Daily Yields with{' '}
-          <span className="gt" style={{
-            background: 'var(--grad)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent'
-          }}>
-            0.45% Daily ROI
-          </span>
-        </h1>
+          <nav className="links" aria-label="Sections">
+            <a href="/" className="on" aria-current="page" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+              Investors
+            </a>
+            <a href="/businesses.html">Businesses</a>
+            <a href="/institutions.html">Institutions</a>
+            <a href="/about.html">About us</a>
+            <a href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }}>
+              Contact
+            </a>
+          </nav>
 
-        <p style={{
-          fontSize: 'clamp(16px, 2vw, 20px)',
-          color: 'var(--muted)',
-          maxWidth: '740px',
-          lineHeight: 1.6,
-          margin: 0
-        }}>
-          The next-generation fintech investment &amp; rewards platform. Isolated 3-wallet ledgers, dual-rail INR &amp; USDT deposits, 22 monthly trading days, and multi-tier community rewards.
-        </p>
-
-        {/* Hero CTA Action Group */}
-        <div style={{
-          display: 'flex',
-          gap: '14px',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          marginTop: '8px'
-        }}>
-          {user ? (
-            <button
-              onClick={() => navigateTo('home')}
-              className="btnp btnw"
-              style={{
-                padding: '0 32px',
-                height: '52px',
-                fontSize: '16px',
-                fontWeight: 600,
-                borderRadius: '14px',
-                cursor: 'pointer'
-              }}
-            >
-              Go to Your Dashboard →
-            </button>
-          ) : (
-            <>
-              <button
-                onClick={openRegisterModal}
-                className="btnp btnw"
-                style={{
-                  padding: '0 32px',
-                  height: '52px',
-                  fontSize: '16px',
-                  fontWeight: 600,
-                  borderRadius: '14px',
-                  cursor: 'pointer'
-                }}
-              >
-                Create Free Account
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            {user ? (
+              <button onClick={() => navigateTo('home')} className="bf sm" type="button">
+                Dashboard
               </button>
-
-              <button
-                onClick={openLoginModal}
-                className="btno"
-                style={{
-                  padding: '0 28px',
-                  height: '52px',
-                  fontSize: '16px',
-                  fontWeight: 600,
-                  borderRadius: '14px',
-                  cursor: 'pointer'
-                }}
-              >
-                Sign In to Dashboard
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Platform Stat Highlights Bar */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '16px',
-          width: '100%',
-          marginTop: '24px'
-        }}>
-          <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Daily Fixed Yield</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--pos)', marginTop: '4px' }}>0.45%</div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Mon – Fri (22 Days/Mo)</span>
-          </div>
-          <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Monthly Yield</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text)', marginTop: '4px' }}>9.90%</div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Guaranteed trading schedule</span>
-          </div>
-          <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Minimum Investment</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--text)', marginTop: '4px' }}>{formatCurrency(10000)}+</div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Starting from $100</span>
-          </div>
-          <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Native Token</span>
-            <div className="num" style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-text)', marginTop: '4px' }}>100M UNC</div>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>BEP-20 BNB Smart Chain</span>
+            ) : (
+              <>
+                <button onClick={openLoginModal} className="bt sm" type="button">
+                  Log in
+                </button>
+                <button onClick={openRegisterModal} className="bf sm" type="button">
+                  Start investing
+                </button>
+              </>
+            )}
           </div>
         </div>
-      </section>
+      </header>
 
-      {/* 2. Interactive ROI Yield Calculator — shown to logged-in users only */}
-      {user && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto' }}>
-            <h2 style={{ fontSize: '32px', fontWeight: 700, margin: '0 0 8px 0' }}>Interactive Yield Calculator</h2>
-            <p style={{ color: 'var(--muted)', fontSize: '15px', margin: 0 }}>
-              Choose an investment tier to calculate your exact projected daily returns, monthly earnings, and UNC bonus tokens.
-            </p>
-          </div>
-
-          {/* Tier Selector Chips */}
-          <div style={{
-            display: 'flex',
-            gap: '8px',
-            overflowX: 'auto',
-            paddingBottom: '8px',
-            justifyContent: 'center',
-            flexWrap: 'wrap'
-          }}>
-            {packages.map(pkg => (
-              <button
-                key={pkg.id}
-                onClick={() => setSelectedCalcPkg(pkg)}
-                className={`chip ${(currentCalcPkg?.id || currentCalcPkg?._id) === (pkg.id || pkg._id) ? 'on' : ''}`}
-                style={{ padding: '10px 16px', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                {pkg.name} ({formatCurrency(pkg.amount)}+)
-              </button>
-            ))}
-          </div>
-
-          {/* Calculator Display Card */}
-          <div className="card" style={{
-            padding: 'clamp(24px, 4vw, 40px)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '24px',
-            alignItems: 'center',
-            background: 'linear-gradient(135deg, var(--surface) 0%, rgba(181, 92, 169, 0.08) 100%)',
-            border: '1px solid var(--border)'
-          }}>
-            <div>
-              <span style={{ fontSize: '13px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Selected Package Tier
-              </span>
-              <h3 style={{ fontSize: '26px', fontWeight: 700, margin: '4px 0 12px 0' }}>
-                {currentCalcPkg?.name}
-              </h3>
-              <div className="num" style={{ fontSize: '36px', fontWeight: 700, color: 'var(--text)' }}>
-                {formatCurrency(calcAmount)}+
+      <main id="top">
+        {/* 2. Hero Section */}
+        <section className="hero">
+          <div className="c">
+            <div style={{ flex: '1 1 480px', minWidth: 0 }}>
+              <span className="eyebrow">High return investment options in India</span>
+              <h1>
+                High return investment in India: put savings to work in <span className="hl">high RoI businesses</span>
+              </h1>
+              <p className="lead">
+                Fixed deposits and savings accounts are steady, but they often trail the cost of living. UC Fincorp invests your capital in businesses that earn strong returns and credits your ROI to your wallet every day, with every credit visible in your account.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', margin: '32px 0 0' }}>
+                <button onClick={user ? () => navigateTo('invest') : openRegisterModal} className="bf" type="button">
+                  Start investing
+                </button>
+                <button onClick={() => scrollToSection('calc')} className="bt" type="button">
+                  Estimate your returns
+                </button>
               </div>
-              <span style={{ fontSize: '14px', color: 'var(--muted)' }}>
-                Reference Value: ${(calcAmount / 100).toLocaleString()} USDT
-              </span>
-            </div>
-
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-              borderLeft: '1px solid var(--divider)',
-              paddingLeft: 'clamp(16px, 3vw, 32px)'
-            }}>
-              <div>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Daily Return (0.45% Mon–Fri)</span>
-                <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--pos)' }}>
-                  +{formatCurrency(calcDaily)} / day
-                </div>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Monthly Return (22 Working Days)</span>
-                <div className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
-                  {formatCurrency(calcMonthly)} / mo
-                </div>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>UNC Token Incentive Bonus</span>
-                <div className="num" style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-text)' }}>
-                  +{calcBonusUnc.toLocaleString('en-IN')} UNC
-                </div>
+              <div className="tick">
+                <span>
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  KYC-verified businesses
+                </span>
+                <span>
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  2FA-protected withdrawals
+                </span>
+                <span>
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  UPI and USD deposits
+                </span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                onClick={() => navigateTo('invest')}
-                className="btnp btnw"
-                style={{ height: '48px', fontSize: '15px', fontWeight: 600, borderRadius: '12px', cursor: 'pointer' }}
-              >
-                Deploy {formatCurrency(calcAmount)}+
-              </button>
-              <span style={{ fontSize: '12px', color: 'var(--muted)', textAlign: 'center' }}>
-                Instant activation upon deposit confirmation
-              </span>
+            {/* Right Card: Guaranteed Return Badge */}
+            <div style={{ flex: '1 1 380px', minWidth: 0, maxWidth: '460px', margin: '0 auto', width: '100%' }}>
+              <div className="uc">
+                <span className="tagc">UC Fincorp guaranteed return</span>
+                <div className="big" style={{ marginTop: '16px' }}>
+                  Up to 10% <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: 0 }}>per month</span>
+                </div>
+                <p style={{ fontSize: '15px', lineHeight: 1.6, color: 'var(--muted)', marginTop: '12px' }}>
+                  Credited to your wallet daily, up to 0.45% a day. Guaranteed.
+                </p>
+                <div className="out" style={{ marginTop: '18px' }}>
+                  <span>Typical fixed deposit</span>
+                  <b className="num" style={{ fontSize: '18px' }}>6–8% a year</b>
+                </div>
+                <div className="out">
+                  <span>RBI inflation target</span>
+                  <b className="num" style={{ fontSize: '18px' }}>4% a year</b>
+                </div>
+              </div>
             </div>
           </div>
         </section>
-      )}
 
-      {/* 3. The Isolated Three-Wallet System */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto' }}>
-          <h2 style={{ fontSize: '32px', fontWeight: 700, margin: '0 0 8px 0' }}>Isolated 3-Wallet Ledger</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '15px', margin: 0 }}>
-            Guaranteed capital protection and mathematical transparency through isolated balance accounts.
-          </p>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
-          gap: '20px'
-        }}>
-          {/* Main Deposit Wallet */}
-          <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '14px',
-              background: 'rgba(76, 140, 245, 0.15)',
-              color: '#4C8CF5',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '22px'
-            }}>
-              🏦
-            </div>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>1. Main Deposit Wallet</h3>
-            <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
-              Holds fresh INR (UPI) and USDT (BEP-20) inbound capital. Ready to be deployed into investment packages. Cannot be withdrawn prior to plan deployment (security buffer).
-            </p>
-            <div style={{ marginTop: 'auto', paddingTop: '10px', fontSize: '12px', fontWeight: 600, color: '#4C8CF5' }}>
-              ✓ Dual-Rail Inbound Verification
-            </div>
-          </div>
-
-          {/* ROI Wallet */}
-          <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '14px',
-              background: 'rgba(94, 224, 168, 0.15)',
-              color: 'var(--pos)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '22px'
-            }}>
-              📈
-            </div>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>2. ROI Yield Wallet</h3>
-            <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
-              Receives daily trading profits (0.45% Mon–Fri) every night at 12:00 AM (Midnight) via automated background cron. Funds are available for immediate withdrawal or reinvestment into larger package tiers.
-            </p>
-            <div style={{ marginTop: 'auto', paddingTop: '10px', fontSize: '12px', fontWeight: 600, color: 'var(--pos)' }}>
-              ✓ 22 Working Days Per Month
-            </div>
-          </div>
-
-          {/* Referral Wallet */}
-          <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '14px',
-              background: 'rgba(181, 92, 169, 0.15)',
-              color: 'var(--accent-text)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '22px'
-            }}>
-              🤝
-            </div>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>3. Referral Rewards Wallet</h3>
-            <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
-              Holds multi-tier generation overrides (up to 5% daily ROI-on-ROI), one-time rank achievement cash bonuses, and direct volume qualifications for all-expenses-paid international trips.
-            </p>
-            <div style={{ marginTop: 'auto', paddingTop: '10px', fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)' }}>
-              ✓ Up to 5 Generations + Infinite Pool
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Referral Matrix & Achiever Travel Passes */}
-      <section style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
-        gap: '24px'
-      }}>
-        {/* Left: Referral Matrix */}
-        <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>Referral Network (ROI on ROI)</h3>
-            <span style={{ fontSize: '12px', color: 'var(--pos)', fontWeight: 600, background: 'rgba(94, 224, 168, 0.12)', padding: '2px 8px', borderRadius: '6px' }}>
-              Daily Overrides
-            </span>
-          </div>
-          <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
-            Commissions are calculated as an override on daily ROI earned by your downline, not principal.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <strong>Level 1 (Direct Referrals)</strong>
-              <span className="num" style={{ color: 'var(--pos)', fontWeight: 700 }}>5% Daily (≥2 Directs)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <strong>Levels 2–5 (Team Generations)</strong>
-              <span className="num" style={{ color: 'var(--pos)', fontWeight: 700 }}>2% Daily (≥4 Directs)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <strong>Levels 6–10 (Expansion Tier)</strong>
-              <span className="num" style={{ color: 'var(--pos)', fontWeight: 700 }}>1% Daily (≥7 Directs)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <strong>Levels 11–25 (Leadership Tier)</strong>
-              <span className="num" style={{ color: 'var(--pos)', fontWeight: 700 }}>0.25% Daily (≥12 Directs)</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <strong>Level 26+ (Infinite Community)</strong>
-              <span className="num" style={{ color: 'var(--pos)', fontWeight: 700 }}>0.125% Daily (≥15 Directs)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Achiever Travel Club */}
-        <div className="card" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>Achiever Travel Club Passes</h3>
-            <span style={{ fontSize: '12px', color: 'var(--accent-text)', fontWeight: 600, background: 'rgba(181, 92, 169, 0.12)', padding: '2px 8px', borderRadius: '6px' }}>
-              Direct Volume
-            </span>
-          </div>
-          <p style={{ color: 'var(--muted)', fontSize: '13px', margin: 0 }}>
-            Unlock all-expenses-paid national and international luxury tour tickets within 4 months.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <span>🌴 <strong>Goa Trip (3D/2N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(500000)} Direct</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <span>🌊 <strong>Andaman Trip (4D/3N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(1500000)} Direct</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <span>✈️ <strong>Thailand Trip (5D/4N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(3000000)} Direct</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <span>🏙️ <strong>Dubai Grand Tour (5D/4N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(5000000)} Direct</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface2)', borderRadius: '10px', fontSize: '13px' }}>
-              <span>🏰 <strong>Europe Luxury Tour (7D/6N)</strong></span>
-              <span className="num" style={{ fontWeight: 600 }}>{formatCurrency(10000000)} Direct</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Frequently Asked Questions (FAQ) */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '800px', margin: '0 auto', width: '100%' }}>
-        <div style={{ textAlign: 'center' }}>
-          <h2 style={{ fontSize: '30px', fontWeight: 700, margin: '0 0 8px 0' }}>Frequently Asked Questions</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
-            Everything you need to know about deposits, daily returns, wallets, and security.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {faqs.map((faq, idx) => {
-            const isOpen = activeFaq === idx;
-            return (
-              <div
-                key={idx}
-                className="card"
-                onClick={() => setActiveFaq(isOpen ? null : idx)}
-                style={{
-                  padding: '18px 22px',
-                  cursor: 'pointer',
-                  borderRadius: '16px',
-                  border: isOpen ? '1px solid var(--accent-text)' : '1px solid var(--border)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '15px', fontWeight: 600 }}>{faq.q}</span>
-                  <span style={{ fontSize: '18px', color: 'var(--muted)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}>
-                    ▼
-                  </span>
-                </div>
-                {isOpen && (
-                  <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, margin: '12px 0 0 0', borderTop: '1px solid var(--divider)', paddingTop: '10px' }}>
-                    {faq.a}
-                  </p>
-                )}
+        {/* 3. Stats Section */}
+        <section className="stats" aria-label="UC Fincorp in numbers">
+          <div className="c">
+            <div className="grid">
+              <div className="stat">
+                <div className="v num">27+</div>
+                <div className="l">Countries</div>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              <div className="stat">
+                <div className="v num">50L+</div>
+                <div className="l">Investors</div>
+              </div>
+              <div className="stat">
+                <div className="v num">32K+</div>
+                <div className="l">Investments made</div>
+              </div>
+              <div className="stat">
+                <div className="v num">₹17Cr+</div>
+                <div className="l">Returns delivered to investors</div>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      {/* 6. Bottom Banner CTA */}
-      <section style={{
-        textAlign: 'center',
-        padding: 'clamp(36px, 5vw, 60px) 24px',
-        borderRadius: '28px',
-        background: 'linear-gradient(135deg, rgba(181, 92, 169, 0.2) 0%, rgba(76, 140, 245, 0.2) 100%)',
-        border: '1px solid rgba(181, 92, 169, 0.3)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '18px'
-      }}>
-        <h2 style={{ fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 700, margin: 0 }}>
-          Start Earning 0.45% Daily Today
-        </h2>
-        <p style={{ color: 'var(--muted)', fontSize: '16px', maxWidth: '600px', margin: 0 }}>
-          Join thousands of investors generating automated yields on the UNICORN Fintech Platform. Create your account in under 60 seconds.
-        </p>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button
-            onClick={openRegisterModal}
-            className="btnp btnw"
-            style={{ padding: '0 32px', height: '50px', fontSize: '16px', fontWeight: 600, borderRadius: '12px', cursor: 'pointer' }}
-          >
-            Create Your Account
-          </button>
-          <button
-            onClick={openLoginModal}
-            className="btno"
-            style={{ padding: '0 24px', height: '50px', fontSize: '16px', fontWeight: 600, borderRadius: '12px', cursor: 'pointer' }}
-          >
-            Sign In
-          </button>
+        {/* 4. Returns Calculator */}
+        <section className="sec alt" id="calc">
+          <div className="c">
+            <span className="eyebrow">Returns calculator</span>
+            <h2 className="h2">Monthly income investment calculator: see your guaranteed return in rupees</h2>
+            <p className="lead">Pick an amount. The numbers below use UC Fincorp's guaranteed rate.</p>
+
+            <div className="two">
+              <div className="col">
+                <div className="card" style={{ padding: '28px' }}>
+                  <div className="hd" style={{ fontSize: '15px', fontWeight: 600 }}>
+                    Amount you invest
+                  </div>
+                  <div role="group" aria-label="Investment amount" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
+                    {chips.map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`chp ${amount === val ? 'on' : ''}`}
+                        aria-pressed={amount === val}
+                        onClick={() => setAmount(val)}
+                      >
+                        {formatINR(val)}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ marginTop: '22px' }}>
+                    <div className="out">
+                      <span>Your capital</span>
+                      <b className="num">{formatINR(amount)}</b>
+                    </div>
+                    <div className="out">
+                      <span>Guaranteed daily ROI credit</span>
+                      <b className="num">{formatINR(dailyRoi)}</b>
+                    </div>
+                    <div className="out">
+                      <span>Guaranteed per month (22 credit days)</span>
+                      <b className="num">{formatINR(monthlyRoi)}</b>
+                    </div>
+                  </div>
+                  <p className="note" style={{ marginTop: '6px' }}>
+                    Guaranteed rate: up to 0.45% a day. Before tax. Does not include reinvesting returns.
+                  </p>
+                </div>
+              </div>
+
+              <div className="col">
+                <h3 className="hd" style={{ fontSize: '20px', fontWeight: 600 }}>
+                  How the guaranteed return is built
+                </h3>
+                <p className="lead" style={{ fontSize: '16px' }}>
+                  Daily ROI of up to 0.45%, credited on 22 days a month, comes to about 9.9%. That is where "up to 10% a month" comes from.
+                </p>
+                <p className="lead" style={{ fontSize: '16px' }}>
+                  Your capital is placed in businesses that generate high returns on the money they receive, including smaller businesses that banks often turn away. Their returns are passed on to you.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Compare Your Options */}
+        <section className="sec" id="compare">
+          <div className="c">
+            <span className="eyebrow">Compare your options</span>
+            <h2 className="h2">FD vs savings account vs stocks vs real estate vs UC Fincorp</h2>
+            <p className="lead">
+              Compare high return investment options in India side by side, with what ₹1,00,000 can earn in one month.
+            </p>
+
+            <div className="card tw" style={{ marginTop: '36px' }}>
+              <table className="cmp">
+                <thead>
+                  <tr>
+                    <th>Option</th>
+                    <th>Typical return</th>
+                    <th>₹1,00,000 in one month</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Savings account</td>
+                    <td>2–3% a year</td>
+                    <td className="num">₹167 – ₹250</td>
+                  </tr>
+                  <tr>
+                    <td>Fixed deposit</td>
+                    <td>6–8% a year</td>
+                    <td className="num">₹500 – ₹667</td>
+                  </tr>
+                  <tr>
+                    <td>Stocks</td>
+                    <td>8–10% a year</td>
+                    <td className="num">₹667 – ₹833</td>
+                  </tr>
+                  <tr>
+                    <td>Real estate</td>
+                    <td>8–10% a year</td>
+                    <td className="num">₹667 – ₹833</td>
+                  </tr>
+                  <tr className="me">
+                    <td>UC Fincorp (Guaranteed)</td>
+                    <td>Up to 10% a month</td>
+                    <td className="num">Up to ₹10,000</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="note" style={{ marginTop: '14px' }}>
+              Indicative ranges before tax and fees. Annual rates are divided by twelve. RBI's inflation target is 4% a year with a tolerance band of 2–6%.
+            </p>
+          </div>
+        </section>
+
+        {/* 6. How It Works */}
+        <section className="sec alt" id="how">
+          <div className="c">
+            <span className="eyebrow">How it works</span>
+            <h2 className="h2">From signing up to withdrawing, step by step</h2>
+            <div className="steps" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+              <div className="card step">
+                <span className="nm num">1</span>
+                <h3>Create and verify</h3>
+                <p>Sign up, complete KYC and turn on 2FA so only you can move your money.</p>
+              </div>
+              <div className="card step">
+                <span className="nm num">2</span>
+                <h3>Deposit</h3>
+                <p>Add funds in INR through UPI, or in USD.</p>
+              </div>
+              <div className="card step">
+                <span className="nm num">3</span>
+                <h3>Invest</h3>
+                <p>Choose an investment package. You see the terms before you confirm.</p>
+              </div>
+              <div className="card step">
+                <span className="nm num">4</span>
+                <h3>Earn and withdraw</h3>
+                <p>ROI is credited daily. Withdraw to your UPI ID or wallet with a 2FA code.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. Safety and Transparency */}
+        <section className="sec" id="safety">
+          <div className="c">
+            <span className="eyebrow">Safety and transparency</span>
+            <h2 className="h2">Built so you can check every credit</h2>
+            <div className="cards">
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+                  </svg>
+                </span>
+                <h3>KYC-verified businesses</h3>
+                <p>Every invested business is identity-verified. Real people only.</p>
+              </div>
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5zM12 15v2" />
+                  </svg>
+                </span>
+                <h3>2FA on withdrawals</h3>
+                <p>Money leaves only after a one-time code from your authenticator app.</p>
+              </div>
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />
+                  </svg>
+                </span>
+                <h3>Every credit on record</h3>
+                <p>Deposits and daily ROI credits appear as transactions, and your account statement is one tap away.</p>
+              </div>
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M4 5h16v11H9l-5 4z" />
+                  </svg>
+                </span>
+                <h3>Support in the app</h3>
+                <p>Reach our team from your profile menu whenever something looks off.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. Questions (FAQ) */}
+        <section className="sec alt" id="faq">
+          <div className="c" style={{ maxWidth: '860px' }}>
+            <span className="eyebrow">Questions</span>
+            <h2 className="h2" style={{ marginBottom: '28px' }}>
+              Investor questions, answered plainly
+            </h2>
+
+            <details className="fq">
+              <summary>
+                <span>What is the monthly return on UC Fincorp?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Up to 10% a month is guaranteed, built from a daily ROI of up to 0.45% credited on 22 days a month. Read the Risk Disclosure page for details.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>Is UC Fincorp a monthly income investment option?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                ROI is credited to your wallet every day, so you can track monthly income from your investment and withdraw to your UPI ID or wallet.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>How does UC Fincorp compare with FD, mutual funds and bonds?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Fixed deposits, mutual funds and bonds are common investment options in India. UC Fincorp invests in high RoI businesses and offers a higher guaranteed monthly rate. See the comparison table above.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>What is the minimum I can invest?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Minimums depend on the package you choose. You see them before you confirm any investment.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>How is daily ROI calculated?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                ROI is a percentage of your invested amount, credited to your wallet each day. The guaranteed rate is up to 0.45% a day.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>How do I withdraw?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Withdrawals go to your UPI ID or wallet and are confirmed with a 2FA code. Any timing or conditions are shown before you confirm.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>Is the return taxable?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Returns may be taxable. Speak to a tax adviser about your situation.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>How is my account protected?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Your account is protected with KYC verification and 2FA, and every transaction is recorded in your statement.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        {/* 9. Ready to Start CTA */}
+        <section className="sec">
+          <div className="c">
+            <div className="cta">
+              <div style={{ flex: '1 1 420px' }}>
+                <h2 className="h2" style={{ marginTop: 0 }}>Ready to start?</h2>
+                <p className="lead" style={{ marginTop: '10px' }}>
+                  Create your account and complete KYC to begin. Questions first? Talk to a person.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
+                <button onClick={user ? () => navigateTo('invest') : openRegisterModal} className="bf" type="button">
+                  Start investing
+                </button>
+                <a href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }} className="bt">
+                  Talk to us
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 10. Footer */}
+      <footer className="foot" id="contact">
+        <div className="c">
+          <div className="fg">
+            <div style={{ flex: '2 1 280px' }}>
+              <a href="/" aria-label="UC Fincorp home" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                <span className="lg">
+                  <svg width="37" height="40" viewBox="5 2 31 33.2" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
+                    <defs>
+                      <linearGradient id="gp102" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stopColor="#7F5CA6" />
+                        <stop offset="0.55" stopColor="#B55CA9" />
+                        <stop offset="1" stopColor="#CC80B0" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M10 16v7a10 10 0 0 0 20 0V13" stroke="url(#gp102)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M30 3l-4.2 11h8.4z" fill="url(#gp102)" />
+                  </svg>
+                  <span className="wm" style={{ fontSize: '21px' }}>UC FINCORP</span>
+                </span>
+              </a>
+              <p style={{ fontSize: '15px', lineHeight: 1.65, color: 'var(--muted)', marginTop: '16px', maxWidth: '38ch' }}>
+                Investing in high RoI businesses, for investors, businesses and institutions.
+              </p>
+            </div>
+
+            <div className="fc">
+              <h4>Invest</h4>
+              <a href="/investors.html">For investors</a>
+              <a href="#how" onClick={(e) => { e.preventDefault(); scrollToSection('how'); }}>How it works</a>
+              <a href="#faq" onClick={(e) => { e.preventDefault(); scrollToSection('faq'); }}>FAQ</a>
+            </div>
+
+            <div className="fc">
+              <h4>Partner</h4>
+              <a href="/businesses.html">For businesses</a>
+              <a href="/institutions.html">For institutions</a>
+              <a href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }}>Contact</a>
+            </div>
+
+            <div className="fc">
+              <h4>Company</h4>
+              <a href="/about.html">About us</a>
+            </div>
+
+            <div className="fc">
+              <h4>Legal</h4>
+              <a href="/risk-disclosure.html">Risk disclosure</a>
+              <a href="/terms.html">Terms and conditions</a>
+              <a href="/privacy.html">Privacy policy</a>
+            </div>
+          </div>
+
+          <div className="legal">
+            <p className="note">© 2026 UC Fincorp. All rights reserved.</p>
+          </div>
         </div>
-      </section>
+      </footer>
     </div>
   );
 }
-
