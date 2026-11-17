@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import '../styles/landing.css';
 
 export function LandingPage() {
   const { openLoginModal, openRegisterModal, user, navigateTo } = useApp();
   const [amount, setAmount] = useState(50000);
+  const [callbackEmail, setCallbackEmail] = useState('');
+  const [callbackSubmitted, setCallbackSubmitted] = useState(false);
 
   const chips = [10000, 50000, 250000, 500000];
 
@@ -19,6 +21,21 @@ export function LandingPage() {
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    if (window.location.hash === '#contact') {
+      setTimeout(() => {
+        scrollToSection('contact');
+      }, 100);
+    }
+  }, []);
+
+  const handleCallbackSubmit = (e) => {
+    e.preventDefault();
+    if (callbackEmail.trim()) {
+      setCallbackSubmitted(true);
     }
   };
 
@@ -482,10 +499,99 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* 10. Connect With Us / Contact Us Section (Matches index.html#contact) */}
+        <section className="sec alt" id="contact">
+          <div className="c">
+            <div className="two" style={{ marginTop: 0 }}>
+              <div className="col">
+                <span className="eyebrow">Connect with us</span>
+                <h2 className="h2">Talk to a person before you decide</h2>
+                <p className="lead">
+                  Have a question about investing, funding your business or allocating as an institution? Write to us or leave your email and we will get back to you.
+                </p>
+                <div style={{ marginTop: '26px' }}>
+                  <div className="cinfo">
+                    <span className="fi" style={{ width: '44px', height: '44px' }}>
+                      <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M3 6h18v12H3zM3 7l9 7 9-7" />
+                      </svg>
+                    </span>
+                    <div>
+                      <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Email</div>
+                      <div style={{ fontWeight: 500 }}>support@unicorn.vip</div>
+                    </div>
+                  </div>
+                  <div className="cinfo">
+                    <span className="fi" style={{ width: '44px', height: '44px' }}>
+                      <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1" />
+                      </svg>
+                    </span>
+                    <div>
+                      <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Phone</div>
+                      <div style={{ fontWeight: 500 }}>+91 (Support Hours) · Mon–Sat 9AM–7PM IST</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="col">
+                <div className="card" style={{ padding: '28px' }}>
+                  <h3 className="hd" style={{ fontSize: '20px', fontWeight: 600 }}>Request a callback</h3>
+                  <p style={{ fontSize: '15px', color: 'var(--muted)', marginTop: '8px', lineHeight: 1.6 }}>
+                    Enter your email and we will reach out.
+                  </p>
+
+                  {!callbackSubmitted ? (
+                    <form onSubmit={handleCallbackSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '20px' }}>
+                      <label htmlFor="callback-email" style={{ fontSize: '14px', fontWeight: 500, color: 'var(--muted)' }}>
+                        Your email
+                      </label>
+                      <input
+                        id="callback-email"
+                        className="field"
+                        type="email"
+                        required
+                        value={callbackEmail}
+                        onChange={(e) => setCallbackEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                      />
+                      <button className="bf" type="submit" style={{ width: '100%', height: '52px' }}>
+                        Get in touch
+                      </button>
+                      <p className="note" style={{ display: 'flex', gap: '8px', alignItems: 'center', margin: 0 }}>
+                        <span style={{ display: 'flex', color: 'var(--text)' }}>
+                          <svg className="ic" aria-hidden="true" viewBox="0 0 24 24" style={{ width: '16px', height: '16px' }}>
+                            <path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5zM12 15v2" />
+                          </svg>
+                        </span>
+                        We use your email only to reply. We never share it.
+                      </p>
+                    </form>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '20px', padding: '16px', background: 'var(--surface2)', borderRadius: '14px', border: '1px solid var(--border)' }}>
+                      <span className="ck">
+                        <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                          <path d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      </span>
+                      <div>
+                        <div style={{ fontWeight: 600, color: 'var(--pos)' }}>Thanks, we have your email.</div>
+                        <div style={{ fontSize: '14px', color: 'var(--muted)', marginTop: '2px' }}>A member of the team will get back to you.</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      {/* 10. Footer */}
-      <footer className="foot" id="contact">
+      {/* 11. Footer */}
+      <footer className="foot">
         <div className="c">
           <div className="fg">
             <div style={{ flex: '2 1 280px' }}>

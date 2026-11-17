@@ -642,3 +642,58 @@
     padding: 24px 20px;
   }
 }
+
+
+/* Contact Section Styles */
+.landing-wrapper .field {
+  height: 54px;
+  border-radius: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-size: 16px;
+  padding: 0 16px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-wrapper .field:focus {
+  border-color: #B55CA9;
+  box-shadow: 0 0 0 3px rgba(181, 92, 169, 0.2);
+}
+
+.landing-wrapper .field::placeholder {
+  color: var(--placeholder);
+}
+
+.landing-wrapper .cinfo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--divider);
+  font-size: 16px;
+}
+
+.landing-wrapper .cinfo:first-child {
+  border-top: none;
+}
+
+.landing-wrapper .ck {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--grad);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.landing-wrapper .ck .ic {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.6;
+}
