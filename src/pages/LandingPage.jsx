@@ -270,7 +270,7 @@ export function LandingPage() {
                   <div className="hd" style={{ fontSize: '15px', fontWeight: 600 }}>
                     Amount you invest
                   </div>
-                  <div role="group" aria-label="Investment amount" style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
+                  <div role="group" aria-label="Investment amount" className="calc-chips-grid">
                     {chips.map((val) => (
                       <button
                         key={val}
