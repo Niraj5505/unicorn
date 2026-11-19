@@ -697,3 +697,135 @@
   height: 14px;
   stroke-width: 2.6;
 }
+
+/* Hamburger Button & Mobile Drawer for Small Screens */
+.landing-wrapper .hamburger-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex: none;
+}
+
+.landing-wrapper .hamburger-btn:hover {
+  background: var(--surface3);
+  border-color: var(--border2);
+}
+
+.landing-wrapper .desktop-only-btn {
+  display: inline-flex;
+}
+
+.landing-wrapper .mobile-only-btn {
+  display: none;
+}
+
+.landing-wrapper .mobile-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+  z-index: 998;
+  animation: fadeIn 0.2s ease;
+}
+
+.landing-wrapper .mobile-menu-drawer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  padding: 18px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 999;
+  animation: slideDown 0.22s ease;
+}
+
+.landing-wrapper .mobile-menu-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.landing-wrapper .mobile-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text2);
+  background: var(--surface2);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.landing-wrapper .mobile-nav-item:hover,
+.landing-wrapper .mobile-nav-item.on {
+  color: var(--text);
+  background: var(--surface3);
+  border-color: var(--border);
+}
+
+.landing-wrapper .mobile-nav-item .dot-active {
+  color: var(--pos);
+  font-size: 12px;
+}
+
+.landing-wrapper .mobile-nav-item .arr {
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.landing-wrapper .mobile-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 890px) {
+  .landing-wrapper .desktop-nav {
+    display: none !important;
+  }
+  .landing-wrapper .desktop-only-btn {
+    display: none !important;
+  }
+  .landing-wrapper .mobile-only-btn {
+    display: inline-flex !important;
+  }
+  .landing-wrapper .hamburger-btn {
+    display: flex !important;
+  }
+  .landing-wrapper .nav .c {
+    flex-wrap: nowrap !important;
+    min-height: 64px;
+  }
+}

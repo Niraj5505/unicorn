@@ -7,6 +7,7 @@ export function LandingPage() {
   const [amount, setAmount] = useState(50000);
   const [callbackEmail, setCallbackEmail] = useState('');
   const [callbackSubmitted, setCallbackSubmitted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const chips = [10000, 50000, 250000, 500000];
 
@@ -44,7 +45,7 @@ export function LandingPage() {
       {/* 1. Dedicated Header / Navbar */}
       <header className="nav">
         <div className="c">
-          <a href="/" aria-label="UC Fincorp home" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+          <a href="/" aria-label="UC Fincorp home" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
             <span className="lg">
               <svg width="34" height="36" viewBox="5 2 31 33.2" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
                 <defs>
@@ -61,7 +62,8 @@ export function LandingPage() {
             </span>
           </a>
 
-          <nav className="links" aria-label="Sections">
+          {/* Desktop Navigation Links */}
+          <nav className="links desktop-nav" aria-label="Sections">
             <a href="/" className="on" aria-current="page" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               Investors
             </a>
@@ -73,23 +75,97 @@ export function LandingPage() {
             </a>
           </nav>
 
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          {/* Action Buttons & Hamburger Toggle */}
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
             {user ? (
               <button onClick={() => navigateTo('home')} className="bf sm" type="button">
                 Dashboard
               </button>
             ) : (
               <>
-                <button onClick={openLoginModal} className="bt sm" type="button">
+                <button onClick={openLoginModal} className="bt sm desktop-only-btn" type="button">
                   Log in
                 </button>
-                <button onClick={openRegisterModal} className="bf sm" type="button">
+                <button onClick={openRegisterModal} className="bf sm desktop-only-btn" type="button">
+                  Start investing
+                </button>
+                <button onClick={openRegisterModal} className="bf sm mobile-only-btn" type="button" style={{ padding: '0 14px', height: '38px', fontSize: '13px' }}>
                   Start investing
                 </button>
               </>
             )}
+
+            {/* Hamburger Button for Small Screens */}
+            <button
+              type="button"
+              className="hamburger-btn"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              ) : (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="4" y1="7" x2="20" y2="7"></line>
+                  <line x1="4" y1="12" x2="20" y2="12"></line>
+                  <line x1="4" y1="17" x2="20" y2="17"></line>
+                </svg>
+              )}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Menu Drawer */}
+        {mobileMenuOpen && (
+          <>
+            <div className="mobile-menu-backdrop" onClick={() => setMobileMenuOpen(false)} />
+            <div className="mobile-menu-drawer">
+              <nav className="mobile-menu-links">
+                <a href="/" className="mobile-nav-item on" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                  <span>Investors</span>
+                  <span className="dot-active">●</span>
+                </a>
+                <a href="/businesses.html" className="mobile-nav-item" onClick={() => setMobileMenuOpen(false)}>
+                  <span>Businesses</span>
+                  <span className="arr">›</span>
+                </a>
+                <a href="/institutions.html" className="mobile-nav-item" onClick={() => setMobileMenuOpen(false)}>
+                  <span>Institutions</span>
+                  <span className="arr">›</span>
+                </a>
+                <a href="/about.html" className="mobile-nav-item" onClick={() => setMobileMenuOpen(false)}>
+                  <span>About us</span>
+                  <span className="arr">›</span>
+                </a>
+                <a href="#contact" className="mobile-nav-item" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); scrollToSection('contact'); }}>
+                  <span>Contact</span>
+                  <span className="arr">›</span>
+                </a>
+              </nav>
+
+              <div className="mobile-menu-actions">
+                {user ? (
+                  <button onClick={() => { setMobileMenuOpen(false); navigateTo('home'); }} className="bf" type="button" style={{ width: '100%', height: '48px' }}>
+                    Dashboard
+                  </button>
+                ) : (
+                  <>
+                    <button onClick={() => { setMobileMenuOpen(false); openLoginModal(); }} className="bt" type="button" style={{ width: '100%', height: '48px' }}>
+                      Log in
+                    </button>
+                    <button onClick={() => { setMobileMenuOpen(false); openRegisterModal(); }} className="bf" type="button" style={{ width: '100%', height: '48px' }}>
+                      Start investing
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </header>
 
       <main id="top">
