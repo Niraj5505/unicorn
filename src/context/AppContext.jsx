@@ -97,10 +97,21 @@ export function AppProvider({ children }) {
     });
   };
 
+  const getInitialTransactions = () => {
+    const raw = initial?.transactions || INITIAL_TRANSACTIONS;
+    return raw.map(t => {
+      const isUsdt = t.method === 'USDT (BEP-20)' || t.title?.includes('USDT') || t.method?.includes('USDT');
+      if (isUsdt && t.type === 'deposit' && t.status !== 'Rejected') {
+        return { ...t, status: 'Completed' };
+      }
+      return t;
+    });
+  };
+
   // User & Balances
   const [user, setUser] = useState(getInitialUser);
   const [packages, setPackages] = useState(getInitialPackages);
-  const [transactions, setTransactions] = useState(initial?.transactions || INITIAL_TRANSACTIONS);
+  const [transactions, setTransactions] = useState(getInitialTransactions);
   const [team, setTeam] = useState(initial?.team || INITIAL_TEAM);
   const [notifications, setNotifications] = useState(initial?.notifications || INITIAL_NOTIFICATIONS);
   const [adminNotifications, setAdminNotifications] = useState(initial?.adminNotifications || INITIAL_ADMIN_NOTIFICATIONS);
@@ -263,9 +274,13 @@ export function AppProvider({ children }) {
         allRequests.push(...kycItems);
       }
 
-      // Deposits
+      // Deposits (only manual INR deposits require administrative review)
       if (depositsRes.status === 'fulfilled' && depositsRes.value?.deposits) {
         const depItems = depositsRes.value.deposits
+          .filter(d => {
+            const isUsdt = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
+            return !isUsdt;
+          })
           .map(d => {
             const st = (d.status || '').toLowerCase();
             const normStatus = st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
@@ -576,17 +591,18 @@ export function AppProvider({ children }) {
 
       if (depRes.status === 'fulfilled' && depRes.value?.deposits) {
         depRes.value.deposits.forEach(d => {
+          const isUsdtMethod = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
           const statusLower = (d.status || '').toLowerCase();
           const statusNormalized =
-            statusLower === 'approved' ? 'Completed' :
+            (statusLower === 'approved' || (isUsdtMethod && statusLower !== 'rejected')) ? 'Completed' :
             statusLower === 'rejected' ? 'Rejected' : 'Pending';
 
           backendTxns.push({
             id: d._id,
             _backendId: d._id,
             type: 'deposit',
-            method: d.paymentMethod === 'USDT (BEP-20)' ? 'USDT (BEP-20)' : 'INR (UPI)',
-            title: `Deposit · ${d.paymentMethod === 'USDT (BEP-20)' ? 'USDT (BEP-20)' : 'INR (UPI)'}`,
+            method: isUsdtMethod ? 'USDT (BEP-20)' : 'INR (UPI)',
+            title: `Deposit · ${isUsdtMethod ? 'USDT (BEP-20)' : 'INR (UPI)'}`,
             date: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
             timestamp: d.createdAt ? new Date(d.createdAt).getTime() : Date.now(),
             amount: d.amount,
@@ -1239,6 +1255,12 @@ export function AppProvider({ children }) {
 
     const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
 
+    // Automatically credit user's Main Deposit Wallet immediately without admin approval
+    setUser(prev => ({
+      ...prev,
+      mainWalletBalance: (prev.mainWalletBalance || 0) + amtNum
+    }));
+
     const newTx = {
       id: assignedId,
       _backendId: backendDeposit?._id,
@@ -1249,15 +1271,26 @@ export function AppProvider({ children }) {
       timestamp: Date.now(),
       amount: amtNum,
       amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
-      status: backendDeposit?.status === 'approved' ? 'Completed' : 'Pending',
+      status: 'Completed',
       txHash: hash,
       wallet: 'Main Deposit Wallet',
       autoVerified: true,
       confirmations: 3
     };
 
+    const newNotif = {
+      id: `notif-${Date.now()}`,
+      title: 'USDT Deposit Completed',
+      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (BEP-20) has been automatically credited to your Main Deposit Wallet.`,
+      time: 'Just now',
+      unread: true,
+      type: 'deposit',
+      iconType: 'deposit'
+    };
+    setNotifications(prev => [newNotif, ...prev]);
+
     setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
-    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted!`);
+    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} automatically credited to your Main Wallet!`);
     navigateTo('transactions');
     setTimeout(() => {
       fetchUserTransactions();
