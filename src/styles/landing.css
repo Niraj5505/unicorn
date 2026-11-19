@@ -371,23 +371,31 @@
 
 .landing-wrapper .calc-chips-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin-top: 14px;
 }
 
+@media (max-width: 860px) {
+  .landing-wrapper .calc-chips-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
 .landing-wrapper .chp {
-  height: 48px;
-  padding: 0 12px;
+  height: 46px;
+  padding: 0 8px;
   border-radius: 24px;
   border: 1px solid var(--border2);
   background: var(--surface);
   color: var(--text2);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -137,7 +137,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 .legal{margin-top:40px;padding-top:24px;border-top:1px solid var(--border)}
 
 .links a.on{color:var(--text);background:var(--surface3)}
-.chp{height:48px;padding:0 12px;width:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;border-radius:24px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-size:15px;font-weight:500;cursor:pointer}
+#chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+@media (max-width:860px){#chips{grid-template-columns:repeat(2,1fr);gap:10px}}
+.chp{height:46px;padding:0 8px;width:100%;min-width:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;border-radius:24px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);font-size:14px;font-weight:500;cursor:pointer;transition:all 0.2s ease}
 .chp.on{background:var(--grad);color:#FFFFFF;border-color:transparent;font-weight:600}
 .out{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0;border-top:1px solid var(--divider);gap:16px}
 .out span{color:var(--text2);font-size:15px}
@@ -268,7 +270,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 <p class="lead">Pick an amount. The numbers below use UC Fincorp's guaranteed rate.</p>
 <div class="two"><div class="col"><div class="card" style="padding:28px">
 <div class="hd" style="font-size:15px;font-weight:600">Amount you invest</div>
-<div id="chips" role="group" aria-label="Investment amount" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px">
+<div id="chips" role="group" aria-label="Investment amount">
 
 </div>
 <div style="margin-top:22px">
