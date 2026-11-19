@@ -2,6 +2,37 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 
+function DepositStepHeader({ title, backLabel, onBack }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={backLabel}
+        className="header-back-btn"
+      >
+        <span style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '32px',
+          height: '32px',
+          borderRadius: '10px',
+          background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+          color: '#ffffff',
+          boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
+          flexShrink: 0
+        }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </span>
+      </button>
+      <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>{title}</h1>
+    </div>
+  );
+}
+
 export function DepositPage() {
   const {
     submitInrDeposit,
@@ -118,32 +149,11 @@ export function DepositPage() {
         {/* STEP 1: Enter Amount */}
         {step === 'amount' && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <button
-                type="button"
-                onClick={() => (navigateTo ? navigateTo('home') : window.history.back())}
-                aria-label="Back to dashboard"
-                className="header-back-btn"
-              >
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
-                  color: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
-                  flexShrink: 0
-                }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </span>
-              </button>
-              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit</h1>
-            </div>
+            <DepositStepHeader
+              title="Deposit"
+              backLabel="Back to dashboard"
+              onBack={() => (navigateTo ? navigateTo('home') : window.history.back())}
+            />
 
             {/* Deposit Method Selector — local to this page, never touches global currency */}
             <div role="group" aria-label="Deposit method" style={{ display: 'flex', gap: '4px', padding: '4px', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '14px' }}>
@@ -241,32 +251,11 @@ export function DepositPage() {
         {/* STEP 2: Choose Method (.opt buttons matching file) */}
         {step === 'method' && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <button
-                type="button"
-                onClick={() => setStep('amount')}
-                aria-label="Back to enter amount"
-                className="header-back-btn"
-              >
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
-                  color: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
-                  flexShrink: 0
-                }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </span>
-              </button>
-              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit</h1>
-            </div>
+            <DepositStepHeader
+              title="Deposit"
+              backLabel="Back to enter amount"
+              onBack={() => setStep('amount')}
+            />
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', textAlign: 'center' }}>
               <span style={{ fontSize: '14px', color: 'var(--muted)' }}>You are depositing</span>
@@ -364,32 +353,11 @@ export function DepositPage() {
         {/* STEP 3A: Deposit with INR (matching screen 4/14) */}
         {step === 'inr' && (
           <form onSubmit={handleInrSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <button
-                type="button"
-                onClick={() => setStep('method')}
-                aria-label="Back to deposit methods"
-                className="header-back-btn"
-              >
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
-                  color: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
-                  flexShrink: 0
-                }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </span>
-              </button>
-              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with INR</h1>
-            </div>
+            <DepositStepHeader
+              title="Deposit with INR"
+              backLabel="Back to deposit methods"
+              onBack={() => setStep('method')}
+            />
 
             {/* UPI Badge Banner */}
             <div style={{
@@ -522,32 +490,11 @@ export function DepositPage() {
         {/* STEP 3B: Deposit with USDT BEP-20 (matching screen 5/14) */}
         {step === 'usdt' && (
           <form onSubmit={handleUsdtSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <button
-                type="button"
-                onClick={() => setStep('method')}
-                aria-label="Back to deposit methods"
-                className="header-back-btn"
-              >
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
-                  color: '#ffffff',
-                  boxShadow: '0 2px 8px rgba(181, 92, 169, 0.35)',
-                  flexShrink: 0
-                }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </span>
-              </button>
-              <h1 className="num" style={{ margin: 0, fontSize: '24px', fontWeight: 600 }}>Deposit with USDT</h1>
-            </div>
+            <DepositStepHeader
+              title="Deposit with USDT"
+              backLabel="Back to deposit methods"
+              onBack={() => setStep('method')}
+            />
 
             {/* USDT Badge Banner */}
             <div style={{

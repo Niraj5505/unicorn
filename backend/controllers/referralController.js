@@ -15,12 +15,23 @@ exports.getReferralOverview = async (req, res, next) => {
       .select('name email phone walletAddress kycStatus createdAt')
       .lean();
 
-    const directs = await Promise.all(rawDirects.map(async (d) => {
-      const activeInvs = await Investment.find({
-        userId: d._id,
-        status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] }
-      }).lean();
+    const directIds = rawDirects.map(d => d._id);
+    const allActiveInvs = await Investment.find({
+      userId: { $in: directIds },
+      status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] }
+    }).lean();
 
+    const invsByUser = new Map();
+    for (const inv of allActiveInvs) {
+      const uId = String(inv.userId);
+      if (!invsByUser.has(uId)) {
+        invsByUser.set(uId, []);
+      }
+      invsByUser.get(uId).push(inv);
+    }
+
+    const directs = rawDirects.map((d) => {
+      const activeInvs = invsByUser.get(String(d._id)) || [];
       const totalActive = activeInvs.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
       const dailyRoi = activeInvs.reduce((acc, i) => acc + (Number(i.dailyRoiAmount) || 0), 0);
       const myCommission = Math.round(dailyRoi * 0.05); // 5% Level 1
@@ -38,7 +49,7 @@ exports.getReferralOverview = async (req, res, next) => {
         myCommission: myCommission > 0 ? `₹${myCommission}/day` : '₹0/day',
         status: totalActive > 0 ? 'Active' : 'Registered'
       };
-    }));
+    });
 
     const { personalVolume, directVolume, totalBusiness } = await getUserBusinessVolumes(user._id, user.referralCode);
     const isReferralActivated = Boolean(user.isReferralActivated || personalVolume > 0 || (user.activeInvestedAmount && user.activeInvestedAmount > 0));

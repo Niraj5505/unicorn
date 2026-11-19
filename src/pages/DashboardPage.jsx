@@ -38,6 +38,23 @@ export function DashboardPage() {
   const roiWalletBalance = user?.roiWalletBalance ?? 0;
   const referralWalletBalance = user?.referralWalletBalance ?? 0;
 
+  const isP2pEligible = !(
+    p2pLoading ||
+    mainWalletBalance <= 0 ||
+    !recipientId.trim() ||
+    !transferAmount ||
+    Number(transferAmount) <= 0 ||
+    Number(transferAmount) > mainWalletBalance
+  );
+
+  const internalAvailableBalance = transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance;
+  const isInternalEligible = !(
+    internalAvailableBalance <= 0 ||
+    Number(transferAmount) > internalAvailableBalance ||
+    !transferAmount ||
+    Number(transferAmount) <= 0
+  );
+
   // Top Earners Leaderboard Green Accent Theme
   const LEADERBOARD_THEME = {
     cardStyle: {
@@ -897,20 +914,13 @@ export function DashboardPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={
-                      p2pLoading ||
-                      mainWalletBalance <= 0 ||
-                      !recipientId.trim() ||
-                      !transferAmount ||
-                      Number(transferAmount) <= 0 ||
-                      Number(transferAmount) > mainWalletBalance
-                    }
+                    disabled={!isP2pEligible}
                     className="btnp btnw"
                     style={{
                       flex: 1,
                       height: '48px',
-                      opacity: (p2pLoading || mainWalletBalance <= 0 || !recipientId.trim() || !transferAmount || Number(transferAmount) <= 0 || Number(transferAmount) > mainWalletBalance) ? 0.5 : 1,
-                      cursor: (p2pLoading || mainWalletBalance <= 0 || !recipientId.trim() || !transferAmount || Number(transferAmount) <= 0 || Number(transferAmount) > mainWalletBalance) ? 'not-allowed' : 'pointer'
+                      opacity: isP2pEligible ? 1 : 0.5,
+                      cursor: isP2pEligible ? 'pointer' : 'not-allowed'
                     }}
                   >
                     <span className="gt">{p2pLoading ? 'Sending...' : 'Confirm & Transfer'}</span>
@@ -1054,28 +1064,13 @@ export function DashboardPage() {
                     </button>
                     <button
                       type="submit"
-                      disabled={
-                        (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) <= 0 ||
-                        Number(transferAmount) > (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) ||
-                        !transferAmount ||
-                        Number(transferAmount) <= 0
-                      }
+                      disabled={!isInternalEligible}
                       className="btnp btnw"
                       style={{
                         flex: 1,
                         height: '48px',
-                        opacity: (
-                          (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) <= 0 ||
-                          Number(transferAmount) > (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) ||
-                          !transferAmount ||
-                          Number(transferAmount) <= 0
-                        ) ? 0.5 : 1,
-                        cursor: (
-                          (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) <= 0 ||
-                          Number(transferAmount) > (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) ||
-                          !transferAmount ||
-                          Number(transferAmount) <= 0
-                        ) ? 'not-allowed' : 'pointer'
+                        opacity: isInternalEligible ? 1 : 0.5,
+                        cursor: isInternalEligible ? 'pointer' : 'not-allowed'
                       }}
                     >
                       <span className="gt">Confirm Transfer</span>

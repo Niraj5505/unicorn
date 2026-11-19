@@ -5,10 +5,6 @@ import { Icon, ICONS } from '../components/Icons';
 export function ProfilePage() {
   const {
     user,
-    theme,
-    toggleTheme,
-    currency,
-    toggleCurrency,
     formatCurrency,
     updateBankDetails,
     navigateTo,
@@ -1050,64 +1046,6 @@ export function ProfilePage() {
               onClick={() => setActiveModal(null)}
               className="btnp btnw"
               style={{ width: '100%', height: '44px', fontSize: '14px', marginTop: '6px' }}
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Settings Modal */}
-      {activeModal === 'settings' && (
-        <div onClick={() => setActiveModal(null)} style={modalBackdropStyle}>
-          <div onClick={e => e.stopPropagation()} className="card" style={{ ...modalContentStyle, maxWidth: '440px' }}>
-            <div style={modalHeaderStyle}>
-              <h3 style={{ margin: 0, fontSize: '18px' }}>Platform Settings</h3>
-              <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)', background: 'transparent', border: 'none', cursor: 'pointer' }}>✕</button>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--divider)' }}>
-              <div>
-                <strong style={{ display: 'block', fontSize: '14px' }}>Appearance Mode</strong>
-                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Current: {theme === 'dark' ? 'Dark' : 'Light'}</span>
-              </div>
-              <button
-                onClick={toggleTheme}
-                className="chip on"
-                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
-              >
-                {theme === 'dark' ? 'Switch to Light ☀️' : 'Switch to Dark 🌙'}
-              </button>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--divider)' }}>
-              <div>
-                <strong style={{ display: 'block', fontSize: '14px' }}>Currency Display</strong>
-                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Current: {currency === 'USD' ? 'USD ($)' : 'INR (₹)'}</span>
-              </div>
-              <button
-                onClick={toggleCurrency}
-                className="chip on"
-                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
-              >
-                Switch to {currency === 'USD' ? 'INR (₹)' : 'USD ($)'}
-              </button>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' }}>
-              <div>
-                <strong style={{ display: 'block', fontSize: '14px' }}>Security &amp; 2FA</strong>
-                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Withdrawal protection active</span>
-              </div>
-              <button
-                onClick={() => setActiveModal('security')}
-                className="chip on"
-                style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
-              >
-                View 2FA
-              </button>
-            </div>
-            <button
-              onClick={() => setActiveModal(null)}
-              className="btnp btnw"
-              style={{ width: '100%', height: '46px', fontSize: '14px', marginTop: '8px' }}
             >
               Done
             </button>

@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 
+const calculateRoi = (amount) => {
+  const dailyRoi = Math.round(amount * 0.0045);
+  const monthlyRoi = Math.round(amount * 0.0045 * 22);
+  return { dailyRoi, monthlyRoi };
+};
+
 export function InvestPage() {
   const { packages, user, investInPackage, navigateTo, formatCurrency, setDepositAmount } = useApp();
   // Default selected to Starter Package (packages[0]) matching the reference design
@@ -17,8 +23,7 @@ export function InvestPage() {
   const canAfford = (user?.mainWalletBalance || 0) >= activeAmount;
   const currentModalPkg = modalPkg || sel;
   const currentModalAmount = modalAmount || activeAmount;
-  const dailyRoi = Math.round(currentModalAmount * 0.0045);
-  const monthlyRoi = Math.round(currentModalAmount * 0.0045 * 22);
+  const { dailyRoi, monthlyRoi } = calculateRoi(currentModalAmount);
 
   const handleInvest = async () => {
     const targetPkg = modalPkg || sel;
@@ -52,8 +57,7 @@ export function InvestPage() {
           const isAboveMin = currentAmount >= pkgMin;
           const pkgCanAfford = (user?.mainWalletBalance || 0) >= currentAmount && isAboveMin;
           const calcAmount = currentAmount > 0 ? currentAmount : pkgMin;
-          const pkgDailyRoi = Math.round(calcAmount * 0.0045);
-          const pkgMonthlyRoi = Math.round(calcAmount * 0.0045 * 22);
+          const { dailyRoi: pkgDailyRoi, monthlyRoi: pkgMonthlyRoi } = calculateRoi(calcAmount);
 
           return (
             <div
