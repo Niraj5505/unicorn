@@ -636,12 +636,19 @@ export function ProfilePage() {
                 Telegram Helpdesk (@unicorn_support)
               </button>
               <button
-                onClick={() => handleCopy('support@unicorn-platform.io', 'Email')}
+                onClick={() => handleCopy('support@ucfincorp.com', 'Email')}
                 className="btns"
                 style={{ height: '46px', fontSize: '14px' }}
               >
-                support@unicorn-platform.io
+                support@ucfincorp.com
               </button>
+              <a
+                href="tel:+447402055613"
+                className="btns"
+                style={{ height: '46px', fontSize: '14px', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}
+              >
+                Ph: +447402055613
+              </a>
             </div>
             <button
               onClick={() => setActiveModal(null)}

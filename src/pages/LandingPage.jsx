@@ -595,7 +595,9 @@ export function LandingPage() {
                     </span>
                     <div>
                       <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Email</div>
-                      <div style={{ fontWeight: 500 }}>support@unicorn.vip</div>
+                      <div style={{ fontWeight: 500 }}>
+                        <a href="mailto:support@ucfincorp.com" style={{ color: 'inherit', textDecoration: 'none' }}>support@ucfincorp.com</a>
+                      </div>
                     </div>
                   </div>
                   <div className="cinfo">
@@ -606,7 +608,9 @@ export function LandingPage() {
                     </span>
                     <div>
                       <div style={{ fontSize: '13px', color: 'var(--muted)' }}>Phone</div>
-                      <div style={{ fontWeight: 500 }}>+91 (Support Hours) · Mon–Sat 9AM–7PM IST</div>
+                      <div style={{ fontWeight: 500 }}>
+                        <a href="tel:+447402055613" style={{ color: 'inherit', textDecoration: 'none' }}>+447402055613</a>
+                      </div>
                     </div>
                   </div>
                 </div>
