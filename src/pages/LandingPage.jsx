@@ -64,7 +64,7 @@ export function LandingPage() {
 
           {/* Desktop Navigation Links */}
           <nav className="links desktop-nav" aria-label="Sections">
-            <a href="/" className="on" aria-current="page" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+            <a href="/investors.html">
               Investors
             </a>
             <a href="/businesses.html">Businesses</a>
@@ -152,9 +152,9 @@ export function LandingPage() {
             <div className="mobile-menu-backdrop" onClick={() => setMobileMenuOpen(false)} />
             <div className="mobile-menu-drawer">
               <nav className="mobile-menu-links">
-                <a href="/" className="mobile-nav-item on" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                <a href="/investors.html" className="mobile-nav-item" onClick={() => setMobileMenuOpen(false)}>
                   <span>Investors</span>
-                  <span className="dot-active">●</span>
+                  <span className="arr">›</span>
                 </a>
                 <a href="/businesses.html" className="mobile-nav-item" onClick={() => setMobileMenuOpen(false)}>
                   <span>Businesses</span>
