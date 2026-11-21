@@ -4,12 +4,12 @@ import '../styles/landing.css';
 
 export function LandingPage() {
   const { openLoginModal, openRegisterModal, user, navigateTo, theme, toggleTheme } = useApp();
-  const [amount, setAmount] = useState(50000);
+  const [amount, setAmount] = useState(100000);
   const [callbackEmail, setCallbackEmail] = useState('');
   const [callbackSubmitted, setCallbackSubmitted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const chips = [10000, 50000, 250000, 500000];
+  const chips = [10000, 100000, 500000, 1000000];
 
   const formatINR = (n) => {
     return '₹' + Math.round(n).toLocaleString('en-IN');
@@ -226,19 +226,16 @@ export function LandingPage() {
         <section className="hero">
           <div className="c">
             <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-              <span className="eyebrow">High return investment options in India</span>
+              <span className="eyebrow">High return investment platform in India</span>
               <h1>
-                High return investment in India: put savings to work in <span className="hl">high RoI businesses</span>
+                Invest in <span className="hl">High RoI Businesses</span> with UC Fincorp
               </h1>
-              <p className="lead">
-                Fixed deposits and savings accounts are steady, but they often trail the cost of living. UC Fincorp invests your capital in businesses that earn strong returns and credits your ROI to your wallet every day, with every credit visible in your account.
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', margin: '32px 0 0' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '32px' }}>
                 <button onClick={user ? () => navigateTo('invest') : openRegisterModal} className="bf" type="button">
                   Start investing
                 </button>
-                <button onClick={() => scrollToSection('calc')} className="bt" type="button">
-                  Estimate your returns
+                <button onClick={() => scrollToSection('how')} className="bt" type="button">
+                  See how it works
                 </button>
               </div>
               <div className="tick">
@@ -246,7 +243,7 @@ export function LandingPage() {
                   <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
-                  KYC-verified businesses
+                  KYC-verified accounts
                 </span>
                 <span>
                   <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
@@ -258,28 +255,83 @@ export function LandingPage() {
                   <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
-                  UPI and USD deposits
+                  Every credit in your statement
                 </span>
               </div>
             </div>
 
-            {/* Right Card: Guaranteed Return Badge */}
+            {/* Right Card: Estimate your monthly ROI Calculator */}
             <div style={{ flex: '1 1 380px', minWidth: 0, maxWidth: '460px', margin: '0 auto', width: '100%' }}>
-              <div className="uc">
-                <span className="tagc">UC Fincorp guaranteed return</span>
-                <div className="big" style={{ marginTop: '16px' }}>
-                  Up to 10% <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: 0 }}>per month</span>
+              <div className="card mock">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span className="hd" style={{ fontSize: '16px', fontWeight: 600 }}>Estimate your monthly ROI</span>
                 </div>
-                <p style={{ fontSize: '15px', lineHeight: 1.6, color: 'var(--muted)', marginTop: '12px' }}>
-                  Credited to your wallet daily, up to 0.45% a day. Guaranteed.
-                </p>
-                <div className="out" style={{ marginTop: '18px' }}>
-                  <span>Typical fixed deposit</span>
-                  <b className="num" style={{ fontSize: '18px' }}>6–8% a year</b>
+                <label htmlFor="amt" style={{ display: 'block', fontSize: '14px', color: 'var(--muted)', marginTop: '20px' }}>
+                  Investment amount
+                </label>
+                <div className="amtbox">
+                  <span className="num" style={{ fontSize: '26px', fontWeight: 600, color: 'var(--muted)' }}>₹</span>
+                  <input
+                    id="amt"
+                    className="num"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={amount ? amount.toLocaleString('en-IN') : ''}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const num = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10);
+                      setAmount(isNaN(num) ? 0 : Math.min(10000000, num));
+                    }}
+                  />
                 </div>
-                <div className="out">
-                  <span>RBI inflation target</span>
-                  <b className="num" style={{ fontSize: '18px' }}>4% a year</b>
+                <input
+                  type="range"
+                  aria-label="Investment amount slider"
+                  min="10000"
+                  max="1000000"
+                  step="5000"
+                  id="slide"
+                  value={amount}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                  style={{ width: '100%', marginTop: '16px', height: '44px', accentColor: '#B55CA9', cursor: 'pointer' }}
+                />
+                <div className="note" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '-4px' }}>
+                  <span>₹10,000</span>
+                  <span>₹10,00,000</span>
+                </div>
+                <div id="chips" role="group" aria-label="Quick amounts" className="calc-chips-grid">
+                  {chips.map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`chp ${amount === val ? 'on' : ''}`}
+                      aria-pressed={amount === val}
+                      onClick={() => setAmount(val)}
+                    >
+                      {formatINR(val)}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ marginTop: '20px', paddingTop: '18px', borderTop: '1px solid var(--divider)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 14px 6px 10px', borderRadius: '999px', background: 'var(--grad)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', boxShadow: '0 0 0 4px rgba(181,92,169,0.18)' }}>
+                      <svg className="ic" aria-hidden="true" viewBox="0 0 24 24" style={{ width: '16px', height: '16px', stroke: '#FFFFFF' }}>
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                      Guaranteed
+                    </span>
+                    <span style={{ fontSize: '14px', color: 'var(--muted)' }}>Monthly ROI at 9.9%</span>
+                  </div>
+                  <div className="num" style={{ fontSize: '46px', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1, marginTop: '4px' }}>
+                    {formatINR(monthlyRoi)}
+                  </div>
+                </div>
+                <div style={{ marginTop: '12px' }}>
+                  <div className="out">
+                    <span>Daily credit (0.45%)</span>
+                    <b className="num">{formatINR(dailyRoi)}</b>
+                  </div>
                 </div>
               </div>
             </div>
@@ -310,156 +362,244 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 4. Returns Calculator */}
-        <section className="sec alt" id="calc">
+        {/* 4. Press / As Featured In Marquee */}
+        <section className="press" aria-label="As featured in">
           <div className="c">
-            <span className="eyebrow">Returns calculator</span>
-            <h2 className="h2">Monthly income investment calculator: see your guaranteed return in rupees</h2>
-            <p className="lead">Pick an amount. The numbers below use UC Fincorp's guaranteed rate.</p>
+            <span className="eyebrow">As featured in</span>
+            <div className="mq" aria-hidden="true">
+              <div className="mt">
+                <span className="pr">Business Insider</span>
+                <span className="pr">Aaj Tak</span>
+                <span className="pr">India Today</span>
+                <span className="pr">Yahoo Finance</span>
+                <span className="pr">CNBC</span>
+                <span className="pr">NDTV</span>
+                <span className="pr">Hindustan Times</span>
+                <span className="pr">Business Insider</span>
+                <span className="pr">Aaj Tak</span>
+                <span className="pr">India Today</span>
+                <span className="pr">Yahoo Finance</span>
+                <span className="pr">CNBC</span>
+                <span className="pr">NDTV</span>
+                <span className="pr">Hindustan Times</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. For Investors Section */}
+        <section className="sec alt" id="investors">
+          <div className="c">
+            <span className="eyebrow">For investors</span>
+            <h2 className="h2">Your savings are in a race against inflation</h2>
+            <p className="lead">
+              Most familiar options earn a few percent a year. That is safe and steady, and after inflation it often leaves you standing still. Here is how they compare with UC Fincorp's guaranteed return.
+            </p>
 
             <div className="two">
               <div className="col">
-                <div className="card" style={{ padding: '28px' }}>
-                  <div className="hd" style={{ fontSize: '15px', fontWeight: 600 }}>
-                    Amount you invest
-                  </div>
-                  <div role="group" aria-label="Investment amount" className="calc-chips-grid">
-                    {chips.map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`chp ${amount === val ? 'on' : ''}`}
-                        aria-pressed={amount === val}
-                        onClick={() => setAmount(val)}
-                      >
-                        {formatINR(val)}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: '22px' }}>
-                    <div className="out">
-                      <span>Your capital</span>
-                      <b className="num">{formatINR(amount)}</b>
-                    </div>
-                    <div className="out">
-                      <span>Guaranteed daily ROI credit</span>
-                      <b className="num">{formatINR(dailyRoi)}</b>
-                    </div>
-                    <div className="out">
-                      <span>Guaranteed per month (22 credit days)</span>
-                      <b className="num">{formatINR(monthlyRoi)}</b>
-                    </div>
-                  </div>
-                  <p className="note" style={{ marginTop: '6px' }}>
-                    Guaranteed rate: up to 0.45% a day. Before tax. Does not include reinvesting returns.
-                  </p>
+                <h3 className="hd" style={{ fontSize: '18px', fontWeight: 600, marginBottom: '22px' }}>
+                  Typical annual returns
+                </h3>
+                <div className="br">
+                  <div className="brt"><span>Savings account</span><b className="num">2–3% p.a.</b></div>
+                  <div className="trk"><i style={{ width: '30%' }}></i></div>
                 </div>
+                <div className="br">
+                  <div className="brt"><span>Fixed deposit (FD)</span><b className="num">6–8% p.a.</b></div>
+                  <div className="trk"><i style={{ width: '80%' }}></i></div>
+                </div>
+                <div className="br">
+                  <div className="brt"><span>Stocks</span><b className="num">8–10% p.a.</b></div>
+                  <div className="trk"><i style={{ width: '100%' }}></i></div>
+                </div>
+                <div className="br">
+                  <div className="brt"><span>Real estate</span><b className="num">8–10% p.a.</b></div>
+                  <div className="trk"><i style={{ width: '100%' }}></i></div>
+                </div>
+                <div className="infl">
+                  <span className="num" style={{ fontWeight: 700, color: 'var(--text)' }}>Inflation</span>
+                  <span>RBI target is 4% a year, with a tolerance band of 2–6%. Returns below this lose buying power.</span>
+                </div>
+                <p className="note" style={{ marginTop: '14px' }}>
+                  Ranges are indicative and vary by provider, tenure and market conditions.
+                </p>
               </div>
 
               <div className="col">
-                <h3 className="hd" style={{ fontSize: '20px', fontWeight: 600 }}>
-                  How the guaranteed return is built
-                </h3>
-                <p className="lead" style={{ fontSize: '16px' }}>
-                  Daily ROI of up to 0.45%, credited on 22 days a month, comes to about 9.9%. That is where "up to 10% a month" comes from.
-                </p>
-                <p className="lead" style={{ fontSize: '16px' }}>
-                  Your capital is placed in businesses that generate high returns on the money they receive, including smaller businesses that banks often turn away. Their returns are passed on to you.
-                </p>
+                <div className="uc">
+                  <span className="tagc">UC Fincorp guaranteed return</span>
+                  <div className="big" style={{ marginTop: '16px' }}>
+                    Up to 10% <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: 0 }}>per month</span>
+                  </div>
+                  <p style={{ fontSize: '15px', lineHeight: 1.6, color: 'var(--muted)', marginTop: '12px' }}>
+                    ROI is credited to your wallet daily (up to 0.45% a day), which adds up to the monthly return.
+                  </p>
+                  <p className="hd" style={{ fontSize: '15px', fontWeight: 600, marginTop: '22px' }}>
+                    What ₹1,00,000 could earn in one month
+                  </p>
+                  <table className="tbl">
+                    <tbody>
+                      <tr>
+                        <td>Savings account (2–3% p.a.)</td>
+                        <td className="num">₹167 – ₹250</td>
+                      </tr>
+                      <tr>
+                        <td>Fixed deposit (6–8% p.a.)</td>
+                        <td className="num">₹500 – ₹667</td>
+                      </tr>
+                      <tr>
+                        <td>Stocks or real estate (8–10% p.a.)</td>
+                        <td className="num">₹667 – ₹833</td>
+                      </tr>
+                      <tr className="me">
+                        <td>UC Fincorp (Guaranteed)</td>
+                        <td className="num">Up to ₹10,000</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="note" style={{ marginTop: '12px' }}>
+                    Illustrative, before tax and fees. Annual rates divided by twelve.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 5. Compare Your Options */}
-        <section className="sec" id="compare">
-          <div className="c">
-            <span className="eyebrow">Compare your options</span>
-            <h2 className="h2">FD vs savings account vs stocks vs real estate vs UC Fincorp</h2>
-            <p className="lead">
-              Compare high return investment options in India side by side, with what ₹1,00,000 can earn in one month.
-            </p>
-
-            <div className="card tw" style={{ marginTop: '36px' }}>
-              <table className="cmp">
-                <thead>
-                  <tr>
-                    <th>Option</th>
-                    <th>Typical return</th>
-                    <th>₹1,00,000 in one month</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Savings account</td>
-                    <td>2–3% a year</td>
-                    <td className="num">₹167 – ₹250</td>
-                  </tr>
-                  <tr>
-                    <td>Fixed deposit</td>
-                    <td>6–8% a year</td>
-                    <td className="num">₹500 – ₹667</td>
-                  </tr>
-                  <tr>
-                    <td>Stocks</td>
-                    <td>8–10% a year</td>
-                    <td className="num">₹667 – ₹833</td>
-                  </tr>
-                  <tr>
-                    <td>Real estate</td>
-                    <td>8–10% a year</td>
-                    <td className="num">₹667 – ₹833</td>
-                  </tr>
-                  <tr className="me">
-                    <td>UC Fincorp (Guaranteed)</td>
-                    <td>Up to 10% a month</td>
-                    <td className="num">Up to ₹10,000</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="note" style={{ marginTop: '14px' }}>
-              Indicative ranges before tax and fees. Annual rates are divided by twelve. RBI's inflation target is 4% a year with a tolerance band of 2–6%.
-            </p>
-          </div>
-        </section>
-
-        {/* 6. How It Works */}
-        <section className="sec alt" id="how">
+        {/* 6. How It Works Section */}
+        <section className="sec" id="how">
           <div className="c">
             <span className="eyebrow">How it works</span>
-            <h2 className="h2">From signing up to withdrawing, step by step</h2>
-            <div className="steps" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            <h2 className="h2">Three steps from signing up to your first credit</h2>
+            <div className="steps">
               <div className="card step">
                 <span className="nm num">1</span>
                 <h3>Create and verify</h3>
-                <p>Sign up, complete KYC and turn on 2FA so only you can move your money.</p>
+                <p>Sign up and complete KYC. Turn on 2FA so only you can move your money.</p>
               </div>
               <div className="card step">
                 <span className="nm num">2</span>
-                <h3>Deposit</h3>
-                <p>Add funds in INR through UPI, or in USD.</p>
+                <h3>Deposit and invest</h3>
+                <p>Add funds in INR through UPI or in USD, then choose an investment package that suits you.</p>
               </div>
               <div className="card step">
                 <span className="nm num">3</span>
-                <h3>Invest</h3>
-                <p>Choose an investment package. You see the terms before you confirm.</p>
-              </div>
-              <div className="card step">
-                <span className="nm num">4</span>
                 <h3>Earn and withdraw</h3>
-                <p>ROI is credited daily. Withdraw to your UPI ID or wallet with a 2FA code.</p>
+                <p>See ROI credited to your wallet every day. Withdraw to your UPI ID or wallet with an OTP.</p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 7. Safety and Transparency */}
-        <section className="sec" id="safety">
+        {/* 7. For Businesses Section */}
+        <section className="sec alt" id="businesses">
+          <div className="c">
+            <div className="two" style={{ marginTop: 0 }}>
+              <div className="col">
+                <span className="eyebrow">For businesses</span>
+                <h2 className="h2">Growth capital without the bank paperwork</h2>
+                <p className="lead">
+                  Banks can take weeks, ask for heavy documentation and often say no to smaller businesses. UC Fincorp invests in businesses that generate high returns, even when they are small, so a good business is not held back by a process that was not built for it.
+                </p>
+                <ul className="list" style={{ marginTop: '22px' }}>
+                  <li>
+                    <span className="ck">
+                      <svg className="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                    <span>Small and growing businesses are welcome, not just large corporates</span>
+                  </li>
+                  <li>
+                    <span className="ck">
+                      <svg className="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                    <span>Lighter paperwork than a typical bank loan process</span>
+                  </li>
+                  <li>
+                    <span className="ck">
+                      <svg className="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                    <span>Capital backed by your ability to generate returns</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="col">
+                <div className="card" style={{ padding: '28px' }}>
+                  <span className="fi">
+                    <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M3 6h18v12H3zM3 7l9 7 9-7" />
+                    </svg>
+                  </span>
+                  <h3 className="hd" style={{ fontSize: '20px', fontWeight: 600, marginTop: '16px' }}>
+                    Is your business a good fit?
+                  </h3>
+                  <p style={{ fontSize: '15px', lineHeight: 1.65, color: 'var(--muted)', marginTop: '10px' }}>
+                    You are likely a fit if your business earns well on the money it has, you can show how more capital would raise those returns, and you are too small or too new for a conventional bank loan.
+                  </p>
+                  <p style={{ fontSize: '15px', lineHeight: 1.65, color: 'var(--muted)', marginTop: '12px' }}>
+                    Tell us about your business in the form below. We will reply to discuss next steps.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. For Institutions Section */}
+        <section className="sec" id="institutions">
+          <div className="c">
+            <span className="eyebrow">For institutions</span>
+            <h2 className="h2">Diversify into high RoI businesses, with a clear way out</h2>
+            <p className="lead">
+              Family offices, treasuries and funds can allocate part of their portfolio to a diversified set of high RoI businesses, aiming for maximum return while keeping investment exit simple.
+            </p>
+            <div className="cards">
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
+                  </svg>
+                </span>
+                <h3>Diversified exposure</h3>
+                <p>Spread allocation across many high RoI businesses instead of relying on a single asset class or counterparty.</p>
+              </div>
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
+                  </svg>
+                </span>
+                <h3>Higher return potential</h3>
+                <p>Add a sleeve to your portfolio that offers guaranteed returns well above fixed income, bonds and listed equities.</p>
+              </div>
+              <div className="card feat">
+                <span className="fi">
+                  <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M14 4h6v16h-6M4 12h10m0 0l-3.5-3.5M14 12l-3.5 3.5" />
+                  </svg>
+                </span>
+                <h3>Easy exit</h3>
+                <p>Investment structures built so you can step out when you need liquidity, without long lock-ins or negotiation.</p>
+              </div>
+            </div>
+            <div style={{ marginTop: '32px' }}>
+              <a className="bf" href="/institutions.html">Explore for institutions</a>
+              <a className="bt" href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }} style={{ marginLeft: '10px' }}>
+                Request an institutional brief
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* 9. Safety and Transparency Section */}
+        <section className="sec alt" id="trust">
           <div className="c">
             <span className="eyebrow">Safety and transparency</span>
-            <h2 className="h2">Built so you can check every credit</h2>
+            <h2 className="h2">You should be able to check everything we say</h2>
+            <p className="lead">
+              Trust is earned in the details. Here is what protects your account, and where to find the record of every rupee.
+            </p>
             <div className="cards">
               <div className="card feat">
                 <span className="fi">
@@ -467,7 +607,7 @@ export function LandingPage() {
                     <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
                   </svg>
                 </span>
-                <h3>KYC-verified businesses</h3>
+                <h3>KYC-verified business</h3>
                 <p>Every invested business is identity-verified. Real people only.</p>
               </div>
               <div className="card feat">
@@ -476,8 +616,8 @@ export function LandingPage() {
                     <path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5zM12 15v2" />
                   </svg>
                 </span>
-                <h3>2FA on withdrawals</h3>
-                <p>Money leaves only after a one-time code from your authenticator app.</p>
+                <h3>OTP on withdrawals</h3>
+                <p>Money leaves your account only after a one-time code from your authenticator app.</p>
               </div>
               <div className="card feat">
                 <span className="fi">
@@ -501,23 +641,83 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 8. Questions (FAQ) */}
-        <section className="sec alt" id="faq">
+        {/* 10. Questions (FAQ) Section */}
+        <section className="sec" id="faq">
           <div className="c" style={{ maxWidth: '860px' }}>
             <span className="eyebrow">Questions</span>
             <h2 className="h2" style={{ marginBottom: '28px' }}>
-              Investor questions, answered plainly
+              Straight answers before you invest
             </h2>
 
             <details className="fq">
               <summary>
-                <span>What is the monthly return on UC Fincorp?</span>
+                <span>How does UC Fincorp generate returns?</span>
                 <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M6 9l6 6 6-6" />
                 </svg>
               </summary>
               <p>
-                Up to 10% a month is guaranteed, built from a daily ROI of up to 0.45% credited on 22 days a month. Read the Risk Disclosure page for details.
+                Investor capital is deployed into businesses that generate high returns on the money they receive, including smaller businesses that banks often turn away. The returns those businesses generate are passed on to investors as ROI credited to their wallet.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>Are the returns guaranteed?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                UC Fincorp guarantees ROI for 18 months. See the <a href="/risk-disclosure.html" style={{ textDecoration: 'underline' }}>Risk Disclosure</a> page for details.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>How do I deposit and withdraw?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Deposit in INR through UPI, or in USD. Withdrawals go to your UPI ID or wallet and are confirmed with a 2FA code.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>Why do you ask for KYC?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                We verify every account so that only real, identified people can invest and withdraw. It protects you and other investors from impersonation and fraud.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>Can I see exactly what was credited to me?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Yes. Each deposit and each daily ROI credit shows up as a transaction in your dashboard, and you can open your account statement from your profile.
+              </p>
+            </details>
+
+            <details className="fq">
+              <summary>
+                <span>I run a business or an institution. How do we start?</span>
+                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <p>
+                Leave your email in the form below, or write to us directly. A member of the team will reply to discuss your situation.
               </p>
             </details>
 
@@ -529,107 +729,25 @@ export function LandingPage() {
                 </svg>
               </summary>
               <p>
-                ROI is credited to your wallet every day, so you can track monthly income from your investment and withdraw to your UPI ID or wallet.
+                ROI is credited to your wallet every day, so you can track monthly income from your investment. Returns are guaranteed, up to 10% a month.
               </p>
             </details>
 
             <details className="fq">
               <summary>
-                <span>How does UC Fincorp compare with FD, mutual funds and bonds?</span>
+                <span>How is UC Fincorp different from FD, mutual funds and bonds?</span>
                 <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M6 9l6 6 6-6" />
                 </svg>
               </summary>
               <p>
-                Fixed deposits, mutual funds and bonds are common investment options in India. UC Fincorp invests in high RoI businesses and offers a higher guaranteed monthly rate. See the comparison table above.
-              </p>
-            </details>
-
-            <details className="fq">
-              <summary>
-                <span>What is the minimum I can invest?</span>
-                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </summary>
-              <p>
-                Minimums depend on the package you choose. You see them before you confirm any investment.
-              </p>
-            </details>
-
-            <details className="fq">
-              <summary>
-                <span>How is daily ROI calculated?</span>
-                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </summary>
-              <p>
-                ROI is a percentage of your invested amount, credited to your wallet each day. The guaranteed rate is up to 0.45% a day.
-              </p>
-            </details>
-
-            <details className="fq">
-              <summary>
-                <span>How do I withdraw?</span>
-                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </summary>
-              <p>
-                Withdrawals go to your UPI ID or wallet and are confirmed with a 2FA code. Any timing or conditions are shown before you confirm.
-              </p>
-            </details>
-
-            <details className="fq">
-              <summary>
-                <span>Is the return taxable?</span>
-                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </summary>
-              <p>
-                Returns may be taxable. Speak to a tax adviser about your situation.
-              </p>
-            </details>
-
-            <details className="fq">
-              <summary>
-                <span>How is my account protected?</span>
-                <svg className="ic" aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </summary>
-              <p>
-                Your account is protected with KYC verification and 2FA, and every transaction is recorded in your statement.
+                Fixed deposits, mutual funds and bonds are common investment options in India. UC Fincorp invests in high RoI businesses and offers a higher guaranteed monthly rate. Compare them on the <a href="/investors.html" style={{ textDecoration: 'underline' }}>investors page</a>.
               </p>
             </details>
           </div>
         </section>
 
-        {/* 9. Ready to Start CTA */}
-        <section className="sec">
-          <div className="c">
-            <div className="cta">
-              <div style={{ flex: '1 1 420px' }}>
-                <h2 className="h2" style={{ marginTop: 0 }}>Ready to start?</h2>
-                <p className="lead" style={{ marginTop: '10px' }}>
-                  Create your account and complete KYC to begin. Questions first? Talk to a person.
-                </p>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-                <button onClick={user ? () => navigateTo('invest') : openRegisterModal} className="bf" type="button">
-                  Start investing
-                </button>
-                <a href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }} className="bt">
-                  Talk to us
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 10. Connect With Us / Contact Us Section (Matches index.html#contact) */}
+        {/* 11. Connect With Us / Contact Us Section */}
         <section className="sec alt" id="contact">
           <div className="c">
             <div className="two" style={{ marginTop: 0 }}>
@@ -723,7 +841,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* 11. Footer */}
+      {/* 12. Footer */}
       <footer className="foot">
         <div className="c">
           <div className="fg">
