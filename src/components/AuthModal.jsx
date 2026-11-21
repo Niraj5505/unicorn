@@ -235,20 +235,23 @@ export function AuthModal() {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(0, 0, 0, 0.78)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '16px'
-    }}>
+    <div
+      data-theme={theme}
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        background: theme === 'light' ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.78)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9999,
+        padding: '16px'
+      }}
+    >
       <div style={{
         background: 'var(--surface)',
         border: '1px solid var(--border)',
@@ -260,10 +263,11 @@ export function AuthModal() {
         WebkitOverflowScrolling: 'touch',
         padding: 'clamp(20px, 4vw, 28px) clamp(16px, 4vw, 24px)',
         position: 'relative',
-        boxShadow: '0 24px 60px rgba(0,0,0,0.4)',
+        boxShadow: theme === 'light' ? '0 24px 60px rgba(0,0,0,0.12)' : '0 24px 60px rgba(0,0,0,0.4)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '16px'
+        gap: '16px',
+        color: 'var(--text)'
       }}>
         {/* Close Button */}
         <button

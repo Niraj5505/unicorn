@@ -15,6 +15,7 @@
   --surface2: #0E101A;
   --surface3: #1A1D2B;
   --icon-bg: #1E2133;
+  --input-bg: #1A1D2B;
   --border: #232637;
   --divider: #1B1E2D;
   --border2: #2C3045;
@@ -38,6 +39,7 @@
   --surface2: #F1EEF7;
   --surface3: #EEEAF5;
   --icon-bg: #F0E8F7;
+  --input-bg: #F1EEF7;
   --border: #E3DEEC;
   --divider: #ECE8F2;
   --border2: #D3CCE0;
@@ -45,7 +47,7 @@
   --text2: #3A3748;
   --muted: #5E5B70;
   --placeholder: #77738A;
-  --accent-text: #17131F;
+  --accent-text: #7F5CA6;
   --pos: #059669;
   --avatar-bg: #F0E3F7;
   --avatar-text: #17131F;

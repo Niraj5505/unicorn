@@ -2,25 +2,29 @@ import React from 'react';
 import { useApp } from '../context/AppContext';
 
 export function WalletModal() {
-  const { isWalletModalOpen, closeWalletModal, connectWeb3MetaMask, connectWeb3Demo } = useApp();
+  const { isWalletModalOpen, closeWalletModal, connectWeb3MetaMask, connectWeb3Demo, theme } = useApp();
 
   if (!isWalletModalOpen) return null;
 
   const hasMetaMask = typeof window !== 'undefined' && Boolean(window.ethereum);
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '20px',
-      zIndex: 9999,
-      animation: 'fadeIn 0.2s ease'
-    }}>
+    <div
+      data-theme={theme}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: theme === 'light' ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.75)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px',
+        zIndex: 9999,
+        animation: 'fadeIn 0.2s ease',
+        color: 'var(--text)'
+      }}
+    >
       <div style={{
         width: '100%',
         maxWidth: '440px',

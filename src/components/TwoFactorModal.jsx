@@ -8,7 +8,8 @@ export function TwoFactorModal() {
     setIs2FAModalOpen,
     twoFactorOtpCode,
     pendingWithdrawData,
-    confirmWithdrawalWith2FA
+    confirmWithdrawalWith2FA,
+    theme
   } = useApp();
 
   const [otpInput, setOtpInput] = useState('');
@@ -34,18 +35,22 @@ export function TwoFactorModal() {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '20px',
-      zIndex: 9999,
-      animation: 'fadeIn 0.2s ease'
-    }}>
+    <div
+      data-theme={theme}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: theme === 'light' ? 'rgba(15, 23, 42, 0.45)' : 'rgba(0, 0, 0, 0.75)',
+        backdropFilter: 'blur(6px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px',
+        zIndex: 9999,
+        animation: 'fadeIn 0.2s ease',
+        color: 'var(--text)'
+      }}
+    >
       <div style={{
         width: '100%',
         maxWidth: '350px',

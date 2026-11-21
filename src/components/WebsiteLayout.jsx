@@ -13,7 +13,7 @@ export function WebsiteLayout({ children }) {
 
   if (isLanding) {
     return (
-      <div className="landing-root" data-theme="dark" style={{ width: '100%', minHeight: '100vh', background: '#0A0B12' }}>
+      <div className="landing-root" data-theme={theme} style={{ width: '100%', minHeight: '100vh', background: 'var(--bg)' }}>
         {children}
         <TwoFactorModal />
         <AuthModal />
