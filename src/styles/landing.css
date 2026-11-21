@@ -30,6 +30,15 @@
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.14);
 }
 
+/* Fix: outline (.bt) button text in light mode — gradient border is visible but text must be dark */
+[data-theme="light"] .landing-wrapper .bt {
+  color: var(--text);
+}
+
+[data-theme="light"] .landing-wrapper .bt:hover {
+  background: var(--surface2);
+}
+
 /* ── Theme toggle button ── */
 .landing-wrapper .theme-toggle-btn {
   display: flex;
@@ -63,6 +72,7 @@
 }
 
 /* ── Dark theme (default) ── */
+
 .landing-wrapper {
   --grad: linear-gradient(135deg, #7F5CA6 0%, #B55CA9 55%, #CC80B0 100%);
   --bg: #0A0B12;
