@@ -164,11 +164,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 .out{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0;border-top:1px solid var(--divider);gap:16px}
 .out span{color:var(--text2);font-size:15px}
 .out b{font-size:22px;letter-spacing:-0.01em}
-.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
 .cmp th{text-align:left;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:14px 16px}
 .cmp td{padding:16px;border-top:1px solid var(--divider);color:var(--text2);vertical-align:top;line-height:1.5}
 .cmp td:first-child{color:var(--text);font-weight:600}
-.cmp tr.me td{color:var(--text);font-weight:600;background:var(--surface3)}
+.cmp tr.me td{color:var(--text);font-weight:600;background:var(--col-highlight-bg,rgba(181,92,169,0.08));border-top:2px solid var(--col-highlight-border,#B55CA9);border-bottom:2px solid var(--col-highlight-border,#B55CA9)}
+.cmp tr.me td:first-child{border-left:2px solid var(--col-highlight-border,#B55CA9);border-top-left-radius:10px;border-bottom-left-radius:10px}
+.cmp tr.me td:last-child{border-right:2px solid var(--col-highlight-border,#B55CA9);border-top-right-radius:10px;border-bottom-right-radius:10px}
 .tw{overflow-x:auto}
 .cta{padding:36px;border:2px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--grad) border-box;border-radius:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
 .pv{width:64px;height:64px;border-radius:50%;background:var(--grad);color:#FFFFFF;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center}

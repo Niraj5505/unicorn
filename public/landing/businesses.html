@@ -156,11 +156,14 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 .out{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0;border-top:1px solid var(--divider);gap:16px}
 .out span{color:var(--text2);font-size:15px}
 .out b{font-size:22px;letter-spacing:-0.01em}
-.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
 .cmp th{text-align:left;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:14px 16px}
 .cmp td{padding:16px;border-top:1px solid var(--divider);color:var(--text2);vertical-align:top;line-height:1.5}
 .cmp td:first-child{color:var(--text);font-weight:600}
 .cmp tr.me td{color:var(--text);font-weight:600;background:var(--surface3)}
+.cmp .col-highlight{border-left:2px solid var(--col-highlight-border,#B55CA9);border-right:2px solid var(--col-highlight-border,#B55CA9);background:var(--col-highlight-bg,rgba(181,92,169,0.08));color:var(--text);font-weight:600}
+.cmp th.col-highlight{border-top:2px solid var(--col-highlight-border,#B55CA9);border-top-left-radius:12px;border-top-right-radius:12px;background:var(--col-highlight-head,rgba(181,92,169,0.18));color:var(--col-highlight-border,#B55CA9);font-weight:700}
+.cmp tr:last-child td.col-highlight{border-bottom:2px solid var(--col-highlight-border,#B55CA9);border-bottom-left-radius:12px;border-bottom-right-radius:12px}
 .tw{overflow-x:auto}
 .cta{padding:36px;border:2px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--grad) border-box;border-radius:22px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
 .pv{width:64px;height:64px;border-radius:50%;background:var(--grad);color:#FFFFFF;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center}
@@ -330,11 +333,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 <a class="bf" href="#apply" style="width:100%;margin-top:14px">Apply for funding</a></div></div></div></section><section class="sec alt" id="why"><div class="c"><span class="eyebrow">Why businesses come to us</span>
 <h2 class="h2">Why smaller businesses get stuck at the bank</h2>
 <p class="lead">Conventional lending is built around collateral and long histories. That leaves out many businesses that earn well but are young or small.</p>
-<div class="card tw" style="margin-top:36px"><table class="cmp"><thead><tr><th></th><th>Typical bank loan</th><th>UC Fincorp</th></tr></thead><tbody>
-<tr><td>Paperwork</td><td>Heavy documentation</td><td>Lighter, simpler</td></tr>
-<tr><td>Small and new businesses</td><td>Often declined</td><td>Welcome</td></tr>
-<tr><td>What decides it</td><td>Collateral and long track record</td><td>Your ability to generate returns</td></tr>
-<tr><td>Who you deal with</td><td>Forms and queues</td><td>A person you can talk to</td></tr>
+<div class="card tw" style="margin-top:36px"><table class="cmp"><thead><tr><th></th><th>Typical bank loan</th><th class="col-highlight">UC Fincorp</th></tr></thead><tbody>
+<tr><td>Paperwork</td><td>Heavy documentation</td><td class="col-highlight">Lighter, simpler</td></tr>
+<tr><td>Small and new businesses</td><td>Often declined</td><td class="col-highlight">Welcome</td></tr>
+<tr><td>What decides it</td><td>Collateral and long track record</td><td class="col-highlight">Your ability to generate returns</td></tr>
+<tr><td>Who you deal with</td><td>Forms and queues</td><td class="col-highlight">A person you can talk to</td></tr>
 </tbody></table></div>
 <p class="note" style="margin-top:14px">A general comparison. Individual banks and cases differ.</p></div></section><section class="sec"><div class="c"><span class="eyebrow">Who we back</span>
 <h2 class="h2">If your business earns well, we want to hear from you</h2>
