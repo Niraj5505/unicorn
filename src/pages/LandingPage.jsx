@@ -440,6 +440,10 @@ export function LandingPage() {
                   </p>
                   <table className="tbl">
                     <tbody>
+                      <tr className="me">
+                        <td>UC Fincorp (Guaranteed)</td>
+                        <td className="num">Up to ₹10,000</td>
+                      </tr>
                       <tr>
                         <td>Savings account (2–3% p.a.)</td>
                         <td className="num">₹167 – ₹250</td>
@@ -451,10 +455,6 @@ export function LandingPage() {
                       <tr>
                         <td>Stocks or real estate (8–10% p.a.)</td>
                         <td className="num">₹667 – ₹833</td>
-                      </tr>
-                      <tr className="me">
-                        <td>UC Fincorp (Guaranteed)</td>
-                        <td className="num">Up to ₹10,000</td>
                       </tr>
                     </tbody>
                   </table>
