@@ -240,7 +240,7 @@ export function DashboardPage() {
           </section>
 
           {/* Action Buttons (.btnp .btnw matching file) */}
-          <div className="hero-action-buttons" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <div className="hero-action-buttons" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <button
               onClick={() => navigateTo('invest')}
               className="btnp btnw"
