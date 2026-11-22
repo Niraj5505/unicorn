@@ -66,7 +66,16 @@ export function AppProvider({ children }) {
     return 'landing';
   };
 
-  const [theme, setTheme] = useState(initial?.theme || 'dark');
+  const getInitialTheme = () => {
+    try {
+      const direct = localStorage.getItem('theme');
+      if (direct === 'light' || direct === 'dark') return direct;
+      if (initial?.theme === 'light' || initial?.theme === 'dark') return initial.theme;
+    } catch (e) {}
+    return 'dark';
+  };
+
+  const [theme, setTheme] = useState(getInitialTheme);
   const [activeScreen, setActiveScreen] = useState(getInitialScreen);
   const [adminTab, setAdminTab] = useState('requests'); // 'requests' | 'users' | 'packages' | 'settings'
   const [screenHistory, setScreenHistory] = useState([getInitialScreen()]);
@@ -571,10 +580,24 @@ export function AppProvider({ children }) {
     }
   }, [theme, user, web3Address, web3Connected, packages, transactions, team, notifications, adminRequests]);
 
-  // Apply theme to html data-theme
+  // Apply theme to html data-theme and sync to localStorage
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch (e) {}
   }, [theme]);
+
+  // Sync theme changes across tabs or from static HTML pages
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
+        setTheme(e.newValue);
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   // Synchronize user's personal deposits & withdrawals from the database
   const fetchUserTransactions = async () => {
@@ -840,7 +863,13 @@ export function AppProvider({ children }) {
 
   // Toggle Theme
   const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme(prev => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('theme', next);
+      } catch (e) {}
+      return next;
+    });
   };
 
   // Global Currency State (INR / USD)
