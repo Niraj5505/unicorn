@@ -1302,7 +1302,7 @@ export function AppProvider({ children }) {
   };
 
   // Invest in a Package
-  const investInPackage = async (pkgId, customAmount) => {
+  const investInPackage = async (pkgId, customAmount, walletSource = 'main') => {
     const pkg = packages.find(p => p.id === pkgId);
     if (!pkg) return false;
 
@@ -1316,14 +1316,18 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    if ((user?.mainWalletBalance || 0) < investAmount) {
-      showToast(`Insufficient balance in Main Wallet! Available: ₹${(user?.mainWalletBalance || 0).toLocaleString('en-IN')}`, 'error');
+    const isRoi = walletSource === 'roi';
+    const availableBalance = isRoi ? (user?.roiWalletBalance || 0) : (user?.mainWalletBalance || 0);
+    const walletLabel = isRoi ? 'ROI Wallet' : 'Main Deposit Wallet';
+
+    if (availableBalance < investAmount) {
+      showToast(`Insufficient balance in ${walletLabel}! Available: ₹${availableBalance.toLocaleString('en-IN')}`, 'error');
       return false;
     }
 
     // Sync with MongoDB backend
     try {
-      await investAPI.invest(pkg.id, investAmount).catch(err => console.warn('Backend invest notice:', err.message));
+      await investAPI.invest(pkg.id, investAmount, walletSource).catch(err => console.warn('Backend invest notice:', err.message));
     } catch (e) {
       console.warn('Backend invest notice:', e.message);
     }
@@ -1339,7 +1343,7 @@ export function AppProvider({ children }) {
       amountFormatted: `-₹${investAmount.toLocaleString('en-IN')}`,
       status: 'Completed',
       txHash: 'Internal · Package Contract',
-      wallet: 'Main Deposit Wallet'
+      wallet: isRoi ? 'ROI Income Wallet' : 'Main Deposit Wallet'
     };
 
     // Calculate new daily return
@@ -1349,7 +1353,8 @@ export function AppProvider({ children }) {
 
     setUser(prev => ({
       ...prev,
-      mainWalletBalance: (prev.mainWalletBalance || 0) - investAmount,
+      mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : Math.max(0, (prev.mainWalletBalance || 0) - investAmount),
+      roiWalletBalance: isRoi ? Math.max(0, (prev.roiWalletBalance || 0) - investAmount) : (prev.roiWalletBalance || 0),
       activeInvestedAmount: newActiveInvested,
       isReferralActivated: true,
       activePackage: pkg,

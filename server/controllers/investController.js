@@ -22,11 +22,14 @@ exports.investPackage = async (req, res) => {
 
     const user = await DB.users.findById(req.user._id);
     const cost = Number(pkg.amount);
+    const isRoi = (req.body?.walletSource === 'roi' || req.body?.sourceWallet === 'roi' || req.body?.paymentMethod === 'roi_wallet');
+    const balanceField = isRoi ? 'roiWalletBalance' : 'mainWalletBalance';
+    const walletLabel = isRoi ? 'ROI Wallet' : 'Main Deposit Wallet';
 
-    if (Number(user.mainWalletBalance || 0) < cost) {
+    if (Number(user[balanceField] || 0) < cost) {
       return res.status(400).json({
         success: false,
-        message: `Insufficient balance in Main Deposit Wallet! Need ₹${cost.toLocaleString('en-IN')}, available ₹${Number(user.mainWalletBalance || 0).toLocaleString('en-IN')}.`
+        message: `Insufficient balance in ${walletLabel}! Need ₹${cost.toLocaleString('en-IN')}, available ₹${Number(user[balanceField] || 0).toLocaleString('en-IN')}.`
       });
     }
 
@@ -37,7 +40,7 @@ exports.investPackage = async (req, res) => {
       { _id: user._id },
       {
         $inc: {
-          mainWalletBalance: -cost,
+          [balanceField]: -cost,
           activeInvestedAmount: cost,
           uncBalance: pkg.bonusUnc
         }

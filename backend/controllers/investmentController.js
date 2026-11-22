@@ -40,15 +40,18 @@ exports.createInvestment = async (req, res, next) => {
     const cost = parsedAmount;
     const dailyRoiAmount = Math.round(cost * (pkg.dailyRoiRate || 0.0045));
 
-    // Atomically debit Main Wallet through ledger service (fails if balance is insufficient)
+    const isRoi = (req.body?.walletSource === 'roi' || req.body?.sourceWallet === 'roi' || req.body?.paymentMethod === 'roi_wallet');
+    const chosenWallet = isRoi ? 'roi' : 'main';
+
+    // Atomically debit chosen Wallet through ledger service (fails if balance is insufficient)
     await ledgerService.debit({
       userId: req.user._id,
-      walletType: 'main',
+      walletType: chosenWallet,
       amount: cost,
       type: 'invest',
       referenceId: pkg.id,
       description: `Package Activation · ${pkg.name}`,
-      subtitle: `Tier ${pkg.tier} (₹${cost.toLocaleString('en-IN')})`
+      subtitle: `Tier ${pkg.tier} (₹${cost.toLocaleString('en-IN')}) via ${isRoi ? 'ROI Wallet' : 'Main Deposit Wallet'}`
     });
 
     // Credit bonus UNC tokens (BEP-20) proportionally

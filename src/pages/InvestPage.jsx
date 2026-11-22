@@ -15,21 +15,25 @@ export function InvestPage() {
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [modalPkg, setModalPkg] = useState(null);
   const [modalAmount, setModalAmount] = useState(0);
+  const [investWallet, setInvestWallet] = useState('main'); // 'main' | 'roi'
 
   const sel = packages.find(p => p.id === selectedPkgId) || packages[0] || {};
   const selMin = Number(sel.amount) || 10000;
   const rawEntered = customAmounts[sel.id] !== undefined ? customAmounts[sel.id] : selMin;
   const activeAmount = Math.max(selMin, Number(rawEntered) || selMin);
-  const canAfford = (user?.mainWalletBalance || 0) >= activeAmount;
   const currentModalPkg = modalPkg || sel;
   const currentModalAmount = modalAmount || activeAmount;
   const { dailyRoi, monthlyRoi } = calculateRoi(currentModalAmount);
+
+  const selectedWalletBalance = investWallet === 'roi' ? (user?.roiWalletBalance || 0) : (user?.mainWalletBalance || 0);
+  const remainingBalance = selectedWalletBalance - currentModalAmount;
+  const canAffordSelectedWallet = selectedWalletBalance >= currentModalAmount;
 
   const handleInvest = async () => {
     const targetPkg = modalPkg || sel;
     const targetAmount = modalAmount || activeAmount;
     setConfirmModalOpen(false);
-    const ok = await investInPackage(targetPkg.id || 'starter', targetAmount);
+    const ok = await investInPackage(targetPkg.id || 'starter', targetAmount, investWallet);
     if (ok !== false) {
       if (navigateTo) navigateTo('home');
     }
@@ -55,7 +59,9 @@ export function InvestPage() {
           const userVal = customAmounts[pkg.id] !== undefined ? customAmounts[pkg.id] : pkgMin;
           const currentAmount = Number(userVal) || 0;
           const isAboveMin = currentAmount >= pkgMin;
-          const pkgCanAfford = (user?.mainWalletBalance || 0) >= currentAmount && isAboveMin;
+          const mainBal = user?.mainWalletBalance || 0;
+          const roiBal = user?.roiWalletBalance || 0;
+          const pkgCanAfford = (mainBal >= currentAmount || roiBal >= currentAmount) && isAboveMin;
           const calcAmount = currentAmount > 0 ? currentAmount : pkgMin;
           const { dailyRoi: pkgDailyRoi, monthlyRoi: pkgMonthlyRoi } = calculateRoi(calcAmount);
 
@@ -255,6 +261,13 @@ export function InvestPage() {
                       setSelectedPkgId(pkg.id);
                       setModalPkg(pkg);
                       setModalAmount(calcAmount);
+                      if (mainBal >= calcAmount) {
+                        setInvestWallet('main');
+                      } else if (roiBal >= calcAmount) {
+                        setInvestWallet('roi');
+                      } else {
+                        setInvestWallet('main');
+                      }
                       if (pkgCanAfford) {
                         setConfirmModalOpen(true);
                       } else {
@@ -317,8 +330,69 @@ export function InvestPage() {
           }}>
             <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Confirm Package Activation</h3>
             <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)', lineHeight: 1.5 }}>
-              You are activating <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong>. This will deduct from your Main Deposit wallet.
+              You are activating <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong>. This will deduct from your <strong>{investWallet === 'roi' ? 'ROI Wallet' : 'Main Deposit wallet'}</strong>.
             </p>
+
+            {/* Wallet Selection Switcher */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>
+                Deduct from wallet:
+              </span>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '8px',
+                background: 'var(--surface2)',
+                padding: '4px',
+                borderRadius: '12px',
+                border: '1px solid var(--border)'
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setInvestWallet('main')}
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: investWallet === 'main' ? 'var(--grad)' : 'transparent',
+                    color: investWallet === 'main' ? '#fff' : 'var(--text)',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '2px',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span>Main Wallet</span>
+                  <span style={{ fontSize: '11px', opacity: 0.85 }}>{formatCurrency(user?.mainWalletBalance || 0)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInvestWallet('roi')}
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: investWallet === 'roi' ? 'var(--grad)' : 'transparent',
+                    color: investWallet === 'roi' ? '#fff' : 'var(--text)',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '2px',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span>ROI Wallet</span>
+                  <span style={{ fontSize: '11px', opacity: 0.85 }}>{formatCurrency(user?.roiWalletBalance || 0)}</span>
+                </button>
+              </div>
+            </div>
 
             <div style={{
               background: 'var(--surface2)',
@@ -342,11 +416,16 @@ export function InvestPage() {
                 <strong className="num" style={{ color: 'var(--pos)' }}>{formatCurrency(monthlyRoi)}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid var(--divider)' }}>
-                <span style={{ color: 'var(--muted)' }}>Remaining Wallet Balance:</span>
-                <span className="num" style={{ fontWeight: 600, color: 'var(--text)' }}>
-                  {formatCurrency((user?.mainWalletBalance || 0) - currentModalAmount)}
+                <span style={{ color: 'var(--muted)' }}>Remaining {investWallet === 'roi' ? 'ROI' : 'Main'} Wallet:</span>
+                <span className="num" style={{ fontWeight: 600, color: canAffordSelectedWallet ? 'var(--text)' : '#ef4444' }}>
+                  {formatCurrency(remainingBalance)}
                 </span>
               </div>
+              {!canAffordSelectedWallet && (
+                <div style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                  ⚠️ Insufficient funds in {investWallet === 'roi' ? 'ROI Wallet' : 'Main Wallet'}. Available: {formatCurrency(selectedWalletBalance)}
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '10px' }}>
@@ -359,8 +438,15 @@ export function InvestPage() {
               </button>
               <button
                 onClick={handleInvest}
+                disabled={!canAffordSelectedWallet}
                 className="btnp btnw"
-                style={{ flex: 1, height: '48px', borderRadius: '12px', cursor: 'pointer' }}
+                style={{
+                  flex: 1,
+                  height: '48px',
+                  borderRadius: '12px',
+                  cursor: canAffordSelectedWallet ? 'pointer' : 'not-allowed',
+                  opacity: canAffordSelectedWallet ? 1 : 0.5
+                }}
               >
                 <span className="gt">Confirm &amp; Start</span>
               </button>
