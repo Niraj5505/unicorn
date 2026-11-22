@@ -464,7 +464,7 @@ export function Navbar() {
 
                     {/* About — opens in new tab */}
                     <a
-                      href="#"
+                      href="/about.html"
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setProfileDropdownOpen(false)}
