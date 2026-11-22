@@ -217,7 +217,7 @@ export function InvestPage() {
                         className="chip"
                         style={{ fontSize: '11px', padding: '4px 10px', cursor: 'pointer' }}
                       >
-                        Reset Min
+                        Reset Main
                       </button>
                     </div>
 
