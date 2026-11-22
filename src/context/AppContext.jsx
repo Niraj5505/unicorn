@@ -169,6 +169,35 @@ export function AppProvider({ children }) {
     setIsAuthModalOpen(false);
   };
 
+  // Handle URL auth triggers (e.g. ?auth=register, ?auth=login, #register, #login)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const auth = params.get('auth');
+      const hash = window.location.hash;
+
+      if (auth === 'register' || auth === 'signup' || auth === 'start' || hash === '#register' || hash === '#signup') {
+        if (!user) {
+          setAuthMode('register');
+          setIsAuthModalOpen(true);
+        } else {
+          setActiveScreen('invest');
+        }
+        const cleanUrl = window.location.pathname + (hash && !hash.includes('register') && !hash.includes('signup') ? hash : '');
+        window.history.replaceState({}, document.title, cleanUrl || '/');
+      } else if (auth === 'login' || auth === 'signin' || hash === '#login' || hash === '#signin') {
+        if (!user) {
+          setAuthMode('login');
+          setIsAuthModalOpen(true);
+        } else {
+          setActiveScreen('home');
+        }
+        const cleanUrl = window.location.pathname + (hash && !hash.includes('login') && !hash.includes('signin') ? hash : '');
+        window.history.replaceState({}, document.title, cleanUrl || '/');
+      }
+    } catch (e) {}
+  }, [user]);
+
   // Detect password reset token or link in URL upon page load
   useEffect(() => {
     try {
