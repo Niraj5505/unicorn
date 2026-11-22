@@ -138,11 +138,11 @@ export function InvestPage() {
                     gap: '18px'
                   }}
                 >
-                  {/* Custom Staking Amount Input */}
+                  {/* Custom Invest Amount Input */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>
-                        Staking Amount (Min: {formatCurrency(pkgMin)})
+                        Invest Amount (Min: {formatCurrency(pkgMin)})
                       </span>
                       <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
                         Wallet Balance: <strong style={{ color: 'var(--accent-text)' }}>{formatCurrency(user?.mainWalletBalance || 0)}</strong>
@@ -404,7 +404,7 @@ export function InvestPage() {
               fontSize: '14px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--muted)' }}>Staking Amount:</span>
+                <span style={{ color: 'var(--muted)' }}>Invest Amount:</span>
                 <strong className="num" style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>

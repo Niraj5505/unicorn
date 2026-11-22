@@ -71,7 +71,7 @@ export function AppProvider({ children }) {
       const direct = localStorage.getItem('theme');
       if (direct === 'light' || direct === 'dark') return direct;
       if (initial?.theme === 'light' || initial?.theme === 'dark') return initial.theme;
-    } catch (e) {}
+    } catch (e) { }
     return 'dark';
   };
 
@@ -88,7 +88,7 @@ export function AppProvider({ children }) {
   const [web3Connected, setWeb3Connected] = useState(() => {
     return Boolean(initial?.web3Connected || (initial?.user?.name !== 'Web3 Investor' ? initial?.user?.web3Connected : false));
   });
-  
+
   // Helper to ensure packages always have complete schema even if loaded from older localStorage
   const getInitialPackages = () => {
     const base = (initial?.packages && initial.packages.length > 0) ? initial.packages : INVESTMENT_PACKAGES;
@@ -125,12 +125,12 @@ export function AppProvider({ children }) {
   const [notifications, setNotifications] = useState(initial?.notifications || INITIAL_NOTIFICATIONS);
   const [adminNotifications, setAdminNotifications] = useState(initial?.adminNotifications || INITIAL_ADMIN_NOTIFICATIONS);
   const [adminRequests, setAdminRequests] = useState(initial?.adminRequests || INITIAL_ADMIN_PENDING_REQUESTS);
-  
+
   // Deposit flow state
   const [depositCurrency, setDepositCurrency] = useState('INR'); // 'INR' | 'USD'
   // Custom deposit amount (defaults to empty so user enters custom amount)
   const [depositAmount, setDepositAmount] = useState('10000');
-  
+
   // Live Toast Messages
   const [toast, setToast] = useState(null);
 
@@ -407,12 +407,12 @@ export function AppProvider({ children }) {
       referralLink: `unicorn.vip/?ref=${referralCode}`,
       sponsor: sponsorRef ? `Sponsor: ${sponsorRef}` : 'None (Direct)',
       bankDetails: null,           // No hardcoded bank details!
-      
+
       // Balances strictly 0 for new user
       mainWalletBalance: 0,
       roiWalletBalance: 0,
       referralWalletBalance: 0,
-      
+
       // Stats strictly 0
       activeInvestedAmount: 0,
       todayRoiIncome: 0,
@@ -556,7 +556,7 @@ export function AppProvider({ children }) {
 
     try {
       await userAPI.submitKyc({ documentType, documentId: cleanDocId }).catch(() => null);
-    } catch (e) {}
+    } catch (e) { }
 
     showToast('KYC documents submitted successfully! Status: Under Review by Admin.');
   };
@@ -585,7 +585,7 @@ export function AppProvider({ children }) {
     document.documentElement.setAttribute('data-theme', theme);
     try {
       localStorage.setItem('theme', theme);
-    } catch (e) {}
+    } catch (e) { }
   }, [theme]);
 
   // Sync theme changes across tabs or from static HTML pages
@@ -618,7 +618,7 @@ export function AppProvider({ children }) {
           const statusLower = (d.status || '').toLowerCase();
           const statusNormalized =
             (statusLower === 'approved' || (isUsdtMethod && statusLower !== 'rejected')) ? 'Completed' :
-            statusLower === 'rejected' ? 'Rejected' : 'Pending';
+              statusLower === 'rejected' ? 'Rejected' : 'Pending';
 
           backendTxns.push({
             id: d._id,
@@ -643,7 +643,7 @@ export function AppProvider({ children }) {
           const statusLower = (w.status || '').toLowerCase();
           const statusNormalized =
             statusLower === 'approved' || statusLower === 'paid' ? 'Completed' :
-            statusLower === 'rejected' ? 'Rejected' : 'Pending';
+              statusLower === 'rejected' ? 'Rejected' : 'Pending';
 
           backendTxns.push({
             id: w._id,
@@ -742,7 +742,7 @@ export function AppProvider({ children }) {
             });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
 
       // Sync active investments directly from investment catalog
       investAPI.getUserInvestments()
@@ -768,7 +768,7 @@ export function AppProvider({ children }) {
             }
           }
         })
-        .catch(() => {});
+        .catch(() => { });
 
       walletAPI.getData()
         .then(wRes => {
@@ -784,7 +784,7 @@ export function AppProvider({ children }) {
             });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
 
       // Sync real referral team & direct business from MongoDB
       referralAPI.getOverview()
@@ -808,7 +808,7 @@ export function AppProvider({ children }) {
             });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
 
       if (user.role === 'admin' || user.role === 'ADMIN') {
         fetchAdminRequests();
@@ -867,7 +867,7 @@ export function AppProvider({ children }) {
       const next = prev === 'dark' ? 'light' : 'dark';
       try {
         localStorage.setItem('theme', next);
-      } catch (e) {}
+      } catch (e) { }
       return next;
     });
   };
@@ -1059,7 +1059,7 @@ export function AppProvider({ children }) {
       const accounts = await provider.request({ method: 'eth_requestAccounts' });
       if (accounts && accounts.length > 0) {
         const addr = accounts[0];
-        
+
         // Ensure user is on BNB Smart Chain
         await ensureBscNetwork(provider).catch(() => null);
 
@@ -1759,8 +1759,8 @@ export function AppProvider({ children }) {
       const newRoi = source === 'roi'
         ? Math.max(0, curRoi - amtNum)
         : target === 'roi'
-        ? curRoi + amtNum
-        : curRoi;
+          ? curRoi + amtNum
+          : curRoi;
 
       const newRef = source === 'referral'
         ? Math.max(0, curRef - amtNum)
@@ -1962,7 +1962,7 @@ export function AppProvider({ children }) {
             };
           });
         }
-      }).catch(() => {});
+      }).catch(() => { });
     } catch (err) {
       console.error('[Admin Action] Error approving request:', err);
       showToast(err.message || 'Failed to approve request on backend', 'error');
