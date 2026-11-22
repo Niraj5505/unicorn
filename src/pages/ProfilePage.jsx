@@ -639,11 +639,13 @@ export function ProfilePage() {
                 support@ucfincorp.com
               </button>
               <a
-                href="tel:+447402055613"
+                href="https://wa.me/447402055613"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btns"
                 style={{ height: '46px', fontSize: '14px', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}
               >
-                Ph: +447402055613
+                WhatsApp: +447402055613
               </a>
             </div>
             <button
