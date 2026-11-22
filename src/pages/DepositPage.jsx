@@ -238,7 +238,7 @@ export function DepositPage() {
                   showToast('Please enter a valid deposit amount', 'error');
                   return;
                 }
-                setStep('method');
+                setStep(depositMethod === 'USD' ? 'usdt' : 'inr');
               }}
               className="btnp btnw"
               style={{ width: '100%', height: '52px', fontSize: '16px', fontWeight: 600, cursor: 'pointer' }}
@@ -355,8 +355,8 @@ export function DepositPage() {
           <form onSubmit={handleInrSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             <DepositStepHeader
               title="Deposit with INR"
-              backLabel="Back to deposit methods"
-              onBack={() => setStep('method')}
+              backLabel="Back to enter amount"
+              onBack={() => setStep('amount')}
             />
 
             {/* UPI Badge Banner */}
@@ -492,8 +492,8 @@ export function DepositPage() {
           <form onSubmit={handleUsdtSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             <DepositStepHeader
               title="Deposit with USDT"
-              backLabel="Back to deposit methods"
-              onBack={() => setStep('method')}
+              backLabel="Back to enter amount"
+              onBack={() => setStep('amount')}
             />
 
             {/* USDT Badge Banner */}
