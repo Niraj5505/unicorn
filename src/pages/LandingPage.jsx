@@ -228,7 +228,7 @@ export function LandingPage() {
             <div style={{ flex: '1 1 480px', minWidth: 0 }}>
               <span className="eyebrow">High return investment platform in India</span>
               <h1>
-                Invest in <span className="hl">High RoI Businesses</span> with UC Fincorp
+                Invest in <span className="hl">High RoI</span> <span className="hl">Businesses</span> with UC Fincorp
               </h1>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '32px' }}>
                 <button onClick={user ? () => navigateTo('invest') : openRegisterModal} className="bf" type="button">

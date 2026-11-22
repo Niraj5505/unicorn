@@ -198,8 +198,11 @@
 }
 
 .landing-wrapper .hl {
-  background: var(--grad) 0 94%/100% 8px no-repeat;
-  padding-bottom: 4px;
+  background: var(--grad) 0 90%/100% 6px no-repeat;
+  padding-bottom: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  display: inline;
 }
 
 .landing-wrapper .wm {
@@ -330,7 +333,7 @@
   font-size: clamp(38px, 5.2vw, 62px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.06;
+  line-height: 1.18;
   margin-top: 18px;
 }
 
