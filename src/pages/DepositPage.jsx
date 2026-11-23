@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
+import paymentQrImage from '../assets/payment-qr.jpg';
 
 function DepositStepHeader({ title, backLabel, onBack }) {
   return (
@@ -406,12 +407,12 @@ export function DepositPage() {
                 justifyContent: 'center',
                 flex: 'none',
                 overflow: 'hidden',
-                padding: '8px'
+                padding: '6px'
               }}>
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=upi://pay?pa=${upiId}%26pn=UnicornFintech%26am=${currency === 'INR' ? numAmount : numAmount * 100}%26cu=INR`}
-                  alt="UPI QR Code"
-                  style={{ width: '100%', height: '100%' }}
+                  src={paymentQrImage}
+                  alt="Payment QR Code"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
               </div>
 
@@ -543,14 +544,11 @@ export function DepositPage() {
                 justifyContent: 'center',
                 flex: 'none',
                 overflow: 'hidden',
-                padding: '8px'
+                padding: '6px'
               }}>
                 <img
-                  src="/usdt-bep20-qr.jpg"
-                  onError={(e) => {
-                    e.currentTarget.src = `https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=${bep20Address}`;
-                  }}
-                  alt="BEP-20 QR Code"
+                  src={paymentQrImage}
+                  alt="BEP-20 Payment QR Code"
                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
               </div>
