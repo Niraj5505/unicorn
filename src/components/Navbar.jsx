@@ -47,7 +47,6 @@ export function Navbar() {
 
   const userNavLinks = [
     { id: 'home', label: 'Home', icon: ICONS.home },
-    { id: 'deposit', label: 'Deposit', icon: ICONS.deposit },
     { id: 'invest', label: 'Invest', icon: ICONS.invest },
     { id: 'transactions', label: 'Transactions', icon: ICONS.history },
     { id: 'referral', label: 'Referral', icon: ICONS.referral }
