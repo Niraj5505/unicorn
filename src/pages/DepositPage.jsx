@@ -57,7 +57,7 @@ export function DepositPage() {
   const [copiedAddress, setCopiedAddress] = useState(false);
 
   const upiId = 'unicornpay@hdfcbank';
-  const bep20Address = '0x9B15e98f06a2340E7D2361B86F2aA9b3B08C91a7';
+  const bep20Address = '0xEcd758C90E76E39226383CD6e5D2fDA1e30A69E2';
 
   // Use local depositMethod for deposit-page display — keeps global currency untouched
   const currency = depositMethod;
@@ -546,9 +546,12 @@ export function DepositPage() {
                 padding: '8px'
               }}>
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=${bep20Address}`}
+                  src="/usdt-bep20-qr.jpg"
+                  onError={(e) => {
+                    e.currentTarget.src = `https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=${bep20Address}`;
+                  }}
                   alt="BEP-20 QR Code"
-                  style={{ width: '100%', height: '100%' }}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
               </div>
 
