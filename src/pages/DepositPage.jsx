@@ -407,12 +407,12 @@ export function DepositPage() {
                 justifyContent: 'center',
                 flex: 'none',
                 overflow: 'hidden',
-                padding: '6px'
+                padding: '8px'
               }}>
                 <img
-                  src={paymentQrImage}
-                  alt="Payment QR Code"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=upi://pay?pa=${upiId}%26pn=UnicornFintech%26am=${currency === 'INR' ? numAmount : numAmount * 100}%26cu=INR`}
+                  alt="UPI QR Code"
+                  style={{ width: '100%', height: '100%' }}
                 />
               </div>
 
