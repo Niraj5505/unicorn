@@ -15,6 +15,7 @@ export function Navbar() {
     web3Address,
     connectWeb3Wallet,
     disconnectWeb3Wallet,
+    openWalletModal,
     notifications,
     adminNotifications,
     openLoginModal,
@@ -49,12 +50,35 @@ export function Navbar() {
     { id: 'home', label: 'Home', icon: ICONS.home },
     { id: 'invest', label: 'Invest', icon: ICONS.invest },
     { id: 'transactions', label: 'Transactions', icon: ICONS.history },
-    { id: 'referral', label: 'Referral', icon: ICONS.referral }
+    { id: 'referral', label: 'Referral', icon: ICONS.referral },
+    {
+      id: 'connect-wallet',
+      label: isWalletConnected
+        ? `${currentWalletAddress.slice(0, 6)}...${currentWalletAddress.slice(-4)}`
+        : 'Connect Wallet',
+      icon: ICONS.wallet
+    }
   ];
 
   const navLinks = inAdminMode ? adminNavItems : userNavLinks;
 
   const handleNav = (id) => {
+    if (id === 'connect-wallet') {
+      if (isWalletConnected) {
+        if (window.confirm(`Connected Web3 Address:\n${currentWalletAddress}\n\nDo you want to disconnect?`)) {
+          disconnectWeb3Wallet();
+        }
+      } else {
+        if (openWalletModal) {
+          openWalletModal();
+        } else {
+          connectWeb3Wallet();
+        }
+      }
+      setProfileDropdownOpen(false);
+      setNotifDropdownOpen(false);
+      return;
+    }
     if (inAdminMode) {
       if (['requests', 'users', 'packages', 'settings'].includes(id)) {
         if (setAdminTab) setAdminTab(id);
@@ -69,6 +93,9 @@ export function Navbar() {
   const isNavActive = (id) => {
     if (inAdminMode) {
       return (adminTab || 'requests') === id;
+    }
+    if (id === 'connect-wallet') {
+      return false;
     }
     if (id === 'deposit') {
       return ['deposit', 'deposit-amount', 'deposit-method', 'deposit-inr', 'deposit-usdt'].includes(activeScreen);
@@ -225,6 +252,7 @@ export function Navbar() {
         {/* Center Section: Navigation Items */}
         <nav className="desktop-nav-links" aria-label="Main Navigation">
           {navLinks.map((item) => {
+            const isWalletBtn = item.id === 'connect-wallet';
             const active = isNavActive(item.id);
             return (
               <button
@@ -232,9 +260,26 @@ export function Navbar() {
                 onClick={() => handleNav(item.id)}
                 className={`floating-nav-pill ${active ? 'on' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                title={isWalletBtn ? (isWalletConnected ? `Connected: ${currentWalletAddress} (Click to disconnect)` : 'Connect Web3 Wallet (MetaMask / TrustWallet)') : undefined}
+                style={isWalletBtn && isWalletConnected ? {
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  borderColor: 'rgba(16, 185, 129, 0.4)',
+                  color: '#10B981',
+                  border: '1px solid rgba(16, 185, 129, 0.3)'
+                } : {}}
               >
                 <Icon d={item.icon} size={17} />
                 <span>{item.label}</span>
+                {isWalletBtn && isWalletConnected && (
+                  <span style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '50%',
+                    background: '#10B981',
+                    boxShadow: '0 0 6px #10B981',
+                    marginLeft: '2px'
+                  }} />
+                )}
               </button>
             );
           })}
