@@ -199,7 +199,7 @@ export function DepositPage() {
               </label>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '6px', maxWidth: '100%' }}>
                 <span className="num" style={{ fontSize: 'clamp(38px, 8vw, 56px)', fontWeight: 600, color: 'var(--muted)' }}>
-                  {currency === 'INR' ? '₹' : '₮'}
+                  {currency === 'INR' ? '₹' : '$'}
                 </span>
                 <input
                   id="amt"
@@ -359,7 +359,7 @@ export function DepositPage() {
                     flex: 'none'
                   }}
                 >
-                  ₮
+                  $
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 600 }}>Deposit with USDT</span>
@@ -643,7 +643,7 @@ export function DepositPage() {
                   flex: 'none'
                 }}
               >
-                ₮
+                $
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                 <span style={{ fontSize: '16px', fontWeight: 600 }}>USDT</span>
