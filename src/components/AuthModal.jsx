@@ -291,7 +291,7 @@ export function AuthModal() {
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
           <img
             src={theme === 'dark' ? '/uc-fincorp-two-weight-on-dark.png' : '/uc-fincorp-two-weight-on-light.png'}
-            alt="Unicorn"
+            alt="UC Fincorp"
             style={{
               height: '42px',
               width: 'auto',
@@ -303,7 +303,7 @@ export function AuthModal() {
           />
           <h2 style={{ margin: '4px 0 0', fontSize: '22px', fontWeight: 700 }}>
             {authMode === 'login'
-              ? 'Sign In to UNICORN'
+              ? 'Sign In to UC Fincorp'
               : authMode === 'forgot'
               ? 'Reset Your Password'
               : authMode === 'reset'

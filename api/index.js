@@ -14,7 +14,7 @@ process.env.SANDBOX_MODE = process.env.SANDBOX_MODE || 'true';
 process.env.SMTP_USER = process.env.SMTP_USER || 'dharmikthanki5050@gmail.com';
 process.env.SMTP_PASS = process.env.SMTP_PASS || 'sujfiniuuqlucuah';
 process.env.FROM_EMAIL = process.env.FROM_EMAIL || 'dharmikthanki5050@gmail.com';
-process.env.FROM_NAME = process.env.FROM_NAME || 'UNICORN Protocol';
+process.env.FROM_NAME = process.env.FROM_NAME || 'UC Fincorp';
 
 const app = require('../backend/app');
 const { connectDB } = require('../backend/config/database');

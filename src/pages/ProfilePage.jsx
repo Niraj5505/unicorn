@@ -57,7 +57,7 @@ export function ProfilePage() {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔐</div>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px' }}>Authentication Required</h2>
         <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          Please sign in to your UNICORN account to access profile settings, account statements, 2FA security, and banking details.
+          Please sign in to your UC Fincorp account to access profile settings, account statements, 2FA security, and banking details.
         </p>
         <button
           onClick={openLoginModal}
@@ -430,7 +430,7 @@ export function ProfilePage() {
                 boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)'
               }}>
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`otpauth://totp/Unicorn:${user?.email || 'user@unicorn.vip'}?secret=${user?.twoFactorSecret || 'JBSWY3DPEHPK3PXP'}&issuer=Unicorn`)}`}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`otpauth://totp/UC%20Fincorp:${user?.email || 'user@unicorn.vip'}?secret=${user?.twoFactorSecret || 'JBSWY3DPEHPK3PXP'}&issuer=UC%20Fincorp`)}`}
                   alt="Google Authenticator 2FA QR Code"
                   style={{ width: '150px', height: '150px', display: 'block' }}
                 />

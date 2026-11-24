@@ -17,7 +17,7 @@ export function WithdrawPage() {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔐</div>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: 'var(--text)' }}>Authentication Required</h2>
         <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          Please log in to your UNICORN account to initiate payouts from your ROI Wallet or Referral Wallet with 2FA protection.
+          Please log in to your UC Fincorp account to initiate payouts from your ROI Wallet or Referral Wallet with 2FA protection.
         </p>
         <button
           onClick={openLoginModal}
