@@ -746,6 +746,8 @@ export function AppProvider({ children }) {
 
       if (txRes.status === 'fulfilled' && txRes.value?.transactions) {
         txRes.value.transactions.forEach(t => {
+          const isDebit = t.amount < 0 || (t.type && (t.type.toLowerCase().includes('invest') || t.type.toLowerCase().includes('debit')));
+          const amtAbs = Math.abs(Number(t.amount || 0));
           backendTxns.push({
             id: t._id,
             _backendId: t._id,
@@ -754,8 +756,8 @@ export function AppProvider({ children }) {
             title: t.title || (t.type === 'ROI' ? 'ROI income · Daily 0.45%' : t.description || 'Transaction'),
             date: t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Today',
             timestamp: t.createdAt ? new Date(t.createdAt).getTime() : Date.now(),
-            amount: t.amount,
-            amountFormatted: `+₹${Number(t.amount).toLocaleString('en-IN')}`,
+            amount: isDebit ? -amtAbs : amtAbs,
+            amountFormatted: isDebit ? `-₹${amtAbs.toLocaleString('en-IN')}` : `+₹${amtAbs.toLocaleString('en-IN')}`,
             status: 'Completed',
             txHash: t.reference || 'System Automated Cycle',
             wallet: t.walletType ? `${t.walletType} Wallet` : 'ROI Wallet'
@@ -765,10 +767,16 @@ export function AppProvider({ children }) {
 
       if (backendTxns.length > 0) {
         setTransactions(prev => {
-          // Keep non-deposit and non-withdrawal transactions (like ROI or Referral income)
+          // Keep non-deposit, non-withdrawal, and non-invest transactions (like ROI or Referral income)
           const otherTxns = (prev || []).filter(t => {
-            const isDup = backendTxns.some(bt => bt.id === t.id || (bt.txHash && t.txHash && bt.txHash.includes(t.txHash.replace('UTR: ', ''))));
-            return !isDup && t.type !== 'deposit' && t.type !== 'withdrawal';
+            const isDup = backendTxns.some(bt => 
+              bt.id === t.id || 
+              bt._backendId === t.id || 
+              bt.id === t._backendId ||
+              (bt.id && t.id && (bt.id === t.id || bt.id.includes(t.id) || t.id.includes(bt.id))) ||
+              (bt.txHash && t.txHash && (bt.txHash.includes(t.txHash) || t.txHash.includes(bt.txHash)))
+            );
+            return !isDup && t.type !== 'deposit' && t.type !== 'withdrawal' && t.type !== 'invest';
           });
           const merged = [...backendTxns, ...otherTxns];
           merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -891,10 +899,9 @@ export function AppProvider({ children }) {
         })
         .catch(() => { });
 
+      fetchUserTransactions();
       if (user.role === 'admin' || user.role === 'ADMIN') {
         fetchAdminRequests();
-      } else {
-        fetchUserTransactions();
       }
     };
 
@@ -2081,7 +2088,8 @@ export function AppProvider({ children }) {
 
         // Update transaction status
         setTransactions(prev => prev.map(t => {
-          if (t.id === targetReq.id || t._backendId === backendId) {
+          const matches = t.id === targetReq.id || t._backendId === backendId || t.id === backendId || (t.id && backendId && (t.id.includes(backendId) || backendId.includes(t.id))) || (t.txHash && t.txHash.includes(backendId));
+          if (matches) {
             return { ...t, status: 'Completed' };
           }
           return t;
@@ -2118,6 +2126,7 @@ export function AppProvider({ children }) {
 
       // Immediately fetch latest data from backend so state stays synced
       fetchAdminRequests();
+      fetchUserTransactions();
       walletAPI.getData().then(wRes => {
         if (wRes && wRes.balances) {
           setUser(prev => {

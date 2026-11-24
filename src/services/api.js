@@ -85,7 +85,8 @@ export const investAPI = {
       paymentMethod: walletSource === 'roi' ? 'roi_wallet' : 'main_wallet'
     })
   }),
-  getUserInvestments: () => request('/invest/my-investments')
+  getUserInvestments: () => request('/invest/my-investments'),
+  getMyInvestments: () => request('/invest/my-investments')
 };
 
 // 4. Referral Network & Rewards
