@@ -50,14 +50,7 @@ export function Navbar() {
     { id: 'home', label: 'Home', icon: ICONS.home },
     { id: 'invest', label: 'Invest', icon: ICONS.invest },
     { id: 'transactions', label: 'Transactions', icon: ICONS.history },
-    { id: 'referral', label: 'Referral', icon: ICONS.referral },
-    {
-      id: 'connect-wallet',
-      label: isWalletConnected
-        ? `${currentWalletAddress.slice(0, 6)}...${currentWalletAddress.slice(-4)}`
-        : 'Connect Wallet',
-      icon: ICONS.wallet
-    }
+    { id: 'referral', label: 'Referral', icon: ICONS.referral }
   ];
 
   const navLinks = inAdminMode ? adminNavItems : userNavLinks;
