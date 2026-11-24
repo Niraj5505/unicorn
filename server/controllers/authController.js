@@ -166,10 +166,7 @@ exports.forgotPassword = async (req, res) => {
 
     res.json({
       success: true,
-      message: `Password reset instructions sent to ${user.email}.`,
-      previewOtp: resetOtp,
-      previewToken: resetToken,
-      previewUrl: resetUrl
+      message: `Password reset instructions sent to ${user.email}.`
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to process password recovery.' });

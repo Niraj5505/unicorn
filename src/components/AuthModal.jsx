@@ -39,7 +39,6 @@ export function AuthModal() {
   const [resetNewPassword, setResetNewPassword] = useState('');
   const [resetConfirmPassword, setResetConfirmPassword] = useState('');
   const [forgotSent, setForgotSent] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState('');
 
   if (!isAuthModalOpen) return null;
 
@@ -181,9 +180,6 @@ export function AuthModal() {
       const res = await authAPI.forgotPassword(targetEmail);
       setForgotSent(true);
       setSuccessMsg(res.message || 'Password reset link sent! Please check your email inbox.');
-      if (res.previewUrl) {
-        setPreviewUrl(res.previewUrl);
-      }
     } catch (err) {
       setErrorMsg(err.message || 'Failed to send password reset link. Please check your email and try again.');
     } finally {
@@ -218,7 +214,7 @@ export function AuthModal() {
       setSuccessMsg(res.message || 'Password reset successfully! You can now sign in.');
       try {
         window.history.replaceState({}, document.title, window.location.pathname.replace('/reset-password', '') || '/');
-      } catch (err) {}
+      } catch (err) { }
       setResetPasswordToken('');
       setResetTokenInput('');
       setResetNewPassword('');
@@ -305,23 +301,23 @@ export function AuthModal() {
             {authMode === 'login'
               ? 'Sign In to UC Fincorp'
               : authMode === 'forgot'
-              ? 'Reset Your Password'
-              : authMode === 'reset'
-              ? 'Set New Password'
-              : regStep === 1
-              ? 'Verify Email with OTP'
-              : 'Complete Your Account'}
+                ? 'Reset Your Password'
+                : authMode === 'reset'
+                  ? 'Set New Password'
+                  : regStep === 1
+                    ? 'Verify Email with OTP'
+                    : 'Complete Your Account'}
           </h2>
           <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
             {authMode === 'login'
               ? 'Fintech Investment & Yield Platform'
               : authMode === 'forgot'
-              ? 'Enter your email to receive a password reset link'
-              : authMode === 'reset'
-              ? 'Choose a new secure password for your account'
-              : regStep === 1
-              ? 'Step 1 of 2: Get verified via 6-digit email OTP'
-              : 'Step 2 of 2: Enter your details & mobile phone number'}
+                ? 'Enter your email to receive a password reset link'
+                : authMode === 'reset'
+                  ? 'Choose a new secure password for your account'
+                  : regStep === 1
+                    ? 'Step 1 of 2: Get verified via 6-digit email OTP'
+                    : 'Step 2 of 2: Enter your details & mobile phone number'}
           </span>
         </div>
 
@@ -543,37 +539,6 @@ export function AuthModal() {
                 }}
               />
             </div>
-
-            {previewUrl && (
-              <div style={{
-                background: 'rgba(59, 130, 246, 0.12)',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
-                borderRadius: '10px',
-                padding: '12px',
-                fontSize: '12px',
-                color: 'var(--text)'
-              }}>
-                <div style={{ fontWeight: 600, color: '#60a5fa', marginBottom: '4px' }}>⚡ Development Reset Link:</div>
-                <a
-                  href={previewUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    try {
-                      const urlObj = new URL(previewUrl, window.location.origin);
-                      const tok = urlObj.searchParams.get('token') || urlObj.searchParams.get('resetToken');
-                      if (tok) {
-                        setResetPasswordToken(tok);
-                        setResetTokenInput(tok);
-                        switchMode('reset');
-                      }
-                    } catch (err) {}
-                  }}
-                  style={{ color: '#93c5fd', wordBreak: 'break-all', textDecoration: 'underline', cursor: 'pointer' }}
-                >
-                  {previewUrl}
-                </a>
-              </div>
-            )}
 
             <button
               type="submit"

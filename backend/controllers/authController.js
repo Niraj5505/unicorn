@@ -717,9 +717,7 @@ exports.forgotPassword = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'If an account matches that email, password reset instructions have been sent.',
-      previewToken: process.env.NODE_ENV !== 'production' ? resetToken : undefined,
-      previewUrl: process.env.NODE_ENV !== 'production' ? resetUrl : undefined
+      message: 'If an account matches that email, password reset instructions have been sent.'
     });
   } catch (error) {
     next(error);
