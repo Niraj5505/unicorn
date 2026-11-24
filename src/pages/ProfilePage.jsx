@@ -40,7 +40,10 @@ export function ProfilePage() {
     upiId: user?.bankDetails?.upiId || '',
     bankName: user?.bankDetails?.bankName || '',
     accountNumber: user?.bankDetails?.accountNumber || '',
-    ifsc: user?.bankDetails?.ifsc || '',
+    ifsc: user?.bankDetails?.ifsc || ''
+  });
+  const [editingWallet, setEditingWallet] = useState(false);
+  const [walletForm, setWalletForm] = useState({
     walletAddress: user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || ''
   });
 
@@ -139,12 +142,31 @@ export function ProfilePage() {
 
   const handleBankSave = (e) => {
     e.preventDefault();
-    if (!bankForm.upiId && !bankForm.accountNumber && !bankForm.walletAddress) {
-      showToast('Please enter a UPI ID, Bank Account, or USDT Wallet Address', 'error');
+    if (!bankForm.upiId && !bankForm.accountNumber) {
+      showToast('Please enter a UPI ID or Bank Account Number', 'error');
       return;
     }
-    updateBankDetails(bankForm);
+    updateBankDetails({
+      ...(user?.bankDetails || {}),
+      upiId: bankForm.upiId,
+      bankName: bankForm.bankName,
+      accountNumber: bankForm.accountNumber,
+      ifsc: bankForm.ifsc
+    });
     setEditingBank(false);
+  };
+
+  const handleWalletSave = (e) => {
+    e.preventDefault();
+    if (!walletForm.walletAddress || !walletForm.walletAddress.trim()) {
+      showToast('Please enter a valid USDT BEP-20 wallet address', 'error');
+      return;
+    }
+    updateBankDetails({
+      ...(user?.bankDetails || {}),
+      walletAddress: walletForm.walletAddress.trim()
+    });
+    setEditingWallet(false);
   };
 
   return (
@@ -942,7 +964,7 @@ export function ProfilePage() {
               )}
             </div>
 
-            {/* Payout & Banking Details Section */}
+            {/* USDT Payout Wallet Section */}
             <div style={{
               padding: '16px',
               background: 'var(--surface2)',
@@ -953,7 +975,89 @@ export function ProfilePage() {
               gap: '12px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong style={{ fontSize: '14px' }}>Bank, UPI &amp; USDT Payout Details</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <strong style={{ fontSize: '14px' }}>USDT Payout Wallet</strong>
+                  <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '6px', background: 'rgba(181, 92, 169, 0.15)', color: 'var(--accent-text)', fontWeight: 600 }}>BEP-20</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!editingWallet) {
+                      setWalletForm({
+                        walletAddress: user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || ''
+                      });
+                    }
+                    setEditingWallet(!editingWallet);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    whiteSpace: 'nowrap',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: editingWallet ? '#ef4444' : 'var(--accent-text)',
+                    background: editingWallet ? 'rgba(239, 68, 68, 0.12)' : 'linear-gradient(135deg, rgba(181, 92, 169, 0.14), rgba(138, 112, 214, 0.14))',
+                    border: editingWallet ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(181, 92, 169, 0.38)',
+                    borderRadius: '10px',
+                    padding: '6px 14px',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 10px rgba(181, 92, 169, 0.22)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 6px rgba(0, 0, 0, 0.08)';
+                  }}
+                >
+                  <span style={{ fontSize: '11px' }}>{editingWallet ? '✕' : '✏️'}</span>
+                  <span>{editingWallet ? 'Cancel' : 'Edit Wallet'}</span>
+                </button>
+              </div>
+
+              {editingWallet ? (
+                <form onSubmit={handleWalletSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <input
+                    type="text"
+                    value={walletForm.walletAddress}
+                    onChange={e => setWalletForm({ walletAddress: e.target.value })}
+                    placeholder="USDT Wallet Address (BEP-20 / BNB Smart Chain)"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <button type="submit" className="btnp btnw" style={{ height: '40px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer' }}>
+                    Save USDT Address
+                  </button>
+                </form>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: 'var(--muted)' }}>USDT Address:</span>
+                    <span className="num" style={{ fontWeight: 600, fontSize: '12px' }}>
+                      {user?.bankDetails?.walletAddress
+                        ? `${user.bankDetails.walletAddress.slice(0, 10)}...${user.bankDetails.walletAddress.slice(-8)}`
+                        : (user?.walletAddress || user?.web3Address ? `${(user.walletAddress || user.web3Address).slice(0, 10)}...${(user.walletAddress || user.web3Address).slice(-8)}` : 'Not set')}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Bank & UPI Payout Details Section */}
+            <div style={{
+              padding: '16px',
+              background: 'var(--surface2)',
+              borderRadius: '14px',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '14px' }}>Bank &amp; UPI Payout Details</strong>
                 <button
                   type="button"
                   onClick={() => {
@@ -962,8 +1066,7 @@ export function ProfilePage() {
                         upiId: user?.bankDetails?.upiId || '',
                         bankName: user?.bankDetails?.bankName || '',
                         accountNumber: user?.bankDetails?.accountNumber || '',
-                        ifsc: user?.bankDetails?.ifsc || '',
-                        walletAddress: user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || ''
+                        ifsc: user?.bankDetails?.ifsc || ''
                       });
                     }
                     setEditingBank(!editingBank);
@@ -1002,13 +1105,6 @@ export function ProfilePage() {
                 <form onSubmit={handleBankSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <input
                     type="text"
-                    value={bankForm.walletAddress}
-                    onChange={e => setBankForm(prev => ({ ...prev, walletAddress: e.target.value }))}
-                    placeholder="USDT Wallet Address (BEP-20)"
-                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
-                  />
-                  <input
-                    type="text"
                     value={bankForm.upiId}
                     onChange={e => setBankForm(prev => ({ ...prev, upiId: e.target.value }))}
                     placeholder="UPI ID (e.g. name@bank)"
@@ -1036,19 +1132,11 @@ export function ProfilePage() {
                     style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
                   />
                   <button type="submit" className="btnp btnw" style={{ height: '40px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer' }}>
-                    Save Payout Details
+                    Save Bank Details
                   </button>
                 </form>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: 'var(--muted)' }}>USDT Address:</span>
-                    <span className="num" style={{ fontWeight: 600, fontSize: '12px' }}>
-                      {user?.bankDetails?.walletAddress
-                        ? `${user.bankDetails.walletAddress.slice(0, 8)}...${user.bankDetails.walletAddress.slice(-6)}`
-                        : (user?.walletAddress || user?.web3Address ? `${(user.walletAddress || user.web3Address).slice(0, 8)}...${(user.walletAddress || user.web3Address).slice(-6)}` : 'Not set')}
-                    </span>
-                  </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--muted)' }}>UPI ID:</span>
                     <span style={{ fontWeight: 600 }}>{user?.bankDetails?.upiId || 'Not set'}</span>
