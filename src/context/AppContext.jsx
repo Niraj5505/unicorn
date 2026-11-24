@@ -748,6 +748,10 @@ export function AppProvider({ children }) {
 
       if (txRes.status === 'fulfilled' && txRes.value?.transactions) {
         txRes.value.transactions.forEach(t => {
+          const desc = `${t.description || ''} ${t.title || ''} ${t.subtitle || ''}`;
+          if (desc.includes('Bonus UNC') || desc.includes('Welcome Reward')) {
+            return; // No investment bonus tokens. Bonus is only on referral.
+          }
           const isDebit = t.amount < 0 || (t.type && (t.type.toLowerCase().includes('invest') || t.type.toLowerCase().includes('debit')));
           const amtAbs = Math.abs(Number(t.amount || 0));
           backendTxns.push({
@@ -771,6 +775,10 @@ export function AppProvider({ children }) {
         setTransactions(prev => {
           // Keep non-deposit, non-withdrawal, and non-invest transactions (like ROI or Referral income)
           const otherTxns = (prev || []).filter(t => {
+            const desc = `${t.description || ''} ${t.title || ''} ${t.method || ''}`;
+            if (desc.includes('Bonus UNC') || desc.includes('Welcome Reward')) {
+              return false;
+            }
             const isDup = backendTxns.some(bt => 
               bt.id === t.id || 
               bt._backendId === t.id || 

@@ -115,26 +115,7 @@ exports.approveInvestment = async (req, res, next) => {
       console.warn('[Investment User Update Notice]:', uErr.message);
     }
 
-    // Credit bonus UNC tokens (BEP-20) proportionally
-    const cost = investment.amount;
-    const bonusUnc = investment.bonusUnc > 0
-      ? Math.round(cost / 100)
-      : Math.round(cost / 100);
-
-    if (bonusUnc > 0) {
-      try {
-        await ledgerService.credit({
-          userId: investment.userId,
-          walletType: 'unc',
-          amount: bonusUnc,
-          type: 'roi_credit',
-          description: `Bonus UNC Tokens · ${investment.packageName}`,
-          subtitle: `Tier ${investment.tier} Welcome Reward`
-        });
-      } catch (lErr) {
-        console.warn('[Bonus UNC Ledger Notice]:', lErr.message);
-      }
-    }
+    // No bonus tokens on investment. Bonus is only on referral.
 
     res.json({
       success: true,

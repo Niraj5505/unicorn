@@ -35,14 +35,13 @@ exports.investPackage = async (req, res) => {
 
     const dailyRoi = Math.round(cost * DAILY_ROI_RATE); // 0.45%
 
-    // 1. Deduct funds and credit active investment + bonus UNC tokens
+    // 1. Deduct funds and credit active investment
     await DB.users.updateOne(
       { _id: user._id },
       {
         $inc: {
           [balanceField]: -cost,
-          activeInvestedAmount: cost,
-          uncBalance: pkg.bonusUnc
+          activeInvestedAmount: cost
         }
       }
     );

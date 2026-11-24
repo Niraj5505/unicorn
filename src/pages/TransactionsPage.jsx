@@ -52,6 +52,10 @@ export function TransactionsPage() {
   ];
 
   const filteredTxns = transactions.filter(t => {
+    const desc = `${t.title || ''} ${t.method || ''} ${t.description || ''}`;
+    if (desc.includes('Bonus UNC') || desc.includes('Welcome Reward')) {
+      return false; // Bonus is only on referral, no bonus on investments
+    }
     if (filter === 'all') return true;
     const tType = (t.type || '').toLowerCase();
     if (filter === 'withdraw') return tType.includes('withdraw') || tType.includes('payout');
