@@ -1285,7 +1285,7 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  // Submit USDT Deposit (Automatic Blockchain Verification Flow on BNB Smart Chain)
+  // Submit USDT Deposit (Manual Verification Flow just like INR)
   const submitUsdtDeposit = async (txHash, amount) => {
     const amtNum = Number(amount) || (depositAmount ? Number(depositAmount) : 0);
     if (!amtNum || amtNum <= 0) {
@@ -1313,12 +1313,6 @@ export function AppProvider({ children }) {
 
     const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
 
-    // Automatically credit user's Main Deposit Wallet immediately without admin approval
-    setUser(prev => ({
-      ...prev,
-      mainWalletBalance: (prev.mainWalletBalance || 0) + amtNum
-    }));
-
     const newTx = {
       id: assignedId,
       _backendId: backendDeposit?._id,
@@ -1329,17 +1323,33 @@ export function AppProvider({ children }) {
       timestamp: Date.now(),
       amount: amtNum,
       amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
-      status: 'Completed',
-      txHash: hash,
-      wallet: 'Main Deposit Wallet',
-      autoVerified: true,
-      confirmations: 3
+      status: 'Pending',
+      txHash: `Tx: ${hash}`,
+      wallet: 'Main Deposit Wallet'
     };
+
+    const newAdminReq = {
+      id: assignedId,
+      _backendId: backendDeposit?._id,
+      type: 'Deposit',
+      user: `${user?.name || 'Investor'} (${user?.email || user?.id || 'UNC-ID'})`,
+      userId: user?.id || user?._id,
+      method: 'USDT (BEP-20)',
+      amount: amtNum,
+      reference: `TxHash: ${hash}`,
+      ref: `TxHash: ${hash}`,
+      date: 'Just now',
+      time: 'Just now',
+      status: 'Pending'
+    };
+
+    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
+    setAdminRequests(prev => [newAdminReq, ...prev.filter(r => r.id !== assignedId)]);
 
     const newNotif = {
       id: `notif-${Date.now()}`,
-      title: 'USDT Deposit Completed',
-      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (BEP-20) has been automatically credited to your Main Deposit Wallet.`,
+      title: 'USDT Deposit Submitted',
+      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (BEP-20) submitted. Your deposit is pending administrative verification.`,
       time: 'Just now',
       unread: true,
       type: 'deposit',
@@ -1347,8 +1357,19 @@ export function AppProvider({ children }) {
     };
     setNotifications(prev => [newNotif, ...prev]);
 
-    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
-    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} automatically credited to your Main Wallet!`);
+    const adminDepNotif = {
+      id: `admin-dep-${Date.now()}`,
+      title: 'New USDT Deposit Verification Required',
+      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (TxHash: ${hash.slice(0, 16)}...) submitted by ${user?.name || 'User'}. Action required in Approval Queue.`,
+      time: 'Just now',
+      unread: true,
+      type: 'deposit',
+      iconType: 'deposit',
+      target: 'admin'
+    };
+    setAdminNotifications(prev => [adminDepNotif, ...prev]);
+
+    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted! Status: Pending Admin Review.`);
     navigateTo('transactions');
     setTimeout(() => {
       fetchUserTransactions();

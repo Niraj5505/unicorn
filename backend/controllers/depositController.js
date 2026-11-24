@@ -82,21 +82,9 @@ exports.submitDeposit = async (req, res, next) => {
     }
 
     // ==========================================
-    // WORKFLOW B: USDT AUTOMATIC BEP-20 VERIFICATION & INSTANT DEPOSIT
+    // WORKFLOW B: USDT MANUAL REVIEW (ADMIN APPROVAL REQUIRED)
     // ==========================================
     const txHash = (blockchainTxHash || ref).trim();
-
-    // Perform on-chain verification if available; auto-approve without admin permission
-    let verification = {};
-    try {
-      verification = await verifyUsdtDepositOnChain(
-        txHash,
-        PLATFORM_USDT_DEPOSIT_ADDRESS,
-        numAmount / 100 // USDT equivalent if input in INR, or raw USDT
-      );
-    } catch (vErr) {
-      verification = { status: 'approved', verified: true, reason: 'Instant auto-deposit' };
-    }
 
     const deposit = new Deposit({
       userId: req.user._id,
@@ -105,42 +93,25 @@ exports.submitDeposit = async (req, res, next) => {
       paymentMethod: 'USDT (BEP-20)',
       transactionReference: txHash,
       blockchainTxHash: txHash,
-      destinationAddress: verification.destinationAddress || PLATFORM_USDT_DEPOSIT_ADDRESS,
-      tokenContract: verification.tokenContract || '',
-      blockNumber: verification.blockNumber || null,
-      confirmations: Math.max(verification.confirmations || 1, 1),
-      status: 'approved',
-      autoVerified: true,
-      reviewedAt: new Date(),
-      verificationDetails: verification,
-      failureReason: ''
+      destinationAddress: PLATFORM_USDT_DEPOSIT_ADDRESS,
+      status: 'pending',
+      autoVerified: false
     });
 
     await deposit.save();
 
-    await ledgerService.credit({
-      userId: req.user._id,
-      walletType: 'main',
-      amount: numAmount,
-      type: 'deposit',
-      referenceId: String(deposit._id),
-      description: 'Auto-Verified USDT BEP-20 Deposit',
-      subtitle: `Tx: ${txHash.slice(0, 16)}... · Auto-Credited`,
-      txHash
-    });
-
     await AuditLog.create({
       performedBy: req.user._id,
-      action: 'AUTO_APPROVE_USDT_DEPOSIT',
+      action: 'SUBMIT_USDT_DEPOSIT',
       entityType: 'Deposit',
       entityId: deposit._id,
-      details: { txHash, amount: numAmount, autoCredited: true }
+      details: { txHash, amount: numAmount, status: 'pending' }
     });
 
     return res.status(201).json({
       success: true,
-      status: 'approved',
-      message: `USDT deposit of ₹${numAmount.toLocaleString('en-IN')} automatically credited to Main Wallet.`,
+      status: 'pending',
+      message: `USDT Deposit request of ₹${numAmount.toLocaleString('en-IN')} submitted. Awaiting administrative verification.`,
       deposit
     });
   } catch (error) {

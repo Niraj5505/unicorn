@@ -361,7 +361,7 @@ export function DepositPage() {
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 600 }}>Deposit with USDT</span>
-                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>BEP-20 · credited automatically</span>
+                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>BEP-20 · Manual Verification</span>
                 </div>
                 <Icon d={ICONS.chevronRight} size={20} style={{ color: 'var(--muted)' }} />
               </button>
@@ -700,7 +700,7 @@ export function DepositPage() {
             </div>
 
             <p style={{ margin: 0, padding: '14px 16px', borderRadius: '14px', background: 'var(--surface3)', fontSize: '13px', lineHeight: 1.5, color: 'var(--text2)' }}>
-              Send only USDT on the BEP-20 network. Funds are credited automatically once the transfer is confirmed.
+              Send only USDT on the BEP-20 network. After transfer, submit your TxHash below. Funds will be credited once verified by administration.
             </p>
 
             {/* TxID Input */}
@@ -743,7 +743,7 @@ export function DepositPage() {
               }}
             >
               <span className="gt">
-                {isSubmitting ? 'Verifying on BNB Chain...' : 'I have sent the USDT'}
+                {isSubmitting ? 'Submitting Deposit...' : 'I have paid — submit TxHash'}
               </span>
             </button>
           </form>
