@@ -194,10 +194,12 @@ export function DepositPage() {
 
             {/* Amount input matching file */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '12px 0' }}>
-              <label htmlFor="amt" style={{ fontSize: '14px', color: 'var(--muted)' }}>Enter amount</label>
+              <label htmlFor="amt" style={{ fontSize: '14px', color: 'var(--muted)' }}>
+                {currency === 'USD' ? 'Enter amount (USDT)' : 'Enter amount (INR)'}
+              </label>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '6px', maxWidth: '100%' }}>
                 <span className="num" style={{ fontSize: 'clamp(38px, 8vw, 56px)', fontWeight: 600, color: 'var(--muted)' }}>
-                  {currency === 'INR' ? '₹' : '$'}
+                  {currency === 'INR' ? '₹' : '₮'}
                 </span>
                 <input
                   id="amt"
@@ -225,7 +227,7 @@ export function DepositPage() {
 
               {/* Quick Preset Amount Chips */}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '4px' }}>
-                {(currency === 'INR' ? [10000, 25000, 50000, 100000] : [100, 250, 500, 1000]).map(val => (
+                {(currency === 'INR' ? [10000, 25000, 50000, 100000] : [10, 50, 100, 500, 1000]).map(val => (
                   <button
                     key={val}
                     type="button"
@@ -245,7 +247,7 @@ export function DepositPage() {
                       color: Number(amountInput) === val ? 'var(--accent-text)' : 'var(--text)'
                     }}
                   >
-                    {currency === 'INR' ? `₹${val.toLocaleString('en-IN')}` : `$${val.toLocaleString('en-US')}`}
+                    {currency === 'INR' ? `₹${val.toLocaleString('en-IN')}` : `${val} USDT`}
                   </button>
                 ))}
               </div>

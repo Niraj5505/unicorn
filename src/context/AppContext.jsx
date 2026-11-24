@@ -312,26 +312,26 @@ export function AppProvider({ children }) {
         allRequests.push(...kycItems);
       }
 
-      // Deposits (only manual INR deposits require administrative review)
+      // Deposits (both manual INR and USDT deposits require administrative review)
       if (depositsRes.status === 'fulfilled' && depositsRes.value?.deposits) {
         const depItems = depositsRes.value.deposits
-          .filter(d => {
-            const isUsdt = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
-            return !isUsdt;
-          })
           .map(d => {
+            const isUsdt = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
             const st = (d.status || '').toLowerCase();
             const normStatus = st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+            const methodLabel = isUsdt ? 'USDT (BEP-20)' : (d.paymentMethod || 'UPI');
+            const refVal = d.transactionReference || d.blockchainTxHash || '-';
             return {
               id: d._id,
               _backendId: d._id,
               type: 'Deposit',
               user: d.userId ? `${d.userId.name || 'User'} (${d.userId.email || ''})` : 'Unknown User',
               userId: d.userId?._id || d.userId,
-              method: d.paymentMethod || 'UPI',
+              method: methodLabel,
               amount: d.amount || 0,
-              reference: d.transactionReference || '-',
-              ref: d.transactionReference || '-',
+              amountFormatted: isUsdt ? `${((d.amount || 0) / 100).toFixed(2)} USDT (₹${(d.amount || 0).toLocaleString('en-IN')})` : `₹${(d.amount || 0).toLocaleString('en-IN')}`,
+              reference: refVal,
+              ref: refVal,
               date: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : 'Just now',
               time: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : 'Just now',
               status: normStatus,
@@ -658,7 +658,7 @@ export function AppProvider({ children }) {
             date: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
             timestamp: d.createdAt ? new Date(d.createdAt).getTime() : Date.now(),
             amount: d.amount,
-            amountFormatted: `+₹${Number(d.amount).toLocaleString('en-IN')}`,
+            amountFormatted: isUsdtMethod ? `+${(Number(d.amount) / 100).toFixed(2)} USDT (₹${Number(d.amount).toLocaleString('en-IN')})` : `+₹${Number(d.amount).toLocaleString('en-IN')}`,
             status: statusNormalized,
             txHash: d.transactionReference || d.blockchainTxHash || '',
             wallet: 'Main Deposit Wallet',
@@ -1322,7 +1322,7 @@ export function AppProvider({ children }) {
       date: 'Just now',
       timestamp: Date.now(),
       amount: amtNum,
-      amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
+      amountFormatted: `+${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`,
       status: 'Pending',
       txHash: `Tx: ${hash}`,
       wallet: 'Main Deposit Wallet'
@@ -1336,6 +1336,7 @@ export function AppProvider({ children }) {
       userId: user?.id || user?._id,
       method: 'USDT (BEP-20)',
       amount: amtNum,
+      amountFormatted: `${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`,
       reference: `TxHash: ${hash}`,
       ref: `TxHash: ${hash}`,
       date: 'Just now',
