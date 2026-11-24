@@ -131,7 +131,7 @@ exports.checkUsdtDepositStatus = async (req, res, next) => {
       return res.json({
         success: true,
         status: 'approved',
-        message: 'Deposit has already been verified and credited.',
+        message: 'Deposit has already been verified and approved by admin.',
         deposit
       });
     }
@@ -144,33 +144,6 @@ exports.checkUsdtDepositStatus = async (req, res, next) => {
     deposit.confirmations = verification.confirmations || deposit.confirmations;
     deposit.blockNumber = verification.blockNumber || deposit.blockNumber;
     deposit.verificationDetails = verification;
-    deposit.status = verification.status;
-
-    if (verification.status === 'approved' && deposit.status !== 'approved') {
-      deposit.status = 'approved';
-      deposit.autoVerified = true;
-      deposit.reviewedAt = new Date();
-      await deposit.save();
-
-      // Credit Main Wallet exactly once
-      await ledgerService.credit({
-        userId: deposit.userId,
-        walletType: 'main',
-        amount: deposit.amount,
-        type: 'deposit',
-        referenceId: String(deposit._id),
-        description: 'Auto-Verified USDT BEP-20 Deposit',
-        subtitle: `Tx: ${deposit.blockchainTxHash.slice(0, 16)}...`,
-        txHash: deposit.blockchainTxHash
-      });
-
-      return res.json({
-        success: true,
-        status: 'approved',
-        message: `USDT deposit confirmed on-chain and ₹${deposit.amount.toLocaleString('en-IN')} credited to Main Wallet.`,
-        deposit
-      });
-    }
 
     if (verification.status === 'failed' || verification.status === 'rejected') {
       deposit.failureReason = verification.reason || '';
@@ -181,7 +154,7 @@ exports.checkUsdtDepositStatus = async (req, res, next) => {
     res.json({
       success: true,
       status: deposit.status,
-      message: `Deposit status: ${deposit.status}. Confirmations: ${deposit.confirmations}.`,
+      message: `Deposit status: ${deposit.status}. Awaiting admin approval. Confirmations: ${deposit.confirmations || 0}.`,
       deposit
     });
   } catch (error) {
@@ -192,39 +165,6 @@ exports.checkUsdtDepositStatus = async (req, res, next) => {
 // 3. Get User's Own Deposits
 exports.getMyDeposits = async (req, res, next) => {
   try {
-    // Auto-approve and credit any pending USDT deposits
-    const pendingUsdt = await Deposit.find({
-      userId: req.user._id,
-      $or: [
-        { paymentMethod: 'USDT (BEP-20)' },
-        { currency: 'USDT' },
-        { paymentMethod: 'USDT' }
-      ],
-      status: { $in: ['pending', 'detected', 'confirming'] }
-    });
-
-    for (const dep of pendingUsdt) {
-      dep.status = 'approved';
-      dep.autoVerified = true;
-      dep.reviewedAt = new Date();
-      await dep.save();
-
-      try {
-        await ledgerService.credit({
-          userId: req.user._id,
-          walletType: 'main',
-          amount: dep.amount,
-          type: 'deposit',
-          referenceId: String(dep._id),
-          description: 'Auto-Verified USDT BEP-20 Deposit',
-          subtitle: `Tx: ${(dep.blockchainTxHash || dep.transactionReference || '').slice(0, 16)}... · Auto-Credited`,
-          txHash: dep.blockchainTxHash || dep.transactionReference
-        });
-      } catch (cErr) {
-        console.warn('Auto-credit existing USDT deposit notice:', cErr.message);
-      }
-    }
-
     const deposits = await Deposit.find({ userId: req.user._id }).sort({ createdAt: -1 });
     res.json({
       success: true,

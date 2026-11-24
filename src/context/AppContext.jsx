@@ -646,7 +646,7 @@ export function AppProvider({ children }) {
           const isUsdtMethod = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
           const statusLower = (d.status || '').toLowerCase();
           const statusNormalized =
-            (statusLower === 'approved' || (isUsdtMethod && statusLower !== 'rejected')) ? 'Completed' :
+            statusLower === 'approved' ? 'Completed' :
               statusLower === 'rejected' ? 'Rejected' : 'Pending';
 
           backendTxns.push({
@@ -1957,8 +1957,9 @@ export function AppProvider({ children }) {
         });
 
         // Update corresponding transaction in ledger
+        const cleanTargetRef = (targetReq.reference || targetReq.ref || '').replace('UTR: ', '').replace('TxHash: ', '').replace('Tx: ', '').trim();
         setTransactions(prev => prev.map(t => {
-          const matchesRef = targetReq.reference && t.txHash && t.txHash.includes(targetReq.reference.replace('UTR: ', ''));
+          const matchesRef = cleanTargetRef && t.txHash && t.txHash.includes(cleanTargetRef);
           const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
           if (matchesRef || matchesId) {
             return { ...t, status: 'Completed' };

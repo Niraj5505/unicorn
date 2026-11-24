@@ -472,18 +472,20 @@ export function AdminPage() {
                               ? '#ff9800'
                               : '#f44336'
                           }}>
-                            {req.autoVerified ? 'Auto-Approved (BSC)' : req.status}
+                            {req.status}
                           </span>
                         </td>
 
                         {/* Actions */}
                         <td style={{ padding: '18px 20px', textAlign: 'center' }}>
-                          {isPending && !req.autoVerified ? (
+                          {isPending ? (
                             <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                               <button
                                 onClick={() => {
                                   const defaultNote = req.type.toLowerCase().includes('kyc')
                                     ? 'Government ID verified & approved'
+                                    : (req.method && req.method.includes('USDT'))
+                                    ? 'On-chain BSC transfer verified and approved'
                                     : 'Payment verified against bank statement';
                                   const notes = window.prompt ? window.prompt('Admin review notes (optional):', defaultNote) : 'Approved';
                                   if (notes !== null) approveAdminRequest(req.id, notes);
@@ -525,7 +527,7 @@ export function AdminPage() {
                             </div>
                           ) : (
                             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                              {req.autoVerified ? 'Verified on BSC' : 'Processed'}
+                              Processed
                             </span>
                           )}
                         </td>
@@ -595,7 +597,7 @@ export function AdminPage() {
                           ? '#ff9800'
                           : '#f44336'
                       }}>
-                        {req.autoVerified ? 'Auto-Approved (BSC)' : req.status}
+                        {req.status}
                       </span>
                     </div>
 
@@ -625,12 +627,14 @@ export function AdminPage() {
                       </div>
                     )}
 
-                    {isPending && !req.autoVerified && (
+                    {isPending && (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
                         <button
                           onClick={() => {
                             const defaultNote = req.type.toLowerCase().includes('kyc')
                               ? 'Government ID verified & approved'
+                              : (req.method && req.method.includes('USDT'))
+                              ? 'On-chain BSC transfer verified and approved'
                               : 'Payment verified against bank statement';
                             const notes = window.prompt ? window.prompt('Admin review notes (optional):', defaultNote) : 'Approved';
                             if (notes !== null) approveAdminRequest(req.id, notes);
