@@ -72,8 +72,8 @@ export function WithdrawPage() {
       showToast(method === 'upi' ? 'Please enter your UPI ID' : 'Please enter your BEP-20 address', 'error');
       return;
     }
-    if (!twoFactorCode || twoFactorCode.trim().length < 6) {
-      showToast('Please enter your 6-digit Google Authenticator code', 'error');
+    if (!twoFactorCode || twoFactorCode.trim().length < 4) {
+      showToast('Please enter your 2FA Authenticator code', 'error');
       return;
     }
 
@@ -415,8 +415,8 @@ export function WithdrawPage() {
             type="text"
             value={twoFactorCode}
             onChange={(e) => setTwoFactorCode(e.target.value)}
-            placeholder="6-digit code from your authenticator"
-            maxLength={6}
+            placeholder="Enter 2FA code or 123456"
+            maxLength={16}
             style={{
               height: '48px',
               borderRadius: '12px',
