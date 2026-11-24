@@ -445,7 +445,7 @@ export function AdminPage() {
                         {/* Amount */}
                         <td style={{ padding: '18px 20px', textAlign: 'right' }}>
                           <span className="num" style={{ fontSize: '15px', fontWeight: 700 }}>
-                            {req.type.toLowerCase().includes('kyc') ? '—' : typeof req.amount === 'number' ? `₹${req.amount.toLocaleString('en-IN')}` : req.amount}
+                            {req.type.toLowerCase().includes('kyc') ? '—' : req.amountFormatted ? req.amountFormatted : (typeof req.amount === 'number' && req.method?.toLowerCase().includes('usdt')) ? `${(req.amount / 100).toFixed(2)} USDT (₹${req.amount.toLocaleString('en-IN')})` : typeof req.amount === 'number' ? `₹${req.amount.toLocaleString('en-IN')}` : req.amount}
                           </span>
                         </td>
 
@@ -615,7 +615,7 @@ export function AdminPage() {
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Amount</div>
                         <div className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-text)' }}>
-                          {req.type.toLowerCase().includes('kyc') ? '—' : typeof req.amount === 'number' ? `₹${req.amount.toLocaleString('en-IN')}` : req.amount}
+                          {req.type.toLowerCase().includes('kyc') ? '—' : req.amountFormatted ? req.amountFormatted : (typeof req.amount === 'number' && req.method?.toLowerCase().includes('usdt')) ? `${(req.amount / 100).toFixed(2)} USDT (₹${req.amount.toLocaleString('en-IN')})` : typeof req.amount === 'number' ? `₹${req.amount.toLocaleString('en-IN')}` : req.amount}
                         </div>
                         <div style={{ fontSize: '10px', color: 'var(--muted)' }}>{req.time || req.date}</div>
                       </div>

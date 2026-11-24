@@ -30,10 +30,14 @@ export function WithdrawPage() {
     );
   }
 
-  const activeBalance = wallet === 'roi' ? (user.roiWalletBalance || 0) : (user.referralWalletBalance || 0);
+  const isUsdtMethod = method === 'usdt';
+  const availableInr = wallet === 'roi' ? (user.roiWalletBalance || 0) : (user.referralWalletBalance || 0);
+  const availableUsdt = availableInr / 100;
+  const activeBalance = (isUsdtMethod && wallet !== 'referral') ? availableUsdt : availableInr;
 
   const handleMethodChange = (newMethod) => {
     setMethod(newMethod);
+    setAmount('');
     if (newMethod === 'upi') {
       setDestination(user?.bankDetails?.upiId || '');
     } else {
@@ -48,10 +52,22 @@ export function WithdrawPage() {
       showToast('Enter valid withdrawal amount', 'error');
       return;
     }
-    if (numAmt > activeBalance) {
-      showToast('Insufficient wallet balance', 'error');
+    const maxAllowed = isUsdtMethod && wallet !== 'referral' ? availableUsdt : availableInr;
+    if (numAmt > maxAllowed) {
+      showToast(`Insufficient wallet balance. Available: ${isUsdtMethod && wallet !== 'referral' ? `${availableUsdt.toFixed(2)} USDT` : formatCurrency(availableInr)}`, 'error');
       return;
     }
+
+    const minUsdt = 5;
+    const minInr = 500;
+    if (isUsdtMethod && wallet !== 'referral' && numAmt < minUsdt) {
+      showToast(`Minimum withdrawal is ${minUsdt} USDT (₹500)`, 'error');
+      return;
+    } else if ((!isUsdtMethod || wallet === 'referral') && numAmt < minInr) {
+      showToast(`Minimum withdrawal is ₹${minInr}`, 'error');
+      return;
+    }
+
     if (wallet === 'roi' && (!destination || destination.trim().length === 0)) {
       showToast(method === 'upi' ? 'Please enter your UPI ID' : 'Please enter your BEP-20 address', 'error');
       return;
@@ -61,10 +77,14 @@ export function WithdrawPage() {
       return;
     }
 
+    // Convert USDT to INR base units for internal ledger deduction
+    const finalInrAmount = (isUsdtMethod && wallet !== 'referral') ? Math.round(numAmt * 100) : numAmt;
+
     submitDirectWithdraw({
       walletType: wallet,
       method: wallet === 'referral' ? 'roi' : method,
-      amount: numAmt,
+      amount: finalInrAmount,
+      displayAmount: (isUsdtMethod && wallet !== 'referral') ? `${numAmt} USDT` : `₹${numAmt.toLocaleString('en-IN')}`,
       destination: wallet === 'referral' ? 'ROI Wallet' : destination.trim(),
       otp: twoFactorCode.trim()
     });
@@ -142,7 +162,10 @@ export function WithdrawPage() {
                 ROI wallet
               </span>
               <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                {formatCurrency(user.roiWalletBalance)}
+                {isUsdtMethod ? `${((user.roiWalletBalance || 0) / 100).toFixed(2)} USDT` : formatCurrency(user.roiWalletBalance)}
+              </span>
+              <span style={{ fontSize: '11px', color: wallet === 'roi' ? 'rgba(255,255,255,0.85)' : 'var(--muted)', display: 'block', marginTop: '2px' }}>
+                {isUsdtMethod ? `≈ ₹${(user.roiWalletBalance || 0).toLocaleString('en-IN')}` : `≈ ${((user.roiWalletBalance || 0) / 100).toFixed(2)} USDT`}
               </span>
             </button>
 
@@ -166,7 +189,10 @@ export function WithdrawPage() {
                 Referral wallet
               </span>
               <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                {formatCurrency(user.referralWalletBalance)}
+                {isUsdtMethod ? `${((user.referralWalletBalance || 0) / 100).toFixed(2)} USDT` : formatCurrency(user.referralWalletBalance)}
+              </span>
+              <span style={{ fontSize: '11px', color: wallet === 'referral' ? 'rgba(255,255,255,0.85)' : 'var(--muted)', display: 'block', marginTop: '2px' }}>
+                {isUsdtMethod ? `≈ ₹${(user.referralWalletBalance || 0).toLocaleString('en-IN')}` : `≈ ${((user.referralWalletBalance || 0) / 100).toFixed(2)} USDT`}
               </span>
             </button>
           </div>
@@ -251,29 +277,66 @@ export function WithdrawPage() {
 
         {/* Section 3: Amount */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            Amount ({wallet === 'referral' || method === 'upi' ? (currency === 'USD' ? 'USD' : 'INR') : 'USDT'})
-          </span>
-          <input
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder={`${currencySymbol}0`}
-            style={{
-              height: '48px',
-              borderRadius: '12px',
-              background: 'var(--surface2)',
-              border: '1px solid var(--border)',
-              color: 'var(--text)',
-              fontSize: '16px',
-              fontWeight: 600,
-              padding: '0 16px',
-              outline: 'none',
-              width: '100%',
-              fontFamily: 'Space Grotesk, monospace',
-              boxSizing: 'border-box'
-            }}
-          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+              Amount ({isUsdtMethod && wallet !== 'referral' ? 'USDT' : 'INR'})
+            </span>
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+              Available: <strong style={{ color: 'var(--accent-text)' }}>
+                {isUsdtMethod && wallet !== 'referral' ? `${availableUsdt.toFixed(2)} USDT` : formatCurrency(availableInr)}
+              </strong>
+            </span>
+          </div>
+          <div style={{ position: 'relative' }}>
+            <input
+              type="number"
+              step={isUsdtMethod && wallet !== 'referral' ? "0.01" : "1"}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={isUsdtMethod && wallet !== 'referral' ? "0.00 USDT" : "₹0"}
+              style={{
+                height: '48px',
+                borderRadius: '12px',
+                background: 'var(--surface2)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
+                fontSize: '16px',
+                fontWeight: 600,
+                padding: '0 75px 0 16px',
+                outline: 'none',
+                width: '100%',
+                fontFamily: 'Space Grotesk, monospace',
+                boxSizing: 'border-box'
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setAmount(isUsdtMethod && wallet !== 'referral' ? String(availableUsdt.toFixed(2)) : String(availableInr))}
+              style={{
+                position: 'absolute',
+                right: '8px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                background: 'var(--grad)',
+                color: '#fff',
+                border: 'none',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              MAX
+            </button>
+          </div>
+          {amount && Number(amount) > 0 && (
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+              {isUsdtMethod && wallet !== 'referral'
+                ? `≈ ₹${(Number(amount) * 100).toLocaleString('en-IN')} will be deducted from your ROI wallet`
+                : `≈ ${(Number(amount) / 100).toFixed(2)} USDT`}
+            </span>
+          )}
         </div>
 
         {/* Section 4: Destination */}

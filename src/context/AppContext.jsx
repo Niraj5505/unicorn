@@ -1674,6 +1674,7 @@ export function AppProvider({ children }) {
     }));
 
     // Record Transaction
+    const isUsdt = method === 'usdt' || method === 'USDT (BEP-20)';
     const newTx = {
       id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
       type: 'withdraw',
@@ -1682,7 +1683,7 @@ export function AppProvider({ children }) {
       date: 'Just now',
       timestamp: Date.now(),
       amount: -amtNum,
-      amountFormatted: `-₹${amtNum.toLocaleString('en-IN')}`,
+      amountFormatted: isUsdt ? `-${(amtNum / 100).toFixed(2)} USDT` : `-₹${amtNum.toLocaleString('en-IN')}`,
       status: 'Pending Admin Review',
       txHash: `To: ${destination}`,
       wallet: walletLabel
@@ -1695,6 +1696,7 @@ export function AppProvider({ children }) {
       user: `${user.name} (${user.id})`,
       method: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
       amount: amtNum,
+      amountFormatted: isUsdt ? `${(amtNum / 100).toFixed(2)} USDT` : `₹${amtNum.toLocaleString('en-IN')}`,
       reference: destination,
       walletSource: walletLabel,
       date: 'Just now',
