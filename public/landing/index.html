@@ -57,7 +57,8 @@ ul{padding:0;list-style:none}
 .h2{font-family:'Inter',sans-serif;font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:-0.02em;line-height:1.15;margin-top:12px}
 .lead{font-size:17px;line-height:1.65;color:var(--muted);margin-top:14px;max-width:62ch}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:18px}
-.hl{background:var(--grad) 0 100%/100% 4px no-repeat;padding-bottom:10px;-webkit-box-decoration-break:clone;box-decoration-break:clone;display:inline}
+.hl{position:relative;display:inline-block;padding-bottom:8px;background:none!important;vertical-align:baseline;line-height:1.1}
+.hl::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:4px;background:var(--grad);pointer-events:none}
 .wm{font-family:'Inter',sans-serif;font-weight:700;letter-spacing:0.02em}
 .lg{display:inline-flex;align-items:center;gap:10px}
 
@@ -320,7 +321,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 <div class="c">
 <div style="flex:1 1 480px;min-width:0">
 <span class="eyebrow">High return investment platform in India</span>
-<h1>Invest in <span class="hl">High RoI Businesses</span> <span style="display:inline-block">with UC Fincorp</span></h1>
+<h1>Invest in <span class="hl">High RoI</span> <span class="hl">Businesses</span> with UC Fincorp</h1>
 <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:32px">
 <a class="bf" href="/?auth=register">Start investing</a>
 <a class="bt" href="#how">See how it works</a>
