@@ -40,7 +40,8 @@ export function ProfilePage() {
     upiId: user?.bankDetails?.upiId || '',
     bankName: user?.bankDetails?.bankName || '',
     accountNumber: user?.bankDetails?.accountNumber || '',
-    ifsc: user?.bankDetails?.ifsc || ''
+    ifsc: user?.bankDetails?.ifsc || '',
+    walletAddress: user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || ''
   });
 
   // KYC Submission form state
@@ -138,8 +139,8 @@ export function ProfilePage() {
 
   const handleBankSave = (e) => {
     e.preventDefault();
-    if (!bankForm.upiId && !bankForm.accountNumber) {
-      showToast('Please enter a UPI ID or Bank Account Number', 'error');
+    if (!bankForm.upiId && !bankForm.accountNumber && !bankForm.walletAddress) {
+      showToast('Please enter a UPI ID, Bank Account, or USDT Wallet Address', 'error');
       return;
     }
     updateBankDetails(bankForm);
@@ -952,10 +953,21 @@ export function ProfilePage() {
               gap: '12px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong style={{ fontSize: '14px' }}>Bank &amp; UPI Payout Details</strong>
+                <strong style={{ fontSize: '14px' }}>Bank, UPI &amp; USDT Payout Details</strong>
                 <button
                   type="button"
-                  onClick={() => setEditingBank(!editingBank)}
+                  onClick={() => {
+                    if (!editingBank) {
+                      setBankForm({
+                        upiId: user?.bankDetails?.upiId || '',
+                        bankName: user?.bankDetails?.bankName || '',
+                        accountNumber: user?.bankDetails?.accountNumber || '',
+                        ifsc: user?.bankDetails?.ifsc || '',
+                        walletAddress: user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || ''
+                      });
+                    }
+                    setEditingBank(!editingBank);
+                  }}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -990,6 +1002,13 @@ export function ProfilePage() {
                 <form onSubmit={handleBankSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <input
                     type="text"
+                    value={bankForm.walletAddress}
+                    onChange={e => setBankForm(prev => ({ ...prev, walletAddress: e.target.value }))}
+                    placeholder="USDT Wallet Address (BEP-20)"
+                    style={{ height: '40px', padding: '0 12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px' }}
+                  />
+                  <input
+                    type="text"
                     value={bankForm.upiId}
                     onChange={e => setBankForm(prev => ({ ...prev, upiId: e.target.value }))}
                     placeholder="UPI ID (e.g. name@bank)"
@@ -1022,6 +1041,14 @@ export function ProfilePage() {
                 </form>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: 'var(--muted)' }}>USDT Address:</span>
+                    <span className="num" style={{ fontWeight: 600, fontSize: '12px' }}>
+                      {user?.bankDetails?.walletAddress
+                        ? `${user.bankDetails.walletAddress.slice(0, 8)}...${user.bankDetails.walletAddress.slice(-6)}`
+                        : (user?.walletAddress || user?.web3Address ? `${(user.walletAddress || user.web3Address).slice(0, 8)}...${(user.walletAddress || user.web3Address).slice(-6)}` : 'Not set')}
+                    </span>
+                  </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--muted)' }}>UPI ID:</span>
                     <span style={{ fontWeight: 600 }}>{user?.bankDetails?.upiId || 'Not set'}</span>

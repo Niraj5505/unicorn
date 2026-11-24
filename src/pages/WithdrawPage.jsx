@@ -41,7 +41,7 @@ export function WithdrawPage() {
     if (newMethod === 'upi') {
       setDestination(user?.bankDetails?.upiId || '');
     } else {
-      setDestination(user?.web3Address || web3Address || '');
+      setDestination(user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || web3Address || '');
     }
   };
 

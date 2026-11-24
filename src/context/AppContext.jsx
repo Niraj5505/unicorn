@@ -575,16 +575,18 @@ export function AppProvider({ children }) {
       if (!prev) return prev;
       return {
         ...prev,
+        walletAddress: details.walletAddress || prev.walletAddress,
         bankDetails: {
           accountHolder: details.accountHolder || prev.name,
           bankName: details.bankName || '',
           accountNumber: details.accountNumber || '',
           ifsc: details.ifsc || '',
-          upiId: details.upiId || ''
+          upiId: details.upiId || '',
+          walletAddress: details.walletAddress || ''
         }
       };
     });
-    showToast('Bank and UPI payout details updated successfully!');
+    showToast('Payout details updated successfully!');
   };
 
   const submitKyc = async (documentType, documentId) => {
