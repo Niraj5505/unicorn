@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 import paymentQrImage from '../assets/payment-qr.jpg';
+import inrUpiQrImage from '../assets/inr-upi-qr.jpg';
 
 function DepositStepHeader({ title, backLabel, onBack }) {
   return (
@@ -56,8 +57,18 @@ export function DepositPage() {
 
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [copiedField, setCopiedField] = useState('');
 
-  const upiId = 'unicornpay@hdfcbank';
+  const upiId = 'yespay.oubs8949135934@yesbankltd';
+  const payeeName = 'Parshwanath Traders';
+  const bankDetails = {
+    accountName: 'PARSHWANATH TRADERS',
+    bankName: 'The Udaipur Urban Co-operative Bank Ltd.',
+    accountNumber: '786041111001685',
+    accountType: 'Current Account',
+    ifscCode: 'UUCB0786004',
+    branch: 'Fatehpura, Udaipur (Raj.)'
+  };
   const bep20Address = '0xEcd758C90E76E39226383CD6e5D2fDA1e30A69E2';
 
   // Use local depositMethod for deposit-page display — keeps global currency untouched
@@ -74,6 +85,13 @@ export function DepositPage() {
     setCopiedUpi(true);
     showToast('UPI ID copied to clipboard!');
     setTimeout(() => setCopiedUpi(false), 2000);
+  };
+
+  const handleCopyText = (text, fieldName) => {
+    navigator.clipboard?.writeText(text);
+    setCopiedField(fieldName);
+    showToast(`${fieldName} copied to clipboard!`);
+    setTimeout(() => setCopiedField(''), 2000);
   };
 
   const handleCopyAddress = () => {
@@ -351,16 +369,16 @@ export function DepositPage() {
           </>
         )}
 
-        {/* STEP 3A: Deposit with INR (matching screen 4/14) */}
+        {/* STEP 3A: Deposit with INR (UPI & Bank Transfer) */}
         {step === 'inr' && (
-          <form onSubmit={handleInrSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          <form onSubmit={handleInrSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <DepositStepHeader
-              title="Deposit with INR"
+              title="Deposit with UPI / Bank Transfer"
               backLabel="Back to enter amount"
               onBack={() => setStep('amount')}
             />
 
-            {/* UPI Badge Banner */}
+            {/* UPI & Bank Badge Banner */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -386,19 +404,29 @@ export function DepositPage() {
                   flex: 'none'
                 }}
               >
-                UPI
+                INR
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ fontSize: '16px', fontWeight: 600 }}>UPI</span>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Pay from any UPI app, then submit the UTR</span>
+                <span style={{ fontSize: '16px', fontWeight: 600 }}>UPI &amp; Bank Transfer</span>
+                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Pay via UPI QR / VPA or Direct Bank Transfer (IMPS/NEFT)</span>
               </div>
             </div>
 
-            {/* QR Code & Amount */}
-            <div style={{ display: 'flex', gap: '20px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {/* QR Code & Payee Info Card */}
+            <div style={{
+              display: 'flex',
+              gap: '20px',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              padding: '16px',
+              borderRadius: '16px',
+              background: 'var(--surface2)',
+              border: '1px solid var(--border)'
+            }}>
               <div style={{
-                width: '168px',
-                height: '168px',
+                width: '180px',
+                height: '180px',
                 borderRadius: '14px',
                 background: '#FFFFFF',
                 color: '#3A3F55',
@@ -407,37 +435,127 @@ export function DepositPage() {
                 justifyContent: 'center',
                 flex: 'none',
                 overflow: 'hidden',
-                padding: '8px'
+                padding: '6px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
               }}>
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=152x152&data=upi://pay?pa=${upiId}%26pn=UnicornFintech%26am=${currency === 'INR' ? numAmount : numAmount * 100}%26cu=INR`}
-                  alt="UPI QR Code"
-                  style={{ width: '100%', height: '100%' }}
+                  src={inrUpiQrImage}
+                  alt="UPI QR Code - Parshwanath Traders"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
               </div>
 
-              <div style={{ flex: '1 1 180px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Amount to pay</span>
-                  <span className="num" style={{ fontSize: '28px', fontWeight: 600 }}>
+                  <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Amount to pay</span>
+                  <span className="num" style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text)' }}>
                     {currency === 'INR' ? displayAmount : `₹${(numAmount * 100).toLocaleString('en-IN')}`}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>UPI ID</span>
-                    <span className="num" style={{ fontSize: '15px', fontWeight: 600 }}>{upiId}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Payee Name</span>
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
+                    {payeeName}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'var(--surface)', padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>UPI ID / VPA</span>
+                    <span className="num" style={{ fontSize: '13px', fontWeight: 600, wordBreak: 'break-all' }}>{upiId}</span>
                   </div>
                   <button
                     type="button"
-                    onClick={handleCopyUpi}
+                    onClick={() => handleCopyText(upiId, 'UPI ID')}
                     className="copy"
-                    style={{ fontSize: '13px', padding: '8px 14px' }}
+                    style={{ fontSize: '12px', padding: '6px 12px', flexShrink: 0 }}
                   >
-                    <Icon d={copiedUpi ? ICONS.check : ICONS.copy} size={16} />
-                    <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                    <Icon d={copiedField === 'UPI ID' ? ICONS.check : ICONS.copy} size={14} />
+                    <span>{copiedField === 'UPI ID' ? 'Copied' : 'Copy'}</span>
                   </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Bank Transfer (IMPS / NEFT / RTGS) Details Card */}
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              padding: '16px',
+              borderRadius: '16px',
+              background: 'var(--surface2)',
+              border: '1px solid var(--border)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '13px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--muted)' }}>
+                  Bank Account Transfer (IMPS / NEFT)
+                </span>
+                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '6px', background: 'rgba(94, 224, 168, 0.15)', color: 'var(--pos)', fontWeight: 600 }}>
+                  Current Account
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                {/* Account Name */}
+                <div style={{ background: 'var(--surface)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Account Name</span>
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>{bankDetails.accountName}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(bankDetails.accountName, 'Account Name')}
+                    className="copy"
+                    style={{ fontSize: '11px', padding: '5px 8px' }}
+                    title="Copy Account Name"
+                  >
+                    <Icon d={copiedField === 'Account Name' ? ICONS.check : ICONS.copy} size={13} />
+                  </button>
+                </div>
+
+                {/* Account Number */}
+                <div style={{ background: 'var(--surface)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Account Number</span>
+                    <span className="num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)' }}>{bankDetails.accountNumber}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(bankDetails.accountNumber, 'Account Number')}
+                    className="copy"
+                    style={{ fontSize: '11px', padding: '5px 8px' }}
+                    title="Copy Account Number"
+                  >
+                    <Icon d={copiedField === 'Account Number' ? ICONS.check : ICONS.copy} size={13} />
+                  </button>
+                </div>
+
+                {/* IFSC Code */}
+                <div style={{ background: 'var(--surface)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>IFSC Code</span>
+                    <span className="num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)' }}>{bankDetails.ifscCode}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(bankDetails.ifscCode, 'IFSC Code')}
+                    className="copy"
+                    style={{ fontSize: '11px', padding: '5px 8px' }}
+                    title="Copy IFSC Code"
+                  >
+                    <Icon d={copiedField === 'IFSC Code' ? ICONS.check : ICONS.copy} size={13} />
+                  </button>
+                </div>
+
+                {/* Bank Name & Branch */}
+                <div style={{ background: 'var(--surface)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Bank &amp; Branch</span>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text)', lineHeight: 1.3 }}>
+                    {bankDetails.bankName}
+                  </span>
+                  <span style={{ fontSize: '11px', color: 'var(--muted)' }}>{bankDetails.branch}</span>
                 </div>
               </div>
             </div>
@@ -445,14 +563,14 @@ export function DepositPage() {
             {/* UTR Input */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <label htmlFor="utr" style={{ fontSize: '14px', fontWeight: 500, color: 'var(--muted)' }}>
-                UTR / reference number
+                UTR / Reference Number
               </label>
               <input
                 id="utr"
                 type="text"
                 value={utrNumber}
                 onChange={(e) => setUtrNumber(e.target.value)}
-                placeholder="Enter the 12-digit UTR from your UPI app"
+                placeholder="Enter 12-digit UTR from your UPI or Net Banking app"
                 required
                 style={{
                   height: '52px',
