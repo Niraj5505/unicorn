@@ -202,11 +202,12 @@
 }
 
 .landing-wrapper .hl {
-  background: var(--grad) 0 90%/100% 6px no-repeat;
+  background: var(--grad) 0 92%/100% 5px no-repeat;
   padding-bottom: 3px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  display: inline;
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .landing-wrapper .wm {
@@ -907,6 +908,11 @@
   }
   .landing-wrapper .hero {
     padding: 44px 0 36px;
+  }
+  .landing-wrapper .hero h1 {
+    font-size: clamp(25px, 6.5vw, 34px);
+    line-height: 1.22;
+    letter-spacing: -0.025em;
   }
   .landing-wrapper .sec {
     padding: 52px 0;
