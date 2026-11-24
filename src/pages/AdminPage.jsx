@@ -94,7 +94,7 @@ export function AdminPage() {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🛡️</div>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#ef4444' }}>Admin Access Restricted</h2>
         <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          This console is strictly reserved for UNICORN platform administrators. If you are an administrator, please sign in with your administrative credentials.
+          This console is strictly reserved for UC Fincorp platform administrators. If you are an administrator, please sign in with your administrative credentials.
         </p>
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <button

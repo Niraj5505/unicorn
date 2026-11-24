@@ -502,7 +502,7 @@ export function AppProvider({ children }) {
         if (cleanPhone) newUser.phone = cleanPhone;
         setUser(newUser);
         setTransactions([]); // Clear old transactions for new user
-        showToast(`Welcome to UNICORN, ${newUser.name}! Registered successfully.`);
+        showToast(`Welcome to UC Fincorp, ${newUser.name}! Registered successfully.`);
         setIsAuthModalOpen(false);
         setActiveScreen('home');
         setScreenHistory(['home']);

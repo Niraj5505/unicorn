@@ -180,11 +180,11 @@ export function Navbar() {
           <div
             onClick={() => handleNav(user ? (isAdmin ? 'admin' : 'home') : 'landing')}
             className="navbar-brand-pill desktop-only"
-            title="Unicorn Platform"
+            title="UC Fincorp"
           >
             <img
               src={theme === 'dark' ? '/uc-fincorp-two-weight-on-dark.png' : '/uc-fincorp-two-weight-on-light.png'}
-              alt="Unicorn"
+              alt="UC Fincorp"
               style={{
                 height: '32px',
                 width: 'auto',
@@ -213,11 +213,11 @@ export function Navbar() {
         <div
           onClick={() => handleNav(user ? (isAdmin ? 'admin' : 'home') : 'landing')}
           className="navbar-brand-pill mobile-center-brand mobile-only"
-          title="Unicorn Platform"
+          title="UC Fincorp"
         >
           <img
             src={theme === 'dark' ? '/uc-fincorp-two-weight-on-dark.png' : '/uc-fincorp-two-weight-on-light.png'}
-            alt="Unicorn"
+            alt="UC Fincorp"
             style={{
               height: '30px',
               width: 'auto',

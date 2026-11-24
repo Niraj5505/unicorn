@@ -193,7 +193,7 @@ export function DashboardPage() {
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Welcome to UNICORN Platform</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Welcome to UC Fincorp</h3>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: '13px' }}>
               Earn 0.45% daily yields on active packages, build your multi-level referral network, and qualify for Achiever trips.
             </p>
@@ -716,7 +716,7 @@ export function DashboardPage() {
             {transferMode === 'p2p' && (
               <form onSubmit={handleP2PTransferSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)', lineHeight: 1.5 }}>
-                  Send funds instantly from your Main Wallet to any registered UNICORN member by their User ID, Referral Code, or Email.
+                  Send funds instantly from your Main Wallet to any registered UC Fincorp member by their User ID, Referral Code, or Email.
                 </p>
 
                 {/* Sender Wallet Balance Badge */}

@@ -155,7 +155,7 @@ export function WalletModal() {
           borderTop: '1px solid var(--divider)',
           paddingTop: '12px'
         }}>
-          🔒 UNICORN will never ask for your private key or seed phrase. Connection only shares your public BNB address.
+          🔒 UC Fincorp will never ask for your private key or seed phrase. Connection only shares your public BNB address.
         </div>
       </div>
     </div>
