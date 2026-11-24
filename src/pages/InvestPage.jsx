@@ -35,7 +35,7 @@ export function InvestPage() {
     setConfirmModalOpen(false);
     const ok = await investInPackage(targetPkg.id || 'starter', targetAmount, investWallet);
     if (ok !== false) {
-      if (navigateTo) navigateTo('home');
+      if (navigateTo) navigateTo('transactions');
     }
   };
 
@@ -330,7 +330,7 @@ export function InvestPage() {
           }}>
             <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Confirm Package Activation</h3>
             <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)', lineHeight: 1.5 }}>
-              You are activating <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong>. This will deduct from your <strong>{investWallet === 'roi' ? 'ROI Wallet' : 'Main Deposit wallet'}</strong>.
+              You are requesting to activate <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong> via your <strong>{investWallet === 'roi' ? 'ROI Wallet' : 'Main Deposit wallet'}</strong>. Your request will be sent to the admin and your investment will start once approved.
             </p>
 
             {/* Wallet Selection Switcher */}

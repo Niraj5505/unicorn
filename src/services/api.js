@@ -133,6 +133,15 @@ export const adminAPI = {
     method: 'POST',
     body: body ? JSON.stringify(body) : undefined
   }),
+  getInvestments: () => request('/admin/investments'),
+  approveInvestment: (id, body) => request(`/admin/investments/${id}/approve`, {
+    method: 'POST',
+    body: body ? JSON.stringify(body) : undefined
+  }),
+  rejectInvestment: (id, body) => request(`/admin/investments/${id}/reject`, {
+    method: 'POST',
+    body: body ? JSON.stringify(body) : undefined
+  }),
   triggerDailyROI: () => request('/admin/roi/trigger', { method: 'POST' }),
   getSettings: () => request('/admin/settings'),
   updateSettings: (body) => request('/admin/settings', {

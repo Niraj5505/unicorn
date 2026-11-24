@@ -285,10 +285,11 @@ export function AppProvider({ children }) {
   // Fetch real KYC pending requests from backend (admin only)
   const fetchAdminRequests = async () => {
     try {
-      const [usersRes, depositsRes, withdrawalsRes] = await Promise.allSettled([
+      const [usersRes, depositsRes, withdrawalsRes, investRes] = await Promise.allSettled([
         adminAPI.getUsers(),
         adminAPI.getDeposits(),
-        adminAPI.getWithdrawals()
+        adminAPI.getWithdrawals(),
+        adminAPI.getInvestments ? adminAPI.getInvestments() : Promise.resolve({})
       ]);
 
       const allRequests = [];
@@ -367,6 +368,35 @@ export function AppProvider({ children }) {
             };
           });
         allRequests.push(...wdItems);
+      }
+
+      // Package Activations / Investments
+      if (investRes.status === 'fulfilled' && investRes.value?.investments) {
+        const invItems = investRes.value.investments.map(inv => {
+          const st = (inv.status || '').toLowerCase();
+          const normStatus = (st === 'confirmed' || st === 'active' || st === 'approved') ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+          return {
+            id: inv._id,
+            _backendId: inv._id,
+            type: 'Package Activation',
+            user: inv.userId ? `${inv.userId.name || 'User'} (${inv.userId.email || ''})` : 'Unknown User',
+            userId: inv.userId?._id || inv.userId,
+            method: `${inv.packageName || 'Package'} (${inv.paymentMethod === 'roi_wallet' ? 'ROI Wallet' : 'Main Wallet'})`,
+            amount: inv.amount || 0,
+            reference: `Tier ${inv.tier || 1} · ${inv.packageName || 'Package'}`,
+            ref: `Tier ${inv.tier || 1} · ${inv.packageName || 'Package'}`,
+            date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-GB') : 'Just now',
+            time: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-GB') : 'Just now',
+            status: normStatus,
+            packageId: inv.packageId,
+            packageName: inv.packageName,
+            tier: inv.tier,
+            walletSource: inv.paymentMethod === 'roi_wallet' ? 'roi' : 'main',
+            reviewedBy: inv.status === 'confirmed' ? 'Administrator' : undefined,
+            reviewNotes: inv.reviewNotes || ''
+          };
+        });
+        allRequests.push(...invItems);
       }
 
       // Ensure Pending items appear first in the admin review queue
@@ -633,10 +663,11 @@ export function AppProvider({ children }) {
     const token = getStoredToken();
     if (!token) return;
     try {
-      const [depRes, withRes, txRes] = await Promise.allSettled([
+      const [depRes, withRes, txRes, myInvRes] = await Promise.allSettled([
         walletAPI.getMyDeposits(),
         walletAPI.getMyWithdrawals(),
-        walletAPI.getMyTransactions ? walletAPI.getMyTransactions() : Promise.resolve({})
+        walletAPI.getMyTransactions ? walletAPI.getMyTransactions() : Promise.resolve({}),
+        investAPI.getMyInvestments ? investAPI.getMyInvestments() : Promise.resolve({})
       ]);
 
       const backendTxns = [];
@@ -688,6 +719,27 @@ export function AppProvider({ children }) {
             txHash: w.destinationAddress || '',
             wallet: `${w.walletSource || 'ROI'} Wallet`,
             reviewNotes: w.reviewNotes || ''
+          });
+        });
+      }
+
+      if (myInvRes.status === 'fulfilled' && myInvRes.value?.investments) {
+        myInvRes.value.investments.forEach(inv => {
+          const st = (inv.status || '').toLowerCase();
+          const statusNormalized = (st === 'confirmed' || st === 'active' || st === 'approved') ? 'Completed' : st === 'rejected' ? 'Rejected' : 'Pending';
+          backendTxns.push({
+            id: inv._id,
+            _backendId: inv._id,
+            type: 'invest',
+            method: `${inv.packageName || 'Package'} (${inv.paymentMethod === 'roi_wallet' ? 'ROI Wallet' : 'Main Wallet'})`,
+            title: `Package Activation · ${inv.packageName || 'Package'}`,
+            date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            timestamp: inv.createdAt ? new Date(inv.createdAt).getTime() : Date.now(),
+            amount: -inv.amount,
+            amountFormatted: `-₹${Number(inv.amount).toLocaleString('en-IN')}`,
+            status: statusNormalized,
+            txHash: `Tier ${inv.tier || 1} · ${inv.packageName || 'Package'}`,
+            wallet: inv.paymentMethod === 'roi_wallet' ? 'ROI Income Wallet' : 'Main Deposit Wallet'
           });
         });
       }
@@ -1405,48 +1457,71 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    // Sync with MongoDB backend
+    let backendInvestment = null;
+    // Sync with MongoDB backend (creates investment with status: 'pending')
     try {
-      await investAPI.invest(pkg.id, investAmount, walletSource).catch(err => console.warn('Backend invest notice:', err.message));
+      const res = await investAPI.invest(pkg.id, investAmount, walletSource);
+      if (res && res.investment) {
+        backendInvestment = res.investment;
+      }
     } catch (e) {
       console.warn('Backend invest notice:', e.message);
     }
 
+    const assignedId = backendInvestment?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
+
+    // Debit wallet upfront (funds reserved for activation)
+    setUser(prev => ({
+      ...prev,
+      mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : Math.max(0, (prev.mainWalletBalance || 0) - investAmount),
+      roiWalletBalance: isRoi ? Math.max(0, (prev.roiWalletBalance || 0) - investAmount) : (prev.roiWalletBalance || 0)
+    }));
+
+    // Record pending transaction
     const newTx = {
-      id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
+      id: assignedId,
+      _backendId: backendInvestment?._id,
       type: 'invest',
-      method: 'Package Activation',
-      title: `Activated · ${pkg.name}`,
+      method: `${pkg.name} (${walletLabel})`,
+      title: `Package Activation · ${pkg.name}`,
       date: 'Just now',
       timestamp: Date.now(),
       amount: -investAmount,
       amountFormatted: `-₹${investAmount.toLocaleString('en-IN')}`,
-      status: 'Completed',
-      txHash: 'Internal · Package Contract',
-      wallet: isRoi ? 'ROI Income Wallet' : 'Main Deposit Wallet'
+      status: 'Pending Admin Review',
+      txHash: `Req ID: ${assignedId}`,
+      wallet: isRoi ? 'ROI Income Wallet' : 'Main Deposit Wallet',
+      packageId: pkg.id,
+      packageName: pkg.name,
+      investAmount
     };
 
-    // Calculate new daily return
-    const currentActiveInvested = Number(user.activeInvestedAmount || 0);
-    const newActiveInvested = currentActiveInvested + investAmount;
-    const addedDailyRoi = Math.round(investAmount * 0.0045);
-
-    setUser(prev => ({
-      ...prev,
-      mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : Math.max(0, (prev.mainWalletBalance || 0) - investAmount),
-      roiWalletBalance: isRoi ? Math.max(0, (prev.roiWalletBalance || 0) - investAmount) : (prev.roiWalletBalance || 0),
-      activeInvestedAmount: newActiveInvested,
-      isReferralActivated: true,
-      activePackage: pkg,
-      todayRoiIncome: Number(prev.todayRoiIncome || 0) + addedDailyRoi
-    }));
+    // Add to Admin queue
+    const newAdminReq = {
+      id: assignedId,
+      _backendId: backendInvestment?._id,
+      type: 'Package Activation',
+      user: `${user?.name || 'Investor'} (${user?.email || user?.id || 'UNC-ID'})`,
+      userId: user?.id || user?._id,
+      method: `${pkg.name} (${walletLabel})`,
+      amount: investAmount,
+      reference: `Tier ${pkg.tier || 1} · ${pkg.name}`,
+      ref: `Tier ${pkg.tier || 1} · ${pkg.name}`,
+      date: 'Just now',
+      time: 'Just now',
+      status: 'Pending',
+      packageId: pkg.id,
+      packageName: pkg.name,
+      walletSource
+    };
 
     setTransactions(prev => [newTx, ...prev]);
+    setAdminRequests(prev => [newAdminReq, ...prev.filter(r => r.id !== assignedId)]);
 
     const newNotif = {
       id: `notif-${Date.now()}`,
-      title: 'Package activated!',
-      body: `You have successfully activated ${pkg.name} (₹${investAmount.toLocaleString('en-IN')}). Daily ROI: +₹${addedDailyRoi.toLocaleString('en-IN')} (0.45%).`,
+      title: 'Package Activation Submitted',
+      body: `Request to activate ${pkg.name} (₹${investAmount.toLocaleString('en-IN')}) has been submitted for admin approval.`,
       time: 'Just now',
       unread: true,
       type: 'roi',
@@ -1457,18 +1532,24 @@ export function AppProvider({ children }) {
     // Add Admin Notification for investment
     const adminPkgNotif = {
       id: `admin-pkg-${Date.now()}`,
-      title: 'Member Investment Package Activated',
-      body: `${user?.name || 'Investor'} activated ${pkg.name} (₹${investAmount.toLocaleString('en-IN')}). Daily ROI: +₹${addedDailyRoi.toLocaleString('en-IN')}.`,
+      title: 'New Package Activation Request',
+      body: `${user?.name || 'Investor'} requested ${pkg.name} activation (₹${investAmount.toLocaleString('en-IN')}). Approval required in Queue.`,
       time: 'Just now',
-      unread: false,
+      unread: true,
       type: 'invest',
       iconType: 'roi',
       target: 'admin'
     };
     setAdminNotifications(prev => [adminPkgNotif, ...prev]);
 
-    showToast(`Successfully invested ₹${investAmount.toLocaleString('en-IN')} in ${pkg.name}!`);
-    navigateTo('home');
+    showToast(`Package activation request for ${pkg.name} submitted! Status: Pending Admin Review.`);
+    navigateTo('transactions');
+    setTimeout(() => {
+      fetchUserTransactions();
+      if (user?.role === 'admin' || user?.role === 'ADMIN') {
+        fetchAdminRequests();
+      }
+    }, 600);
     return true;
   };
 
@@ -1974,6 +2055,39 @@ export function AppProvider({ children }) {
       } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
         await adminAPI.approveWithdrawal(backendId);
         showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved!`);
+      } else if (targetReq.type.toLowerCase().includes('package') || targetReq.type.toLowerCase().includes('invest')) {
+        if (adminAPI.approveInvestment && backendId) {
+          await adminAPI.approveInvestment(backendId, { reviewNotes }).catch(err => console.warn('Backend approve investment:', err.message));
+        }
+
+        const pkg = packages.find(p => p.id === targetReq.packageId || p.name === targetReq.packageName) || packages[0];
+        const addedDailyRoi = Math.round(Number(targetReq.amount || 10000) * 0.0045);
+
+        // Update target user's active investment status
+        setUser(prev => {
+          if (!prev) return prev;
+          const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
+          if (isTargetUser) {
+            return {
+              ...prev,
+              activeInvestedAmount: Number(prev.activeInvestedAmount || 0) + Number(targetReq.amount || 0),
+              isReferralActivated: true,
+              activePackage: pkg,
+              todayRoiIncome: Number(prev.todayRoiIncome || 0) + addedDailyRoi
+            };
+          }
+          return prev;
+        });
+
+        // Update transaction status
+        setTransactions(prev => prev.map(t => {
+          if (t.id === targetReq.id || t._backendId === backendId) {
+            return { ...t, status: 'Completed' };
+          }
+          return t;
+        }));
+
+        showToast(`Package Activation for ${targetReq.user} has been APPROVED! Investment is now active.`);
       }
 
       // Mark request approved in local admin queue
@@ -2071,6 +2185,35 @@ export function AppProvider({ children }) {
           return t;
         }));
         showToast(`Deposit request of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected.`);
+      } else if (targetReq.type.toLowerCase().includes('package') || targetReq.type.toLowerCase().includes('invest')) {
+        if (adminAPI.rejectInvestment && backendId) {
+          await adminAPI.rejectInvestment(backendId, { reviewNotes }).catch(err => console.warn('Backend reject investment:', err.message));
+        }
+
+        // Refund reserved funds back to user wallet
+        setUser(prev => {
+          if (!prev) return prev;
+          const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
+          if (isTargetUser) {
+            const isRoi = targetReq.walletSource === 'roi' || targetReq.method?.includes('ROI');
+            return {
+              ...prev,
+              roiWalletBalance: isRoi ? (prev.roiWalletBalance || 0) + Number(targetReq.amount || 0) : (prev.roiWalletBalance || 0),
+              mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : (prev.mainWalletBalance || 0) + Number(targetReq.amount || 0)
+            };
+          }
+          return prev;
+        });
+
+        // Update transaction status to Rejected
+        setTransactions(prev => prev.map(t => {
+          if (t.id === targetReq.id || t._backendId === backendId) {
+            return { ...t, status: 'Rejected' };
+          }
+          return t;
+        }));
+
+        showToast(`Package Activation request for ${targetReq.user} Rejected & Funds Refunded.`);
       }
 
       setAdminRequests(prev => prev.map(r => {

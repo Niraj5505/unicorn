@@ -327,14 +327,14 @@ export function AdminPage() {
             </div>
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              {['all', 'Deposit', 'Withdraw', 'KYC'].map(t => (
+              {['all', 'Deposit', 'Withdraw', 'Package Activation', 'KYC'].map(t => (
                 <button
                   key={t}
                   onClick={() => setFilterType(t)}
                   className={`chip ${filterType === t ? 'on' : ''}`}
                   style={{ fontSize: '12px', padding: '6px 14px' }}
                 >
-                  {t === 'all' ? 'All Types' : t === 'KYC' ? 'KYC Verifications' : t + 's'}
+                  {t === 'all' ? 'All Types' : t === 'KYC' ? 'KYC Verifications' : t === 'Package Activation' ? 'Packages' : t + 's'}
                 </button>
               ))}
               <button
@@ -484,6 +484,8 @@ export function AdminPage() {
                                 onClick={() => {
                                   const defaultNote = req.type.toLowerCase().includes('kyc')
                                     ? 'Government ID verified & approved'
+                                    : (req.type.toLowerCase().includes('package') || req.type.toLowerCase().includes('invest'))
+                                    ? 'Package activation approved & investment enabled'
                                     : (req.method && req.method.includes('USDT'))
                                     ? 'On-chain BSC transfer verified and approved'
                                     : 'Payment verified against bank statement';
@@ -633,6 +635,8 @@ export function AdminPage() {
                           onClick={() => {
                             const defaultNote = req.type.toLowerCase().includes('kyc')
                               ? 'Government ID verified & approved'
+                              : (req.type.toLowerCase().includes('package') || req.type.toLowerCase().includes('invest'))
+                              ? 'Package activation approved & investment enabled'
                               : (req.method && req.method.includes('USDT'))
                               ? 'On-chain BSC transfer verified and approved'
                               : 'Payment verified against bank statement';

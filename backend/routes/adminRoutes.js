@@ -74,6 +74,10 @@ router.patch('/settings', adminController.updatePlatformSettings);
 
 // 10. Investments
 router.get('/investments', investmentController.getAllInvestments);
+router.post('/investments/:id/approve', investmentController.approveInvestment);
+router.patch('/investments/:id/approve', investmentController.approveInvestment);
+router.post('/investments/:id/reject', investmentController.rejectInvestment);
+router.patch('/investments/:id/reject', investmentController.rejectInvestment);
 
 // 11. Trigger Manual 0.45% Daily ROI Cycle
 router.post('/roi/trigger', adminController.triggerDailyRoiCycle);

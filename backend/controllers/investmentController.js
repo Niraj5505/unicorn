@@ -54,23 +54,7 @@ exports.createInvestment = async (req, res, next) => {
       subtitle: `Tier ${pkg.tier} (₹${cost.toLocaleString('en-IN')}) via ${isRoi ? 'ROI Wallet' : 'Main Deposit Wallet'}`
     });
 
-    // Credit bonus UNC tokens (BEP-20) proportionally
-    const bonusUnc = pkg.bonusUnc > 0
-      ? Math.round((cost / minAmount) * pkg.bonusUnc)
-      : Math.round(cost / 100);
-
-    if (bonusUnc > 0) {
-      await ledgerService.credit({
-        userId: req.user._id,
-        walletType: 'unc',
-        amount: bonusUnc,
-        type: 'roi_credit',
-        description: `Bonus UNC Tokens · ${pkg.name}`,
-        subtitle: `Tier ${pkg.tier} Welcome Reward`
-      });
-    }
-
-    // Create confirmed Investment record
+    // Create Investment record with pending status (Awaiting Admin Approval)
     const investment = await Investment.create({
       userId: req.user._id,
       packageId: pkg.id,
@@ -80,28 +64,119 @@ exports.createInvestment = async (req, res, next) => {
       dailyRoiRate: pkg.dailyRoiRate,
       dailyRoiAmount,
       bonusUnc: pkg.bonusUnc,
-      status: 'confirmed',
-      paymentMethod: paymentMethod || 'main_wallet',
+      status: 'pending',
+      paymentMethod: isRoi ? 'roi_wallet' : (paymentMethod || 'main_wallet'),
       transactionReference: transactionReference || '',
       startDate: new Date()
     });
 
+    res.status(201).json({
+      success: true,
+      message: `Package activation request for ${pkg.name} (₹${cost.toLocaleString('en-IN')}) submitted. Awaiting administrative approval.`,
+      investment
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 2. Admin: Approve Investment
+exports.approveInvestment = async (req, res, next) => {
+  try {
+    const { reviewNotes } = req.body || {};
+    const investment = await Investment.findById(req.params.id);
+    if (!investment) {
+      return next(new ApiError(404, 'Investment request not found.'));
+    }
+
+    if (investment.status === 'confirmed' || investment.status === 'active' || investment.status === 'ACTIVE') {
+      return next(new ApiError(400, 'Investment is already approved and active.'));
+    }
+
+    if (investment.status !== 'pending') {
+      return next(new ApiError(400, `Investment cannot be approved from status ${investment.status}.`));
+    }
+
+    investment.status = 'confirmed';
+    investment.startDate = new Date();
+    await investment.save();
+
     // Explicitly record referral activation and active invested volume on user
     try {
-      await User.findByIdAndUpdate(req.user._id, {
-        $inc: { activeInvestedAmount: cost },
+      await User.findByIdAndUpdate(investment.userId, {
+        $inc: { activeInvestedAmount: investment.amount },
         $set: { isReferralActivated: true }
       });
+      const updatedUser = await User.findById(investment.userId);
+      if (updatedUser) {
+        await evaluateAndAwardRewards(updatedUser);
+      }
     } catch (uErr) {
       console.warn('[Investment User Update Notice]:', uErr.message);
     }
 
-    // Trigger Rank & Achiever evaluations for user and uplines
-    await evaluateAndAwardRewards(req.user);
+    // Credit bonus UNC tokens (BEP-20) proportionally
+    const cost = investment.amount;
+    const bonusUnc = investment.bonusUnc > 0
+      ? Math.round(cost / 100)
+      : Math.round(cost / 100);
 
-    res.status(201).json({
+    if (bonusUnc > 0) {
+      try {
+        await ledgerService.credit({
+          userId: investment.userId,
+          walletType: 'unc',
+          amount: bonusUnc,
+          type: 'roi_credit',
+          description: `Bonus UNC Tokens · ${investment.packageName}`,
+          subtitle: `Tier ${investment.tier} Welcome Reward`
+        });
+      } catch (lErr) {
+        console.warn('[Bonus UNC Ledger Notice]:', lErr.message);
+      }
+    }
+
+    res.json({
       success: true,
-      message: `Successfully activated ${pkg.name}! Fixed Daily ROI of ₹${dailyRoiAmount.toLocaleString('en-IN')} (0.45%) begins next cycle.`,
+      message: `Investment in ${investment.packageName} (₹${investment.amount.toLocaleString('en-IN')}) approved and activated!`,
+      investment
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 3. Admin: Reject Investment
+exports.rejectInvestment = async (req, res, next) => {
+  try {
+    const { reviewNotes } = req.body || {};
+    const investment = await Investment.findById(req.params.id);
+    if (!investment) {
+      return next(new ApiError(404, 'Investment request not found.'));
+    }
+
+    if (investment.status === 'confirmed' || investment.status === 'active') {
+      return next(new ApiError(400, 'Approved investments cannot be rejected directly.'));
+    }
+
+    investment.status = 'rejected';
+    await investment.save();
+
+    // Refund reserved funds back to user wallet
+    const chosenWallet = investment.paymentMethod === 'roi_wallet' ? 'roi' : 'main';
+    await ledgerService.credit({
+      userId: investment.userId,
+      walletType: chosenWallet,
+      amount: investment.amount,
+      type: 'refund',
+      referenceId: String(investment._id),
+      description: `Investment Request Rejected Refund · ${investment.packageName}`,
+      subtitle: reviewNotes || 'Package activation rejected by administrator'
+    });
+
+    res.json({
+      success: true,
+      message: `Investment request rejected and ₹${investment.amount.toLocaleString('en-IN')} refunded to user's wallet.`,
       investment
     });
   } catch (error) {
