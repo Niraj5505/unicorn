@@ -8,8 +8,7 @@ const RANK_TARGETS = [
   { target: 500000, bonus: 11000, rankName: 'Silver Star' },
   { target: 1000000, bonus: 20000, rankName: 'Gold Executive' },
   { target: 2500000, bonus: 45000, rankName: 'Diamond Director' },
-  { target: 5000000, bonus: 100000, rankName: 'Crown Ambassador' },
-  { target: 10000000, bonus: 300000, bonusRate: 0.03, percentage: 0.03, fixedBonus: 300000, rankName: 'Unicorn Legend' }
+  { target: 5000000, bonus: 100000, rankName: 'Crown Ambassador' }
 ];
 
 const ACHIEVER_TRIPS = [
@@ -58,51 +57,84 @@ async function getUserBusinessVolumes(userId, userReferralCode) {
 }
 
 /**
+ * Credits a single rank/package bonus and creates its Reward record idempotently.
+ */
+async function awardRankReward(user, rank, { referenceId = '', subtitle, idempotencyKey }) {
+  const bonusAmount = Number(rank.bonus || 0);
+  if (bonusAmount <= 0) return null;
+
+  const creditRes = await ledgerService.credit({
+    userId: user._id,
+    walletType: 'referral',
+    amount: bonusAmount,
+    type: 'rank_reward',
+    referenceId,
+    description: `Rank Bonus · ${rank.rankName}`,
+    subtitle,
+    idempotencyKey
+  });
+
+  if (creditRes?.duplicate) {
+    return null;
+  }
+
+  await Reward.create({
+    userId: user._id,
+    type: 'rank_bonus',
+    rewardName: `Rank Reward: ${rank.rankName}`,
+    targetVolume: rank.target,
+    bonusAmount,
+    status: 'claimed'
+  });
+
+  return { ...rank, bonusAmount };
+}
+
+/**
  * Evaluates and awards Rank Rewards & Achiever Trips
  */
-async function evaluateAndAwardRewards(user) {
+async function evaluateAndAwardRewards(user, approvedInvestment = null) {
   const { directVolume, totalBusiness } = await getUserBusinessVolumes(user._id, user.referralCode);
   let awardedRank = null;
 
-  // 1. Rank Rewards (One-Time): Award ONLY the highest achieved rank milestone,
-  // never retroactively cascading skipped lower tier bonuses on a jump.
-  const highestRank = getHighestEligibleRank(totalBusiness);
-  if (highestRank) {
-    const alreadyAwardedSameOrHigher = await Reward.findOne({
-      userId: user._id,
-      type: 'rank_bonus',
-      targetVolume: { $gte: highestRank.target }
-    });
+  // 1. Investment / Rank Bonus (5 tiers up to ₹50,00,000 -> ₹1,00,000; max ₹1,00,000)
+  if (approvedInvestment) {
+    const investmentAmount = Number(approvedInvestment.amount || 0);
+    const matchedRank = getHighestEligibleRank(investmentAmount);
+    if (matchedRank) {
+      const invId = approvedInvestment._id ? String(approvedInvestment._id) : `${Date.now()}_${investmentAmount}`;
+      awardedRank = await awardRankReward(user, matchedRank, {
+        referenceId: invId,
+        subtitle: `${approvedInvestment.packageName || 'Package'} investment (₹${investmentAmount.toLocaleString('en-IN')})`,
+        idempotencyKey: `invest_bonus_${invId}`
+      });
 
-    if (!alreadyAwardedSameOrHigher) {
-      const bonusAmount = highestRank.bonus || (highestRank.bonusRate ? Math.round(highestRank.target * highestRank.bonusRate) : highestRank.fixedBonus);
-
-      await Reward.create({
+      const highestProfileRank = getHighestEligibleRank(totalBusiness) || matchedRank;
+      if (user.rank !== highestProfileRank.rankName) {
+        user.rank = highestProfileRank.rankName;
+        await user.save();
+      }
+    }
+  } else {
+    const highestRank = getHighestEligibleRank(totalBusiness);
+    if (highestRank) {
+      const alreadyAwardedSameOrHigher = await Reward.findOne({
         userId: user._id,
         type: 'rank_bonus',
-        rewardName: `Rank Reward: ${highestRank.rankName}`,
-        targetVolume: highestRank.target,
-        bonusAmount,
-        status: 'claimed'
+        targetVolume: { $gte: highestRank.target }
       });
 
-      // Credit referral wallet
-      await ledgerService.credit({
-        userId: user._id,
-        walletType: 'referral',
-        amount: bonusAmount,
-        type: 'rank_reward',
-        description: `Rank Bonus · ${highestRank.rankName}`,
-        subtitle: `Achieved ₹${highestRank.target.toLocaleString('en-IN')} cumulative volume`,
-        idempotencyKey: `rank_bonus_${user._id}_${highestRank.target}`
-      });
+      if (!alreadyAwardedSameOrHigher) {
+        awardedRank = await awardRankReward(user, highestRank, {
+          subtitle: `Achieved ₹${highestRank.target.toLocaleString('en-IN')} cumulative volume`,
+          idempotencyKey: `rank_bonus_${user._id}_${highestRank.target}`
+        });
+      }
 
-      awardedRank = { ...highestRank, bonusAmount };
-    }
-
-    if (user.rank !== highestRank.rankName) {
-      user.rank = highestRank.rankName;
-      await user.save();
+      if (user.rank !== highestRank.rankName) {
+        user.rank = highestRank.rankName;
+        await user.save();
+      }
     }
   }
 

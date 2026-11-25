@@ -183,14 +183,13 @@ export const REFERRAL_LEVEL_TIERS = [
   { level: 26, label: 'L25+', rate: '0.125%', rateNum: 0.00125, minDirects: 15, note: 'Level 25 and beyond' }
 ];
 
-// Rank Reward Bonus (One-time, PDF Section 4)
+// Rank Reward Bonus (5 Tiers up to ₹50 Lakh)
 export const RANK_REWARD_BONUSES = [
   { target: 250000, bonus: 5000, label: '₹2.5 Lakh', bonusLabel: '₹5,000', achieved: true },
   { target: 500000, bonus: 11000, label: '₹5 Lakh', bonusLabel: '₹11,000', achieved: true },
   { target: 1000000, bonus: 20000, label: '₹10 Lakh', bonusLabel: '₹20,000', achieved: true },
   { target: 2500000, bonus: 45000, label: '₹25 Lakh', bonusLabel: '₹45,000', achieved: true },
-  { target: 5000000, bonus: 100000, label: '₹50 Lakh', bonusLabel: '₹1,00,000', achieved: true },
-  { target: 10000000, bonus: 300000, label: '₹1 Crore', bonusLabel: '3% (₹3,00,000)', achieved: false }
+  { target: 5000000, bonus: 100000, label: '₹50 Lakh', bonusLabel: '₹1,00,000', achieved: true }
 ];
 
 // Achiever Bonus (Direct Business in 4 months, PDF Section 5)

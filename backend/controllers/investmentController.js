@@ -142,7 +142,7 @@ exports.approveInvestment = async (req, res, next) => {
       });
       const updatedUser = await User.findById(investment.userId);
       if (updatedUser) {
-        await evaluateAndAwardRewards(updatedUser);
+        await evaluateAndAwardRewards(updatedUser, investment);
       }
     } catch (uErr) {
       console.warn('[Investment User Update Notice]:', uErr.message);

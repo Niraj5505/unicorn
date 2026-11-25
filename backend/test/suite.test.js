@@ -168,15 +168,14 @@ async function runTestSuite() {
   const l26Tier = getTierRuleForLevel(26);
   assert(l26Tier.rate === 0.00125 && l26Tier.minDirects === 15, 'Level 26+ requires 15 directs and yields 0.125%');
 
-  // TEST 7: Rank Reward Targets & Bonuses (One-Time)
+  // TEST 7: Rank Reward Targets & Bonuses (Max 5 Tiers up to ₹50 Lakh)
   console.log('\n[Test 7] Rank Reward Bonuses...');
   const rankMilestones = [
     { target: 250000, bonus: 5000 },
     { target: 500000, bonus: 11000 },
     { target: 1000000, bonus: 20000 },
     { target: 2500000, bonus: 45000 },
-    { target: 5000000, bonus: 100000 },
-    { target: 10000000, bonus: 300000 }
+    { target: 5000000, bonus: 100000 }
   ];
 
   for (const m of rankMilestones) {
@@ -185,6 +184,7 @@ async function runTestSuite() {
     const actualBonus = config.bonus || config.fixedBonus;
     assert(actualBonus === m.bonus, `Rank target ₹${m.target.toLocaleString('en-IN')} bonus is ₹${m.bonus.toLocaleString('en-IN')}`);
   }
+  assert(RANK_TARGETS.find(r => r.target === 10000000) === undefined, '₹1 Crore / ₹3,00,000 rank tier removed');
 
   // TEST 8: Achiever Bonus Trips (within 4 Months)
   console.log('\n[Test 8] Achiever Bonus Trips (4-Month Direct Volume)...');
