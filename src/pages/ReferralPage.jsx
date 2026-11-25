@@ -105,36 +105,10 @@ export function ReferralPage() {
     }
   };
 
-  const activeDirectsCount = Number(
-    user?.activeDirectsCount !== undefined
-      ? user.activeDirectsCount
-      : (team[1] || []).filter(m => Number(m.activeNum || 0) > 0).length
-  );
-  const totalDirectsCount = Number(
-    user?.totalDirects !== undefined ? user.totalDirects : (team[1] || []).length
-  );
-
-  const defaultTierBands = [
-    { label: 'Level 1', levelRange: [1, 1], rateLabel: '5%', minDirects: 2 },
-    { label: 'Levels 2–5', levelRange: [2, 5], rateLabel: '2%', minDirects: 4 },
-    { label: 'Levels 6–10', levelRange: [6, 10], rateLabel: '1%', minDirects: 7 },
-    { label: 'Levels 11–25', levelRange: [11, 25], rateLabel: '0.25%', minDirects: 12 },
-    { label: 'Level 26+', levelRange: [26, null], rateLabel: '0.125%', minDirects: 15 }
-  ];
-
-  const tierSummaryList = Array.isArray(user?.tierSummary) && user.tierSummary.length > 0
-    ? user.tierSummary
-    : defaultTierBands.map(b => ({
-        ...b,
-        activeDirects: activeDirectsCount,
-        unlocked: Boolean(isActivated && activeDirectsCount >= b.minDirects),
-        memberCount: 0
-      }));
-
   const populatedDeepLevels = Object.keys(team || {})
     .map(Number)
-    .filter(n => !isNaN(n) && n > 7 && (team[n] || []).length > 0);
-  const levelList = Array.from(new Set([1, 2, 3, 4, 5, 6, 7, ...populatedDeepLevels, ...(selectedLevel > 7 ? [selectedLevel] : [])])).sort((a, b) => a - b);
+    .filter(n => !isNaN(n) && n > 5 && (team[n] || []).length > 0);
+  const levelList = Array.from(new Set([1, 2, 3, 4, 5, ...populatedDeepLevels])).sort((a, b) => a - b);
 
   const members = team[selectedLevel] || [];
   const getTierForLevel = (lvl) => {
@@ -146,7 +120,6 @@ export function ReferralPage() {
     return { level: n, rate: '0.125%', minDirects: 15, label: 'Level 26+' };
   };
   const currentTier = getTierForLevel(selectedLevel);
-  const isCurrentLevelUnlocked = Boolean(isActivated && activeDirectsCount >= currentTier.minDirects);
 
   const getInitials = (name) => {
     if (!name) return 'U';
@@ -166,12 +139,7 @@ export function ReferralPage() {
         <div className="website-col-left" style={{ flex: '1 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Card 1: Your referral link */}
           <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '14px', color: 'var(--muted)' }}>Your referral link</span>
-              <span className="num" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)', background: 'var(--surface2)', padding: '2px 8px', borderRadius: '6px' }}>
-                CODE: {referralCode}
-              </span>
-            </div>
+            <span style={{ fontSize: '14px', color: 'var(--muted)' }}>Your referral link</span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span
@@ -202,20 +170,33 @@ export function ReferralPage() {
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button onClick={() => handleShare('whatsapp')} className="share">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' }}>
+              <button
+                onClick={() => handleShare('whatsapp')}
+                className="share"
+                style={{ width: '100%', height: '40px', padding: '0 8px', justifyContent: 'center', background: 'transparent', color: 'var(--btn-text)' }}
+              >
                 WhatsApp
               </button>
-              <button onClick={() => handleShare('telegram')} className="share">
+              <button
+                onClick={() => handleShare('telegram')}
+                className="share"
+                style={{ width: '100%', height: '40px', padding: '0 8px', justifyContent: 'center', background: 'transparent', color: 'var(--btn-text)' }}
+              >
                 Telegram
               </button>
-              <button onClick={() => handleShare('x')} className="share">
+              <button
+                onClick={() => handleShare('x')}
+                className="share"
+                style={{ width: '100%', height: '40px', padding: '0 8px', justifyContent: 'center', background: 'transparent', color: 'var(--btn-text)' }}
+              >
                 X
               </button>
-              <button onClick={() => handleShare('qr')} className="share">
-                QR Code
-              </button>
-              <button onClick={() => handleShare('more')} className="share">
+              <button
+                onClick={() => handleShare('more')}
+                className="share"
+                style={{ width: '100%', height: '40px', padding: '0 8px', justifyContent: 'center', background: 'transparent', color: 'var(--btn-text)' }}
+              >
                 More
               </button>
             </div>
@@ -279,52 +260,6 @@ export function ReferralPage() {
             </button>
           )}
 
-          {/* Card 3: Multi-Level ROI-on-ROI Commission Structure (5 Tiers) */}
-          <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>ROI-on-ROI Referral Tiers</h2>
-                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                  Earned on downline daily ROI (0.45%), requires active direct referrals
-                </span>
-              </div>
-              <span className="num" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)', background: 'var(--surface2)', padding: '4px 10px', borderRadius: '8px' }}>
-                {activeDirectsCount} Active / {totalDirectsCount} Total Directs
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {tierSummaryList.map((tier, idx) => (
-                <div
-                  key={tier.label || idx}
-                  onClick={() => setSelectedLevel(tier.levelRange?.[0] || 1)}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1.1fr 0.7fr 1.1fr auto',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '10px 12px',
-                    borderRadius: '10px',
-                    background: tier.unlocked ? 'rgba(16, 185, 129, 0.08)' : 'var(--surface2)',
-                    border: tier.unlocked ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid var(--border)',
-                    fontSize: '13px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span style={{ fontWeight: 600 }}>{tier.label}</span>
-                  <span className="num" style={{ fontWeight: 700, color: 'var(--accent-text)' }}>{tier.rateLabel}</span>
-                  <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Min {tier.minDirects} directs</span>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: tier.unlocked ? 'var(--pos)' : 'var(--muted)'
-                  }}>
-                    {tier.unlocked ? '✓ Unlocked' : `${Math.min(activeDirectsCount, tier.minDirects)}/${tier.minDirects}`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
 
         {/* Right Column: My Team */}
@@ -369,52 +304,37 @@ export function ReferralPage() {
             </div>
           ) : (
             <>
-              {/* Level Filter Chips + Level Jump for Levels 8–26+ */}
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
-                  {levelList.map(lvl => (
-                    <button
-                      key={lvl}
-                      onClick={() => setSelectedLevel(lvl)}
-                      className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
-                      aria-pressed={selectedLevel === lvl}
-                    >
-                      Level {lvl}
-                    </button>
-                  ))}
-                </div>
-                <select
-                  aria-label="Select referral level 1 to 26+"
-                  value={selectedLevel}
-                  onChange={(e) => setSelectedLevel(Number(e.target.value))}
-                  style={{
-                    background: 'var(--surface2)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text)',
-                    borderRadius: '10px',
-                    padding: '6px 10px',
-                    fontSize: '12px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {Array.from({ length: 26 }, (_, i) => i + 1).map(lvl => (
-                    <option key={lvl} value={lvl}>
-                      {lvl === 26 ? 'Level 26+' : `Level ${lvl}`}
-                    </option>
-                  ))}
-                </select>
+              {/* Level Filter Chips */}
+              <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {levelList.map(lvl => (
+                  <button
+                    key={lvl}
+                    onClick={() => setSelectedLevel(lvl)}
+                    className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
+                    aria-pressed={selectedLevel === lvl}
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '50%',
+                      padding: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    L{lvl === 26 ? '26+' : lvl}
+                  </button>
+                ))}
               </div>
 
-              {/* Level Commission Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: 'var(--muted)', flexWrap: 'wrap', gap: '8px' }}>
+              {/* Level Commission Subheader */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: 'var(--muted)' }}>
                 <span>
-                  Level {selectedLevel === 26 ? '26+' : selectedLevel} Downline ·{' '}
-                  <strong style={{ color: isCurrentLevelUnlocked ? 'var(--pos)' : 'var(--accent-text)' }}>
-                    {isCurrentLevelUnlocked ? '✓ Unlocked' : `🔒 Needs ${currentTier.minDirects} active directs (${activeDirectsCount}/${currentTier.minDirects})`}
-                  </strong>
+                  Level {selectedLevel === 26 ? '26+' : selectedLevel} · {members.length} {members.length === 1 ? 'member' : 'members'}
                 </span>
                 <span className="num" style={{ color: 'var(--text)', fontWeight: 600 }}>
-                  {currentTier.rate} ROI-on-ROI
+                  {currentTier.rate} commission
                 </span>
               </div>
 
@@ -428,7 +348,7 @@ export function ReferralPage() {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '14px',
-                        padding: '12px 0',
+                        padding: '14px 0',
                         borderTop: '1px solid var(--divider)',
                         minHeight: '64px'
                       }}
@@ -452,18 +372,11 @@ export function ReferralPage() {
                       </div>
 
                       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '15px', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {m.name}
-                          </span>
-                          {m.package && (
-                            <span style={{ fontSize: '10px', background: 'var(--surface2)', border: '1px solid var(--border)', padding: '1px 6px', borderRadius: '4px', color: 'var(--muted)' }}>
-                              {m.package}
-                            </span>
-                          )}
-                        </div>
+                        <span style={{ fontSize: '15px', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m.name}
+                        </span>
                         <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                          Joined {m.joined} {m.myCommission ? `· ${formatMoney(m.myCommission)}` : ''}
+                          Joined {m.joined}
                         </span>
                       </div>
 
@@ -479,10 +392,7 @@ export function ReferralPage() {
                   ))
                 ) : (
                   <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: '14px', borderTop: '1px solid var(--divider)' }}>
-                    <p style={{ margin: 0 }}>No direct members enrolled at Level {selectedLevel} yet.</p>
-                    <span style={{ fontSize: '12px', display: 'block', marginTop: '4px' }}>
-                      Share your referral link with your community to activate Level {selectedLevel} rewards!
-                    </span>
+                    <p style={{ margin: 0 }}>No members at Level {selectedLevel} yet.</p>
                   </div>
                 )}
               </div>
