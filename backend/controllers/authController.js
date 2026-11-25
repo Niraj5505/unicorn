@@ -687,7 +687,7 @@ function resolveFrontendBaseUrl(req) {
     return `https://${process.env.VERCEL_URL}`.replace(/\/+$/, '');
   }
   // Default to live production URL so email links ALWAYS work on mobile phones
-  return 'https://unicorn-neon-theta.vercel.app';
+  return 'https://www.ucfincorp.com';
 }
 
 // 9. Forgot Password

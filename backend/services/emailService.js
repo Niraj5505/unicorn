@@ -23,7 +23,7 @@ exports.sendPasswordResetEmail = async (email, resetToken, customBaseUrl) => {
     process.env.FRONTEND_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null) ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
-    'https://unicorn-neon-theta.vercel.app'
+    'https://www.ucfincorp.com'
   ).replace(/\/+$/, '');
   const resetUrl = `${frontendBase}/reset-password?token=${resetToken}`;
   const subject = 'UC Fincorp — Reset Your Password';

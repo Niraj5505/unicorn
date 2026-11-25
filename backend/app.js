@@ -28,20 +28,32 @@ app.set('trust proxy', 1);
 app.use(helmet());
 
 // 2. CORS Configuration
-const allowedOrigins = [
+const allowedOrigins = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  process.env.FRONTEND_URL,
-].filter(Boolean);
+  'https://ucfincorp.com',
+  'https://www.ucfincorp.com',
+  'https://unicorn-neon-theta.vercel.app',
+  process.env.FRONTEND_URL
+].filter(Boolean));
 
 app.use(cors({
   origin: function (origin, callback) {
     // Allow requests with no origin (e.g., curl, Postman, same-origin Vercel SSR)
     if (!origin) return callback(null, true);
-    // Allow any vercel.app subdomain automatically
-    if (origin.includes('.vercel.app') || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
+    if (allowedOrigins.has(origin)) return callback(null, true);
+    try {
+      const { hostname } = new URL(origin);
+      if (
+        hostname === 'ucfincorp.com' ||
+        hostname.endsWith('.ucfincorp.com') ||
+        hostname.endsWith('.vercel.app') ||
+        hostname === 'localhost' ||
+        hostname === '127.0.0.1'
+      ) {
+        return callback(null, true);
+      }
+    } catch (_) {}
     return callback(new Error('CORS: origin not allowed: ' + origin));
   },
   credentials: true,

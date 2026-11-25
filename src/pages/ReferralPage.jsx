@@ -9,7 +9,7 @@ export function ReferralPage() {
   const [showQrModal, setShowQrModal] = useState(false);
 
   const referralCode = user?.referralCode || 'UNC-88294';
-  const referralUrl = typeof window !== 'undefined' && window.location?.host ? `${window.location.host}/?ref=${referralCode}` : `unicorn-neon-theta.vercel.app/?ref=${referralCode}`;
+  const referralUrl = typeof window !== 'undefined' && window.location?.host ? `${window.location.host}/?ref=${referralCode}` : `www.ucfincorp.com/?ref=${referralCode}`;
 
   // Direct business progress calculation for Andaman Achiever Trip
   const directBizAmount = Number(user?.directBusiness || 0);
