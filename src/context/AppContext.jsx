@@ -308,7 +308,8 @@ export function AppProvider({ children }) {
             amount: 0,
             reference: u.kycDocumentId || '-',
             date: u.kycSubmittedAt ? new Date(u.kycSubmittedAt).toLocaleDateString('en-GB') : 'Pending',
-            status: 'Pending'
+            status: 'Pending',
+            _createdAt: u.kycSubmittedAt ? new Date(u.kycSubmittedAt).getTime() : 0
           }));
         allRequests.push(...kycItems);
       }
@@ -319,7 +320,7 @@ export function AppProvider({ children }) {
           .map(d => {
             const isUsdt = d.paymentMethod === 'USDT (BEP-20)' || d.currency === 'USDT' || d.paymentMethod === 'USDT';
             const st = (d.status || '').toLowerCase();
-            const normStatus = st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+            const normStatus = st === 'approved' ? 'Approved' : (st === 'rejected' || st === 'failed') ? 'Rejected' : 'Pending';
             const methodLabel = isUsdt ? 'USDT (BEP-20)' : (d.paymentMethod || 'UPI');
             const refVal = d.transactionReference || d.blockchainTxHash || '-';
             return {
@@ -337,7 +338,8 @@ export function AppProvider({ children }) {
               time: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : 'Just now',
               status: normStatus,
               reviewedBy: d.reviewedBy ? 'Administrator' : undefined,
-              reviewNotes: d.reviewNotes || ''
+              reviewNotes: d.reviewNotes || '',
+              _createdAt: d.createdAt ? new Date(d.createdAt).getTime() : 0
             };
           });
         allRequests.push(...depItems);
@@ -348,7 +350,7 @@ export function AppProvider({ children }) {
         const wdItems = withdrawalsRes.value.withdrawals
           .map(w => {
             const st = (w.status || '').toLowerCase();
-            const normStatus = (st === 'approved' || st === 'paid') ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+            const normStatus = (st === 'approved' || st === 'paid') ? 'Approved' : (st === 'rejected' || st === 'failed') ? 'Rejected' : 'Pending';
             return {
               id: w._id,
               _backendId: w._id,
@@ -364,7 +366,8 @@ export function AppProvider({ children }) {
               time: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : 'Just now',
               status: normStatus,
               reviewedBy: w.reviewedBy ? 'Administrator' : undefined,
-              reviewNotes: w.reviewNotes || ''
+              reviewNotes: w.reviewNotes || '',
+              _createdAt: w.createdAt ? new Date(w.createdAt).getTime() : 0
             };
           });
         allRequests.push(...wdItems);
@@ -374,7 +377,7 @@ export function AppProvider({ children }) {
       if (investRes.status === 'fulfilled' && investRes.value?.investments) {
         const invItems = investRes.value.investments.map(inv => {
           const st = (inv.status || '').toLowerCase();
-          const normStatus = (st === 'confirmed' || st === 'active' || st === 'approved') ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Pending';
+          const normStatus = (st === 'confirmed' || st === 'active' || st === 'approved') ? 'Approved' : (st === 'rejected' || st === 'failed') ? 'Rejected' : 'Pending';
           return {
             id: inv._id,
             _backendId: inv._id,
@@ -393,17 +396,18 @@ export function AppProvider({ children }) {
             tier: inv.tier,
             walletSource: inv.paymentMethod === 'roi_wallet' ? 'roi' : 'main',
             reviewedBy: inv.status === 'confirmed' ? 'Administrator' : undefined,
-            reviewNotes: inv.reviewNotes || ''
+            reviewNotes: inv.reviewNotes || '',
+            _createdAt: inv.createdAt ? new Date(inv.createdAt).getTime() : 0
           };
         });
         allRequests.push(...invItems);
       }
 
-      // Ensure Pending items appear first in the admin review queue
+      // Ensure Pending items appear first, ordered newest-first in the admin review queue
       allRequests.sort((a, b) => {
         if (a.status === 'Pending' && b.status !== 'Pending') return -1;
         if (a.status !== 'Pending' && b.status === 'Pending') return 1;
-        return 0;
+        return (b._createdAt || 0) - (a._createdAt || 0);
       });
 
       setAdminRequests(allRequests);
@@ -771,7 +775,13 @@ export function AppProvider({ children }) {
         });
       }
 
-      if (backendTxns.length > 0) {
+      const hasFulfilledApi =
+        depRes.status === 'fulfilled' ||
+        withRes.status === 'fulfilled' ||
+        txRes.status === 'fulfilled' ||
+        myInvRes.status === 'fulfilled';
+
+      if (hasFulfilledApi) {
         setTransactions(prev => {
           // Keep non-deposit, non-withdrawal, and non-invest transactions (like ROI or Referral income)
           const otherTxns = (prev || []).filter(t => {
@@ -1257,93 +1267,112 @@ export function AppProvider({ children }) {
     showToast('Web3 Wallet disconnected');
   };
 
-  // Submit INR Deposit (Manual Verification Flow)
-  const submitInrDeposit = async (utrNumber, amount) => {
+  // Shared helper to persist INR or USDT deposit requests to MongoDB
+  const submitDepositRequest = async ({ isUsdt, reference, amount }) => {
     const amtNum = Number(amount) || (depositAmount ? Number(depositAmount) : 0);
-    if (!amtNum || amtNum <= 0) {
-      showToast('Please enter a valid deposit amount', 'error');
+    if (!amtNum || amtNum < 100) {
+      showToast(isUsdt ? 'Minimum USDT deposit is $1 (₹100)' : 'Minimum INR deposit is ₹100', 'error');
       return false;
     }
-    const ref = (utrNumber || '').trim() || `UTR${Date.now()}`;
-
-    let backendDeposit = null;
-    // Sync with MongoDB backend
-    try {
-      const res = await walletAPI.submitDeposit({
-        amount: amtNum,
-        currency: 'INR',
-        paymentMethod: 'UPI',
-        transactionReference: ref
-      });
-      if (res && res.deposit) {
-        backendDeposit = res.deposit;
-      }
-    } catch (e) {
-      console.warn('Backend deposit notice:', e.message);
+    const cleanRef = (reference || '').trim();
+    if (!cleanRef) {
+      showToast(isUsdt ? 'Please enter your BEP-20 TxID Hash' : 'Please enter your UPI / UTR reference number', 'error');
+      return false;
     }
 
-    const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
-    const finalRef = backendDeposit?.transactionReference || ref;
+    let res;
+    try {
+      res = await walletAPI.submitDeposit(
+        isUsdt
+          ? {
+              amount: amtNum,
+              currency: 'USDT',
+              paymentMethod: 'USDT (BEP-20)',
+              blockchainTxHash: cleanRef,
+              transactionReference: cleanRef
+            }
+          : {
+              amount: amtNum,
+              currency: 'INR',
+              paymentMethod: 'UPI',
+              transactionReference: cleanRef
+            }
+      );
+    } catch (e) {
+      showToast(e.message || 'Failed to submit deposit request. Please check your details and try again.', 'error');
+      return false;
+    }
+
+    const backendDeposit = res?.deposit;
+    if (!backendDeposit || !backendDeposit._id) {
+      showToast(res?.message || 'Deposit could not be saved to server. Please try again.', 'error');
+      return false;
+    }
+
+    const assignedId = backendDeposit._id;
+    const savedRef = backendDeposit.transactionReference || backendDeposit.blockchainTxHash || cleanRef;
+    const methodLabel = isUsdt ? 'USDT (BEP-20)' : 'INR (UPI)';
+    const amountLabel = isUsdt
+      ? `+$${(amtNum / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })} (₹${amtNum.toLocaleString('en-IN')})`
+      : `+₹${amtNum.toLocaleString('en-IN')}`;
 
     const newTx = {
       id: assignedId,
-      _backendId: backendDeposit?._id,
+      _backendId: assignedId,
       type: 'deposit',
-      method: 'INR (UPI)',
-      title: 'Deposit · INR (UPI)',
+      method: methodLabel,
+      title: `Deposit · ${methodLabel}`,
       date: 'Just now',
       timestamp: Date.now(),
       amount: amtNum,
-      amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
+      amountFormatted: amountLabel,
       status: 'Pending',
-      txHash: `UTR: ${finalRef}`,
+      txHash: `${isUsdt ? 'Tx' : 'UTR'}: ${savedRef}`,
       wallet: 'Main Deposit Wallet'
     };
 
     const newAdminReq = {
       id: assignedId,
-      _backendId: backendDeposit?._id,
+      _backendId: assignedId,
       type: 'Deposit',
       user: `${user?.name || 'Investor'} (${user?.email || user?.id || 'UNC-ID'})`,
       userId: user?.id || user?._id,
-      method: 'INR (UPI)',
+      method: methodLabel,
       amount: amtNum,
-      reference: `UTR: ${finalRef}`,
-      ref: `UTR: ${finalRef}`,
+      ...(isUsdt ? { amountFormatted: `${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})` } : {}),
+      reference: `${isUsdt ? 'TxHash' : 'UTR'}: ${savedRef}`,
+      ref: `${isUsdt ? 'TxHash' : 'UTR'}: ${savedRef}`,
       date: 'Just now',
       time: 'Just now',
-      status: 'Pending'
+      status: 'Pending',
+      _createdAt: Date.now()
     };
 
     setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
     setAdminRequests(prev => [newAdminReq, ...prev.filter(r => r.id !== assignedId)]);
 
-    // Add notification
-    const newNotif = {
+    setNotifications(prev => [{
       id: `notif-${Date.now()}`,
-      title: 'INR Deposit Submitted',
-      body: `₹${amtNum.toLocaleString('en-IN')} via UPI UTR submitted. Your deposit is pending administrative verification.`,
+      title: isUsdt ? 'USDT Deposit Submitted' : 'INR Deposit Submitted',
+      body: `₹${amtNum.toLocaleString('en-IN')} via ${methodLabel} submitted. Your deposit is pending administrative verification.`,
       time: 'Just now',
       unread: true,
       type: 'deposit',
       iconType: 'deposit'
-    };
-    setNotifications(prev => [newNotif, ...prev]);
+    }, ...prev]);
 
-    // Add Admin Notification for deposit
-    const adminDepNotif = {
+    setAdminNotifications(prev => [{
       id: `admin-dep-${Date.now()}`,
-      title: 'New Deposit Verification Required',
-      body: `₹${amtNum.toLocaleString('en-IN')} via UPI (UTR: ${finalRef}) submitted by ${user?.name || 'User'}. Action required in Approval Queue.`,
+      title: isUsdt ? 'New USDT Deposit Verification Required' : 'New Deposit Verification Required',
+      body: `₹${amtNum.toLocaleString('en-IN')} via ${methodLabel} (Ref: ${savedRef.slice(0, 16)}...) submitted by ${user?.name || 'User'}. Action required in Approval Queue.`,
       time: 'Just now',
       unread: true,
       type: 'deposit',
       iconType: 'deposit',
       target: 'admin'
-    };
-    setAdminNotifications(prev => [adminDepNotif, ...prev]);
+    }, ...prev]);
 
-    showToast(`Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted! Status: Pending Admin Review.`);
+    showToast(`${isUsdt ? 'USDT ' : ''}Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted! Status: Pending Admin Review.`);
     navigateTo('transactions');
     setTimeout(() => {
       fetchUserTransactions();
@@ -1353,102 +1382,12 @@ export function AppProvider({ children }) {
     }, 600);
     return true;
   };
+
+  // Submit INR Deposit (Manual Verification Flow)
+  const submitInrDeposit = (utrNumber, amount) => submitDepositRequest({ isUsdt: false, reference: utrNumber, amount });
 
   // Submit USDT Deposit (Manual Verification Flow just like INR)
-  const submitUsdtDeposit = async (txHash, amount) => {
-    const amtNum = Number(amount) || (depositAmount ? Number(depositAmount) : 0);
-    if (!amtNum || amtNum <= 0) {
-      showToast('Please enter a valid deposit amount', 'error');
-      return false;
-    }
-    const hash = (txHash || '').trim() || `0x${Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
-
-    let backendDeposit = null;
-    // Sync with MongoDB backend
-    try {
-      const res = await walletAPI.submitDeposit({
-        amount: amtNum,
-        currency: 'USDT',
-        paymentMethod: 'USDT (BEP-20)',
-        blockchainTxHash: hash,
-        transactionReference: hash
-      });
-      if (res && res.deposit) {
-        backendDeposit = res.deposit;
-      }
-    } catch (e) {
-      console.warn('Backend USDT deposit notice:', e.message);
-    }
-
-    const assignedId = backendDeposit?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;
-
-    const newTx = {
-      id: assignedId,
-      _backendId: backendDeposit?._id,
-      type: 'deposit',
-      method: 'USDT (BEP-20)',
-      title: 'Deposit · USDT (BEP-20)',
-      date: 'Just now',
-      timestamp: Date.now(),
-      amount: amtNum,
-      amountFormatted: `+${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`,
-      status: 'Pending',
-      txHash: `Tx: ${hash}`,
-      wallet: 'Main Deposit Wallet'
-    };
-
-    const newAdminReq = {
-      id: assignedId,
-      _backendId: backendDeposit?._id,
-      type: 'Deposit',
-      user: `${user?.name || 'Investor'} (${user?.email || user?.id || 'UNC-ID'})`,
-      userId: user?.id || user?._id,
-      method: 'USDT (BEP-20)',
-      amount: amtNum,
-      amountFormatted: `${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`,
-      reference: `TxHash: ${hash}`,
-      ref: `TxHash: ${hash}`,
-      date: 'Just now',
-      time: 'Just now',
-      status: 'Pending'
-    };
-
-    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
-    setAdminRequests(prev => [newAdminReq, ...prev.filter(r => r.id !== assignedId)]);
-
-    const newNotif = {
-      id: `notif-${Date.now()}`,
-      title: 'USDT Deposit Submitted',
-      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (BEP-20) submitted. Your deposit is pending administrative verification.`,
-      time: 'Just now',
-      unread: true,
-      type: 'deposit',
-      iconType: 'deposit'
-    };
-    setNotifications(prev => [newNotif, ...prev]);
-
-    const adminDepNotif = {
-      id: `admin-dep-${Date.now()}`,
-      title: 'New USDT Deposit Verification Required',
-      body: `₹${amtNum.toLocaleString('en-IN')} via USDT (TxHash: ${hash.slice(0, 16)}...) submitted by ${user?.name || 'User'}. Action required in Approval Queue.`,
-      time: 'Just now',
-      unread: true,
-      type: 'deposit',
-      iconType: 'deposit',
-      target: 'admin'
-    };
-    setAdminNotifications(prev => [adminDepNotif, ...prev]);
-
-    showToast(`USDT Deposit of ₹${amtNum.toLocaleString('en-IN')} submitted! Status: Pending Admin Review.`);
-    navigateTo('transactions');
-    setTimeout(() => {
-      fetchUserTransactions();
-      if (user?.role === 'admin' || user?.role === 'ADMIN') {
-        fetchAdminRequests();
-      }
-    }, 600);
-    return true;
-  };
+  const submitUsdtDeposit = (txHash, amount) => submitDepositRequest({ isUsdt: true, reference: txHash, amount });
 
   // Invest in a Package
   const investInPackage = async (pkgId, customAmount, walletSource = 'main') => {

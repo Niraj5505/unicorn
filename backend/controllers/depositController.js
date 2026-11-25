@@ -20,6 +20,9 @@ exports.submitDeposit = async (req, res, next) => {
     if (!numAmount || numAmount <= 0) {
       return next(new ApiError(400, 'Valid deposit amount is required.'));
     }
+    if (numAmount < 100) {
+      return next(new ApiError(400, 'Minimum deposit amount is ₹100 ($1 USDT).'));
+    }
 
     const isUsdt = paymentMethod === 'USDT (BEP-20)' || currency === 'USDT' || paymentMethod === 'USDT';
     const ref = (transactionReference || blockchainTxHash || '').trim();
@@ -28,7 +31,7 @@ exports.submitDeposit = async (req, res, next) => {
       return next(new ApiError(400, isUsdt ? 'Blockchain TxHash is required for USDT deposit.' : 'Transaction reference/UTR number is required.'));
     }
 
-    // Check duplicate transaction reference or txHash across all non-rejected records
+    // Check duplicate transaction reference or txHash across all non-rejected/non-failed records
     const existing = await Deposit.findOne({
       $or: [
         { transactionReference: ref },
@@ -37,19 +40,31 @@ exports.submitDeposit = async (req, res, next) => {
       status: { $nin: ['rejected', 'failed', 'REJECTED', 'FAILED'] }
     });
 
-    let finalRef = ref;
     if (existing) {
-      if (existing.status === 'pending') {
+      const isSameUser = String(existing.userId) === String(req.user._id);
+      const isPending = String(existing.status || '').toLowerCase() === 'pending';
+      const ageMs = existing.createdAt ? (Date.now() - new Date(existing.createdAt).getTime()) : Infinity;
+      const isSameSubmission = isSameUser && isPending && Number(existing.amount) === numAmount && ageMs < 15000;
+
+      // Only treat as idempotent retry if the exact same user accidentally double-clicked within 15 seconds
+      if (isSameSubmission) {
         return res.status(200).json({
           success: true,
           status: 'pending',
-          message: `INR Deposit request with reference ${ref} is already registered and pending administrative review.`,
+          message: `Deposit request with reference ${ref} has already been received and is pending administrative review.`,
           deposit: existing
         });
       }
-      // If previous deposit was already processed, in sandbox/test mode allow repeated testing
-      finalRef = `${ref}-${Date.now().toString().slice(-4)}`;
+
+      return next(new ApiError(
+        400,
+        isUsdt
+          ? 'This Blockchain TxHash has already been submitted. Please enter a unique TxHash.'
+          : 'This UTR / Transaction Reference has already been submitted. Please enter a unique reference.'
+      ));
     }
+
+    const finalRef = ref;
 
     // Normalize paymentMethod for schema compatibility
     let normalizedMethod = paymentMethod || (isUsdt ? 'USDT (BEP-20)' : 'UPI');
@@ -84,7 +99,7 @@ exports.submitDeposit = async (req, res, next) => {
     // ==========================================
     // WORKFLOW B: USDT MANUAL REVIEW (ADMIN APPROVAL REQUIRED)
     // ==========================================
-    const txHash = (blockchainTxHash || ref).trim();
+    const txHash = ref;
 
     const deposit = new Deposit({
       userId: req.user._id,
@@ -100,18 +115,22 @@ exports.submitDeposit = async (req, res, next) => {
 
     await deposit.save();
 
-    await AuditLog.create({
-      performedBy: req.user._id,
-      action: 'SUBMIT_USDT_DEPOSIT',
-      entityType: 'Deposit',
-      entityId: deposit._id,
-      details: { txHash, amount: numAmount, status: 'pending' }
-    });
+    try {
+      await AuditLog.create({
+        performedBy: req.user._id,
+        action: 'SUBMIT_USDT_DEPOSIT',
+        entityType: 'Deposit',
+        entityId: deposit._id,
+        details: { txHash, amount: numAmount, status: 'pending' }
+      });
+    } catch (auditErr) {
+      console.warn('[Deposit] AuditLog notice:', auditErr.message);
+    }
 
     return res.status(201).json({
       success: true,
       status: 'pending',
-      message: `USDT Deposit request of ₹${numAmount.toLocaleString('en-IN')} submitted. Awaiting administrative verification.`,
+      message: `USDT Deposit request of $${(numAmount / 100).toLocaleString('en-US')} (₹${numAmount.toLocaleString('en-IN')}) submitted. Awaiting administrative verification.`,
       deposit
     });
   } catch (error) {

@@ -115,7 +115,11 @@ export function DepositPage() {
       showToast('Please enter a valid deposit amount', 'error');
       return;
     }
-    const finalInr = currency === 'INR' ? cleanAmount : cleanAmount * 100;
+    const finalInr = currency === 'INR' ? Math.round(cleanAmount) : Math.round(cleanAmount * 100);
+    if (finalInr < 100) {
+      showToast('Minimum INR deposit is ₹100', 'error');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const ok = await submitInrDeposit(cleanUtr, finalInr);
@@ -145,7 +149,11 @@ export function DepositPage() {
       showToast('Please enter a valid deposit amount', 'error');
       return;
     }
-    const finalInr = (currency === 'USD' ? cleanAmount : Math.round(cleanAmount / 100)) * 100;
+    const finalInr = currency === 'USD' ? Math.round(cleanAmount * 100) : Math.round(cleanAmount);
+    if (finalInr < 100) {
+      showToast('Minimum USDT deposit is $1 (₹100)', 'error');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const ok = await submitUsdtDeposit(cleanHash, finalInr);
@@ -255,8 +263,14 @@ export function DepositPage() {
 
             <button
               onClick={() => {
-                if (!amountInput || Number(amountInput) <= 0) {
+                const entered = Number(amountInput);
+                if (!amountInput || !entered || entered <= 0) {
                   showToast('Please enter a valid deposit amount', 'error');
+                  return;
+                }
+                const equivalentInr = depositMethod === 'USD' ? Math.round(entered * 100) : Math.round(entered);
+                if (equivalentInr < 100) {
+                  showToast(depositMethod === 'USD' ? 'Minimum USDT deposit is $1 (₹100)' : 'Minimum INR deposit is ₹100', 'error');
                   return;
                 }
                 setStep(depositMethod === 'USD' ? 'usdt' : 'inr');
