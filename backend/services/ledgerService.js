@@ -78,6 +78,10 @@ async function getOrCreateWallet(userId) {
   };
 }
 
+function roundCurrency(val) {
+  return Math.round(Number(val || 0) * 100) / 100;
+}
+
 /**
  * Credits funds into a user wallet and writes an immutable double-entry ledger record
  */
@@ -92,9 +96,9 @@ exports.credit = async ({
   txHash = '',
   idempotencyKey = null
 }) => {
-  const numAmount = Math.round(Number(amount));
+  const numAmount = roundCurrency(amount);
   if (isNaN(numAmount) || numAmount <= 0) {
-    throw new ApiError(400, 'Invalid credit amount. Must be positive integer.');
+    throw new ApiError(400, 'Invalid credit amount. Must be positive.');
   }
 
   // Idempotency check
@@ -108,11 +112,11 @@ exports.credit = async ({
   const accountType = normalizeType(walletType);
   const account = await getOrCreateAccount(userId, accountType);
 
-  let balanceBefore = account.balance;
-  let balanceAfter = balanceBefore + numAmount;
+  const balanceBefore = roundCurrency(account.balance);
+  const balanceAfter = roundCurrency(balanceBefore + numAmount);
 
   if (String(walletType).toLowerCase() === 'unc') {
-    account.balanceUNC = (account.balanceUNC || 0) + numAmount;
+    account.balanceUNC = roundCurrency((account.balanceUNC || 0) + numAmount);
     account.uncBalance = account.balanceUNC;
   } else {
     account.balance = balanceAfter;
@@ -133,7 +137,7 @@ exports.credit = async ({
     amount: numAmount,
     amountINR: numAmount,
     amountUNC: String(walletType).toLowerCase() === 'unc' ? numAmount : 0,
-    amountFormatted: `+₹${numAmount.toLocaleString('en-IN')}`,
+    amountFormatted: `+₹${numAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
     direction: 'CREDIT',
     entryType: 'credit',
     balanceBefore,
@@ -163,15 +167,15 @@ exports.debit = async ({
   txHash = '',
   idempotencyKey = null
 }) => {
-  const numAmount = Math.round(Number(amount));
+  const numAmount = roundCurrency(amount);
   if (isNaN(numAmount) || numAmount <= 0) {
-    throw new ApiError(400, 'Invalid debit amount. Must be positive integer.');
+    throw new ApiError(400, 'Invalid debit amount. Must be positive.');
   }
 
   const accountType = normalizeType(walletType);
   const account = await getOrCreateAccount(userId, accountType);
 
-  const available = Math.max(0, account.balance - (account.reservedWithdrawal || 0));
+  const available = getAvailableBalance(account);
   if (available < numAmount) {
     throw new ApiError(
       400,
@@ -179,8 +183,8 @@ exports.debit = async ({
     );
   }
 
-  const balanceBefore = account.balance;
-  const balanceAfter = balanceBefore - numAmount;
+  const balanceBefore = roundCurrency(account.balance);
+  const balanceAfter = roundCurrency(balanceBefore - numAmount);
 
   account.balance = balanceAfter;
   account.balanceINR = balanceAfter;
@@ -218,11 +222,11 @@ exports.debit = async ({
  * to strictly prevent double-spending
  */
 exports.reserveForWithdrawal = async (userId, walletType, amount) => {
-  const numAmount = Math.round(Number(amount));
+  const numAmount = roundCurrency(amount);
   const accountType = normalizeType(walletType);
   const account = await getOrCreateAccount(userId, accountType);
 
-  const available = Math.max(0, account.balance - (account.reservedWithdrawal || 0));
+  const available = getAvailableBalance(account);
   if (available < numAmount) {
     throw new ApiError(
       400,
@@ -230,7 +234,7 @@ exports.reserveForWithdrawal = async (userId, walletType, amount) => {
     );
   }
 
-  account.reservedWithdrawal = (account.reservedWithdrawal || 0) + numAmount;
+  account.reservedWithdrawal = roundCurrency((account.reservedWithdrawal || 0) + numAmount);
   account.lockedBalance = account.reservedWithdrawal;
   await account.save();
 
@@ -241,11 +245,11 @@ exports.reserveForWithdrawal = async (userId, walletType, amount) => {
  * Releases reserved funds back to available balance if withdrawal is rejected
  */
 exports.releaseReservedWithdrawal = async (userId, walletType, amount) => {
-  const numAmount = Math.round(Number(amount));
+  const numAmount = roundCurrency(amount);
   const accountType = normalizeType(walletType);
   const account = await getOrCreateAccount(userId, accountType);
 
-  account.reservedWithdrawal = Math.max(0, (account.reservedWithdrawal || 0) - numAmount);
+  account.reservedWithdrawal = Math.max(0, roundCurrency((account.reservedWithdrawal || 0) - numAmount));
   account.lockedBalance = account.reservedWithdrawal;
   await account.save();
 
@@ -256,12 +260,12 @@ exports.releaseReservedWithdrawal = async (userId, walletType, amount) => {
  * Finalizes payout by clearing reserved amount and deducting from balance
  */
 exports.finalizeWithdrawal = async (userId, walletType, amount) => {
-  const numAmount = Math.round(Number(amount));
+  const numAmount = roundCurrency(amount);
   const accountType = normalizeType(walletType);
   const account = await getOrCreateAccount(userId, accountType);
 
-  account.reservedWithdrawal = Math.max(0, (account.reservedWithdrawal || 0) - numAmount);
-  account.balance = Math.max(0, account.balance - numAmount);
+  account.reservedWithdrawal = Math.max(0, roundCurrency((account.reservedWithdrawal || 0) - numAmount));
+  account.balance = Math.max(0, roundCurrency(account.balance - numAmount));
   account.balanceINR = account.balance;
   account.lockedBalance = account.reservedWithdrawal;
   if (accountType === 'MAIN') account.mainBalance = account.balance;

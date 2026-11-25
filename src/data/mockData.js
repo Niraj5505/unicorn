@@ -171,16 +171,13 @@ export const INVESTMENT_PACKAGES = [
   }
 ];
 
-// Referral Commission Levels (PDF Section 3: ROI on ROI)
+// Referral Commission Levels (Section 3: ROI on ROI - Resolved Non-Overlapping Boundaries)
 export const REFERRAL_LEVEL_TIERS = [
-  { level: 1, label: 'L1', rate: '5%', rateNum: 0.05, minDirects: 2, note: 'Direct referrals' },
-  { level: 2, label: 'L2', rate: '2%', rateNum: 0.02, minDirects: 4, note: 'Team generation 2' },
-  { level: 3, label: 'L3', rate: '2%', rateNum: 0.02, minDirects: 4, note: 'Team generation 3' },
-  { level: 4, label: 'L4', rate: '2%', rateNum: 0.02, minDirects: 4, note: 'Team generation 4' },
-  { level: 5, label: 'L5', rate: '2%', rateNum: 0.02, minDirects: 4, note: 'Team generation 5' },
-  { level: 6, label: 'L6-10', rate: '1%', rateNum: 0.01, minDirects: 7, note: 'Levels 5–10' },
-  { level: 11, label: 'L10-25', rate: '0.25%', rateNum: 0.0025, minDirects: 12, note: 'Levels 10–25' },
-  { level: 26, label: 'L25+', rate: '0.125%', rateNum: 0.00125, minDirects: 15, note: 'Level 25 and beyond' }
+  { level: 1, levelRange: [1, 1], label: 'Level 1', rate: '5%', rateNum: 0.05, minDirects: 2, note: 'Level 1 · Min 2 active directs' },
+  { level: 2, levelRange: [2, 5], label: 'Levels 2–5', rate: '2%', rateNum: 0.02, minDirects: 4, note: 'Levels 2–5 · Min 4 active directs' },
+  { level: 6, levelRange: [6, 10], label: 'Levels 6–10', rate: '1%', rateNum: 0.01, minDirects: 7, note: 'Levels 6–10 · Min 7 active directs' },
+  { level: 11, levelRange: [11, 25], label: 'Levels 11–25', rate: '0.25%', rateNum: 0.0025, minDirects: 12, note: 'Levels 11–25 · Min 12 active directs' },
+  { level: 26, levelRange: [26, null], label: 'Level 26+', rate: '0.125%', rateNum: 0.00125, minDirects: 15, note: 'Level 26+ · Min 15 active directs' }
 ];
 
 // Rank Reward Bonus (5 Tiers up to ₹50 Lakh)

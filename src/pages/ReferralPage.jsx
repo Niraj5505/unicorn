@@ -105,13 +105,48 @@ export function ReferralPage() {
     }
   };
 
-  const levelList = [1, 2, 3, 4, 5, 6, 7];
+  const activeDirectsCount = Number(
+    user?.activeDirectsCount !== undefined
+      ? user.activeDirectsCount
+      : (team[1] || []).filter(m => Number(m.activeNum || 0) > 0).length
+  );
+  const totalDirectsCount = Number(
+    user?.totalDirects !== undefined ? user.totalDirects : (team[1] || []).length
+  );
+
+  const defaultTierBands = [
+    { label: 'Level 1', levelRange: [1, 1], rateLabel: '5%', minDirects: 2 },
+    { label: 'Levels 2–5', levelRange: [2, 5], rateLabel: '2%', minDirects: 4 },
+    { label: 'Levels 6–10', levelRange: [6, 10], rateLabel: '1%', minDirects: 7 },
+    { label: 'Levels 11–25', levelRange: [11, 25], rateLabel: '0.25%', minDirects: 12 },
+    { label: 'Level 26+', levelRange: [26, null], rateLabel: '0.125%', minDirects: 15 }
+  ];
+
+  const tierSummaryList = Array.isArray(user?.tierSummary) && user.tierSummary.length > 0
+    ? user.tierSummary
+    : defaultTierBands.map(b => ({
+        ...b,
+        activeDirects: activeDirectsCount,
+        unlocked: Boolean(isActivated && activeDirectsCount >= b.minDirects),
+        memberCount: 0
+      }));
+
+  const populatedDeepLevels = Object.keys(team || {})
+    .map(Number)
+    .filter(n => !isNaN(n) && n > 7 && (team[n] || []).length > 0);
+  const levelList = Array.from(new Set([1, 2, 3, 4, 5, 6, 7, ...populatedDeepLevels, ...(selectedLevel > 7 ? [selectedLevel] : [])])).sort((a, b) => a - b);
+
   const members = team[selectedLevel] || [];
-  const currentTier = referralTiers.find(t => t.level === selectedLevel) || {
-    level: selectedLevel,
-    rate: selectedLevel === 1 ? '5%' : selectedLevel <= 5 ? '2%' : selectedLevel <= 10 ? '1%' : selectedLevel <= 25 ? '0.25%' : '0.125%',
-    minDirects: selectedLevel === 1 ? 2 : selectedLevel <= 5 ? 4 : selectedLevel <= 10 ? 7 : selectedLevel <= 25 ? 12 : 15
+  const getTierForLevel = (lvl) => {
+    const n = Number(lvl);
+    if (n === 1) return { level: 1, rate: '5%', minDirects: 2, label: 'Level 1' };
+    if (n >= 2 && n <= 5) return { level: n, rate: '2%', minDirects: 4, label: 'Levels 2–5' };
+    if (n >= 6 && n <= 10) return { level: n, rate: '1%', minDirects: 7, label: 'Levels 6–10' };
+    if (n >= 11 && n <= 25) return { level: n, rate: '0.25%', minDirects: 12, label: 'Levels 11–25' };
+    return { level: n, rate: '0.125%', minDirects: 15, label: 'Level 26+' };
   };
+  const currentTier = getTierForLevel(selectedLevel);
+  const isCurrentLevelUnlocked = Boolean(isActivated && activeDirectsCount >= currentTier.minDirects);
 
   const getInitials = (name) => {
     if (!name) return 'U';
@@ -243,6 +278,53 @@ export function ReferralPage() {
               <span>Activate Referrals</span>
             </button>
           )}
+
+          {/* Card 3: Multi-Level ROI-on-ROI Commission Structure (5 Tiers) */}
+          <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>ROI-on-ROI Referral Tiers</h2>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Earned on downline daily ROI (0.45%), requires active direct referrals
+                </span>
+              </div>
+              <span className="num" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-text)', background: 'var(--surface2)', padding: '4px 10px', borderRadius: '8px' }}>
+                {activeDirectsCount} Active / {totalDirectsCount} Total Directs
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {tierSummaryList.map((tier, idx) => (
+                <div
+                  key={tier.label || idx}
+                  onClick={() => setSelectedLevel(tier.levelRange?.[0] || 1)}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.1fr 0.7fr 1.1fr auto',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: tier.unlocked ? 'rgba(16, 185, 129, 0.08)' : 'var(--surface2)',
+                    border: tier.unlocked ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid var(--border)',
+                    fontSize: '13px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <span style={{ fontWeight: 600 }}>{tier.label}</span>
+                  <span className="num" style={{ fontWeight: 700, color: 'var(--accent-text)' }}>{tier.rateLabel}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Min {tier.minDirects} directs</span>
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: tier.unlocked ? 'var(--pos)' : 'var(--muted)'
+                  }}>
+                    {tier.unlocked ? '✓ Unlocked' : `${Math.min(activeDirectsCount, tier.minDirects)}/${tier.minDirects}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
 
         {/* Right Column: My Team */}
@@ -287,23 +369,50 @@ export function ReferralPage() {
             </div>
           ) : (
             <>
-              {/* Level Filter Chips */}
-              <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {levelList.map(lvl => (
-                  <button
-                    key={lvl}
-                    onClick={() => setSelectedLevel(lvl)}
-                    className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
-                    aria-pressed={selectedLevel === lvl}
-                  >
-                    Level {lvl}
-                  </button>
-                ))}
+              {/* Level Filter Chips + Level Jump for Levels 8–26+ */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
+                  {levelList.map(lvl => (
+                    <button
+                      key={lvl}
+                      onClick={() => setSelectedLevel(lvl)}
+                      className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
+                      aria-pressed={selectedLevel === lvl}
+                    >
+                      Level {lvl}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Select referral level 1 to 26+"
+                  value={selectedLevel}
+                  onChange={(e) => setSelectedLevel(Number(e.target.value))}
+                  style={{
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    borderRadius: '10px',
+                    padding: '6px 10px',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {Array.from({ length: 26 }, (_, i) => i + 1).map(lvl => (
+                    <option key={lvl} value={lvl}>
+                      {lvl === 26 ? 'Level 26+' : `Level ${lvl}`}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Level Commission Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px', color: 'var(--muted)' }}>
-                <span>Level {selectedLevel} Downline</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: 'var(--muted)', flexWrap: 'wrap', gap: '8px' }}>
+                <span>
+                  Level {selectedLevel === 26 ? '26+' : selectedLevel} Downline ·{' '}
+                  <strong style={{ color: isCurrentLevelUnlocked ? 'var(--pos)' : 'var(--accent-text)' }}>
+                    {isCurrentLevelUnlocked ? '✓ Unlocked' : `🔒 Needs ${currentTier.minDirects} active directs (${activeDirectsCount}/${currentTier.minDirects})`}
+                  </strong>
+                </span>
                 <span className="num" style={{ color: 'var(--text)', fontWeight: 600 }}>
                   {currentTier.rate} ROI-on-ROI
                 </span>

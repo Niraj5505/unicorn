@@ -895,24 +895,39 @@ export function AppProvider({ children }) {
         })
         .catch(() => { });
 
-      // Sync real referral team & direct business from MongoDB
+      // Sync real multi-level referral team & direct business from MongoDB
       referralAPI.getOverview()
         .then(refRes => {
           if (refRes && refRes.data) {
-            const { directs, directVolume, totalBusiness, directsCount } = refRes.data;
-            if (Array.isArray(directs)) {
-              setTeam(prev => ({
-                ...prev,
-                1: directs
-              }));
+            const {
+              levels,
+              directs,
+              directVolume,
+              teamVolume,
+              totalBusiness,
+              directsCount,
+              activeDirectsCount,
+              tierSummary,
+              maxLevelReached,
+              totalDownlineCount
+            } = refRes.data;
+            if (levels && typeof levels === 'object') {
+              setTeam(levels);
+            } else if (Array.isArray(directs)) {
+              setTeam({ 1: directs });
             }
             setUser(prev => {
               if (!prev) return prev;
               return {
                 ...prev,
                 totalDirects: directsCount !== undefined ? directsCount : (directs?.length ?? prev.totalDirects),
+                activeDirectsCount: activeDirectsCount !== undefined ? activeDirectsCount : prev.activeDirectsCount,
                 directBusiness: directVolume !== undefined ? directVolume : prev.directBusiness,
-                teamBusiness: totalBusiness !== undefined ? totalBusiness : prev.teamBusiness
+                teamBusiness: totalBusiness !== undefined ? totalBusiness : prev.teamBusiness,
+                teamVolume: teamVolume !== undefined ? teamVolume : prev.teamVolume,
+                tierSummary: Array.isArray(tierSummary) ? tierSummary : prev.tierSummary,
+                maxLevelReached: maxLevelReached !== undefined ? maxLevelReached : prev.maxLevelReached,
+                totalDownlineCount: totalDownlineCount !== undefined ? totalDownlineCount : prev.totalDownlineCount
               };
             });
           }
@@ -1016,9 +1031,10 @@ export function AppProvider({ children }) {
     const isNegative = num < 0;
     const abs = Math.abs(num);
     const converted = currency === 'USD' ? abs / currencyRate : abs;
+    const hasFraction = Math.abs(converted - Math.round(converted)) > 0.001;
     const formatted = converted.toLocaleString(currency === 'USD' ? 'en-US' : 'en-IN', {
-      maximumFractionDigits: currency === 'USD' ? 2 : 0,
-      minimumFractionDigits: (options.fixedDecimals && currency === 'USD') ? 2 : 0
+      maximumFractionDigits: (currency === 'USD' || hasFraction) ? 2 : 0,
+      minimumFractionDigits: ((options.fixedDecimals && currency === 'USD') || hasFraction) ? 2 : 0
     });
     const prefix = isNegative ? '-' : (options.includePlus && num > 0 ? '+' : '');
     return `${prefix}${currencySymbol}${formatted}`;

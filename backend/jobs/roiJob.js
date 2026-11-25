@@ -147,7 +147,12 @@ async function runDailyRoiJob(options = {}) {
 
     // 3. Referral commissions calculated from eligible ROI, not original investment principal
     try {
-      await distributeRoiOnRoi(user, calculatedAmount, inv._id);
+      const distributed = await distributeRoiOnRoi(user, calculatedAmount, inv._id, dateStr);
+      if (Array.isArray(distributed) && distributed.length > 0) {
+        const refSum = distributed.reduce((sum, d) => sum + Number(d.amount || 0), 0);
+        inv.totalReferralCredited = Math.round(((inv.totalReferralCredited || 0) + refSum) * 100) / 100;
+        await inv.save();
+      }
     } catch (refErr) {
       console.warn(`[ROI Job] Referral distribution notice for user ${user._id}:`, refErr.message);
     }
