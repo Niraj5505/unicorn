@@ -212,6 +212,9 @@ exports.approveWithdrawal = async (req, res, next) => {
       return next(new ApiError(400, `Withdrawal is already ${withdrawal.status}.`));
     }
 
+    // Finalize payout deduction immediately on admin approval so balance & reservedWithdrawal update accurately
+    await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
+
     withdrawal.status = 'approved';
     withdrawal.reviewedBy = req.user._id;
     withdrawal.adminNotes = adminNotes || 'Approved by compliance';
@@ -288,8 +291,10 @@ exports.markPaid = async (req, res, next) => {
       return next(new ApiError(400, 'Withdrawal has already been marked as paid.'));
     }
 
-    // Clear reserved funds
-    await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
+    // Finalize reserved funds only if not already finalized during approval
+    if (withdrawal.status === 'pending') {
+      await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
+    }
 
     withdrawal.status = 'paid';
     withdrawal.txHash = txHash || '0x' + crypto.randomBytes(32).toString('hex');

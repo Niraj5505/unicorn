@@ -41,6 +41,14 @@ async function getOrCreateAccount(userId, walletType) {
 }
 
 /**
+ * Computes withdrawable/available balance excluding any funds reserved for pending withdrawals.
+ */
+function getAvailableBalance(account) {
+  if (!account) return 0;
+  return Math.max(0, Number(account.balance ?? account.balanceINR ?? 0) - Number(account.reservedWithdrawal || 0));
+}
+
+/**
  * Ensures all 3 distinct wallet accounts exist (MAIN, REFERRAL, ROI)
  * and returns a unified state object compatible with existing frontend queries
  */
@@ -57,12 +65,12 @@ async function getOrCreateWallet(userId) {
     main,
     roi,
     referral,
-    mainBalance: main.balance,
-    roiBalance: roi.balance,
-    referralBalance: referral.balance,
+    mainBalance: getAvailableBalance(main),
+    roiBalance: getAvailableBalance(roi),
+    referralBalance: getAvailableBalance(referral),
     uncBalance: main.balanceUNC || 0,
     reservedWithdrawal: (main.reservedWithdrawal || 0) + (roi.reservedWithdrawal || 0) + (referral.reservedWithdrawal || 0),
-    balanceINR: main.balance,
+    balanceINR: getAvailableBalance(main),
     balanceUNC: main.balanceUNC || 0,
     async save() {
       await Promise.all([main.save(), roi.save(), referral.save()]);
@@ -256,10 +264,14 @@ exports.finalizeWithdrawal = async (userId, walletType, amount) => {
   account.balance = Math.max(0, account.balance - numAmount);
   account.balanceINR = account.balance;
   account.lockedBalance = account.reservedWithdrawal;
+  if (accountType === 'MAIN') account.mainBalance = account.balance;
+  if (accountType === 'ROI') account.roiBalance = account.balance;
+  if (accountType === 'REFERRAL') account.referralBalance = account.balance;
   await account.save();
 
   return account;
 };
 
+exports.getAvailableBalance = getAvailableBalance;
 exports.getOrCreateWallet = getOrCreateWallet;
 exports.getOrCreateAccount = getOrCreateAccount;

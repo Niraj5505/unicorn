@@ -1565,7 +1565,7 @@ export function AppProvider({ children }) {
     setUser(prev => ({
       ...prev,
       roiWalletBalance: walletType === 'roi' ? prev.roiWalletBalance - amount : prev.roiWalletBalance,
-      referralWalletBalance: walletType === 'ref' ? prev.referralWalletBalance - amount : prev.referralWalletBalance
+      referralWalletBalance: (walletType === 'ref' || walletType === 'referral') ? prev.referralWalletBalance - amount : prev.referralWalletBalance
     }));
 
     // Record Transaction
@@ -2015,6 +2015,13 @@ export function AppProvider({ children }) {
         showToast(`Deposit of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved & Credited to Main Wallet!`);
       } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
         await adminAPI.approveWithdrawal(backendId);
+        setTransactions(prev => prev.map(t => {
+          const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
+          if (matchesId) {
+            return { ...t, status: 'Completed' };
+          }
+          return t;
+        }));
         showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved!`);
       } else if (targetReq.type.toLowerCase().includes('package') || targetReq.type.toLowerCase().includes('invest')) {
         if (adminAPI.approveInvestment && backendId) {

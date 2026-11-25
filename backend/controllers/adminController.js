@@ -327,13 +327,16 @@ exports.updateWithdrawal = async (req, res, next) => {
     if (!withdrawal) return next(new ApiError(404, 'Withdrawal request not found.'));
 
     if (status === 'approved' && withdrawal.status === 'pending') {
+      await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
       withdrawal.status = 'approved';
     } else if (status === 'rejected' && withdrawal.status === 'pending') {
       await ledgerService.releaseReservedWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
       withdrawal.status = 'rejected';
       withdrawal.adminNotes = adminNotes || 'Rejected by administrator';
     } else if (status === 'paid' || status === 'COMPLETED') {
-      await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
+      if (withdrawal.status === 'pending') {
+        await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource, withdrawal.amount);
+      }
       withdrawal.status = 'paid';
       if (txHash) withdrawal.txHash = txHash;
     }

@@ -15,6 +15,8 @@ function generateReferralCode(name) {
   return `${clean}${rand}`;
 }
 
+const { getAvailableBalance } = require('../services/ledgerService');
+
 async function getUserBalances(userId) {
   try {
     const wallets = await Wallet.find({ userId });
@@ -22,9 +24,9 @@ async function getUserBalances(userId) {
     const roiWallet = wallets.find(w => w.type === 'ROI' || w.type === 'roi');
     const referralWallet = wallets.find(w => w.type === 'REFERRAL' || w.type === 'referral');
     return {
-      mainWalletBalance: mainWallet ? Number(mainWallet.balance || mainWallet.balanceINR || 0) : 0,
-      roiWalletBalance: roiWallet ? Number(roiWallet.balance || roiWallet.balanceINR || 0) : 0,
-      referralWalletBalance: referralWallet ? Number(referralWallet.balance || referralWallet.balanceINR || 0) : 0
+      mainWalletBalance: getAvailableBalance(mainWallet),
+      roiWalletBalance: getAvailableBalance(roiWallet),
+      referralWalletBalance: getAvailableBalance(referralWallet)
     };
   } catch (e) {
     return { mainWalletBalance: 0, roiWalletBalance: 0, referralWalletBalance: 0 };
