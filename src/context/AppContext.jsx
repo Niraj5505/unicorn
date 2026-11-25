@@ -1416,12 +1416,17 @@ export function AppProvider({ children }) {
     let backendInvestment = null;
     // Sync with MongoDB backend (creates investment with status: 'pending')
     try {
-      const res = await investAPI.invest(pkg.id, investAmount, walletSource);
+      const res = await investAPI.invest(pkg.id, investAmount, walletSource, {
+        tier: pkg.tier,
+        packageName: pkg.name
+      });
       if (res && res.investment) {
         backendInvestment = res.investment;
       }
     } catch (e) {
       console.warn('Backend invest notice:', e.message);
+      showToast(e.message || 'Failed to submit package activation request.', 'error');
+      return false;
     }
 
     const assignedId = backendInvestment?._id || `TXN-${Math.floor(10000 + Math.random() * 90000)}`;

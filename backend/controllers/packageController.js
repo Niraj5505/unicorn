@@ -11,12 +11,31 @@ const DEFAULT_PACKAGES = [
   { id: 'crown', tier: 7, name: 'Crown Unicorn', amount: 5000000, usdValue: 50000, dailyRoiRate: 0.0045, dailyReturn: 22500, monthlyReturn: 495000, bonusUnc: 500000, tag: 'Legendary', color: '#DDAAC9' }
 ];
 
-// Helper to ensure packages exist
+// Helper to ensure packages exist and stay synchronized with system tiers
 async function ensurePackagesExist() {
-  const count = await Package.countDocuments();
-  if (count === 0) {
-    for (const p of DEFAULT_PACKAGES) {
+  for (const p of DEFAULT_PACKAGES) {
+    const existing = await Package.findOne({
+      $or: [
+        { tier: p.tier },
+        { id: p.id }
+      ]
+    });
+    if (!existing) {
       await Package.create(p);
+    } else if (existing.id !== p.id || existing.name !== p.name) {
+      existing.id = p.id;
+      existing.name = p.name;
+      existing.tag = p.tag;
+      existing.color = p.color;
+      existing.amount = p.amount;
+      existing.usdValue = p.usdValue;
+      existing.dailyRoiRate = p.dailyRoiRate;
+      existing.dailyReturn = p.dailyReturn;
+      existing.monthlyReturn = p.monthlyReturn;
+      existing.bonusUnc = p.bonusUnc;
+      existing.status = 'active';
+      existing.isActive = true;
+      await existing.save();
     }
   }
 }
@@ -25,7 +44,13 @@ async function ensurePackagesExist() {
 exports.getPackages = async (req, res, next) => {
   try {
     await ensurePackagesExist();
-    const packages = await Package.find({ status: 'active' }).sort({ tier: 1 });
+    const packages = await Package.find({
+      $or: [
+        { status: 'active' },
+        { status: 'ACTIVE' },
+        { isActive: true }
+      ]
+    }).sort({ tier: 1 });
     res.json({
       success: true,
       packages
@@ -38,7 +63,26 @@ exports.getPackages = async (req, res, next) => {
 // 2. Get Single Package
 exports.getPackageById = async (req, res, next) => {
   try {
-    const pkg = await Package.findOne({ id: req.params.id }) || await Package.findById(req.params.id);
+    const pId = req.params.id;
+    let pkg = null;
+    const mongoose = require('mongoose');
+    if (mongoose.Types.ObjectId.isValid(pId)) {
+      pkg = await Package.findById(pId);
+    }
+    if (!pkg) {
+      const orConditions = [
+        { id: pId },
+        { id: new RegExp(`^${pId}$`, 'i') },
+        { name: new RegExp(`^${pId}$`, 'i') }
+      ];
+      if (!isNaN(Number(pId))) {
+        orConditions.push({ tier: Number(pId) });
+      }
+      const lower = String(pId).toLowerCase();
+      if (lower === 'diamond' || lower === 'platinum') orConditions.push({ tier: 6 }, { id: 'diamond' }, { id: 'platinum' });
+      if (lower === 'crown' || lower === 'vip') orConditions.push({ tier: 7 }, { id: 'crown' }, { id: 'vip' });
+      pkg = await Package.findOne({ $or: orConditions });
+    }
     if (!pkg) {
       return next(new ApiError(404, 'Investment package not found.'));
     }

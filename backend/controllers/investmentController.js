@@ -10,21 +10,54 @@ const mongoose = require('mongoose');
 // 1. Create / Activate Investment Package
 exports.createInvestment = async (req, res, next) => {
   try {
-    const { packageId, amount: requestedAmount, paymentMethod, transactionReference } = req.body || {};
+    const {
+      packageId,
+      tier,
+      packageName,
+      amount: requestedAmount,
+      paymentMethod,
+      transactionReference
+    } = req.body || {};
 
     let pkg = null;
     if (packageId && mongoose.Types.ObjectId.isValid(packageId)) {
       pkg = await Package.findById(packageId);
     }
-    if (!pkg && packageId) {
-      pkg = await Package.findOne({
-        $or: [
-          { id: packageId },
-          { tier: Number(packageId) || -1 }
-        ]
-      });
+
+    if (!pkg) {
+      const orConditions = [];
+      if (packageId) {
+        orConditions.push({ id: packageId });
+        orConditions.push({ id: new RegExp(`^${packageId}$`, 'i') });
+        const lower = String(packageId).toLowerCase();
+        if (lower === 'diamond' || lower === 'platinum') {
+          orConditions.push({ id: 'diamond' }, { id: 'platinum' }, { tier: 6 });
+        }
+        if (lower === 'crown' || lower === 'vip') {
+          orConditions.push({ id: 'crown' }, { id: 'vip' }, { tier: 7 });
+        }
+        if (!isNaN(Number(packageId))) {
+          orConditions.push({ tier: Number(packageId) });
+        }
+      }
+      if (tier !== undefined && tier !== null && !isNaN(Number(tier))) {
+        orConditions.push({ tier: Number(tier) });
+      }
+      if (packageName) {
+        orConditions.push({ name: new RegExp(`^${packageName}$`, 'i') });
+      }
+      if (orConditions.length > 0) {
+        pkg = await Package.findOne({ $or: orConditions });
+      }
     }
-    if (!pkg || pkg.status !== 'active') {
+
+    // Fallback: match by amount if requestedAmount matches a package default amount
+    if (!pkg && requestedAmount && !isNaN(Number(requestedAmount))) {
+      pkg = await Package.findOne({ amount: Number(requestedAmount) });
+    }
+
+    const isActive = pkg && (pkg.status === 'active' || pkg.status === 'ACTIVE' || pkg.isActive === true || !pkg.status);
+    if (!pkg || !isActive) {
       return next(new ApiError(404, 'Selected investment package is not active or not found.'));
     }
 

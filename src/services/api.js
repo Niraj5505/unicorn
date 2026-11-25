@@ -77,13 +77,14 @@ export const walletAPI = {
 // 3. Investment Packages & Activation
 export const investAPI = {
   getPackages: () => request('/invest/packages'),
-  invest: (packageId, amount, walletSource = 'main') => request('/invest/invest', {
+  invest: (packageId, amount, walletSource = 'main', extra = {}) => request('/invest/invest', {
     method: 'POST',
     body: JSON.stringify({
       packageId,
       amount,
       walletSource,
-      paymentMethod: walletSource === 'roi' ? 'roi_wallet' : 'main_wallet'
+      paymentMethod: walletSource === 'roi' ? 'roi_wallet' : 'main_wallet',
+      ...extra
     })
   }),
   getUserInvestments: () => request('/invest/my-investments'),
