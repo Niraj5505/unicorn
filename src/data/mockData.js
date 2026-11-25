@@ -198,165 +198,19 @@ export const ACHIEVER_BONUSES = [
   { target: 10000000, reward: 'Europe Trip', targetLabel: '₹1,00,00,000', unlocked: false, daysRemaining: 34, icon: 'globe' }
 ];
 
-// Initial Transactions
-export const INITIAL_TRANSACTIONS = [
-  {
-    id: 'TXN-90241',
-    type: 'deposit',
-    method: 'USDT (BEP-20)',
-    title: 'Deposit · USDT (BEP-20)',
-    date: '21 Oct, 14:32',
-    timestamp: Date.now() - 3600000 * 2,
-    amount: 100000,
-    amountFormatted: '+₹1,00,000',
-    status: 'Completed',
-    txHash: '0x9fa4b2e88a104c995...b3e81',
-    wallet: 'Main Deposit Wallet'
-  },
-  {
-    id: 'TXN-89943',
-    type: 'roi',
-    method: 'Daily ROI',
-    title: 'ROI income · Daily 0.45%',
-    date: '21 Oct, 00:05',
-    timestamp: Date.now() - 3600000 * 16,
-    amount: 2250,
-    amountFormatted: '+₹2,250',
-    status: 'Completed',
-    txHash: 'Internal · System Automation',
-    wallet: 'ROI Wallet'
-  },
-  {
-    id: 'TXN-89410',
-    type: 'roi',
-    method: 'Daily ROI',
-    title: 'ROI income · Daily 0.45%',
-    date: '20 Oct, 00:05',
-    timestamp: Date.now() - 3600000 * 40,
-    amount: 2250,
-    amountFormatted: '+₹2,250',
-    status: 'Completed',
-    txHash: 'Internal · System Automation',
-    wallet: 'ROI Wallet'
-  },
-  {
-    id: 'TXN-88192',
-    type: 'referral',
-    method: 'Level 1 (5%)',
-    title: 'Referral income · Level 1 (5%)',
-    date: '20 Oct, 00:10',
-    timestamp: Date.now() - 3600000 * 41,
-    amount: 1125,
-    amountFormatted: '+₹1,125',
-    status: 'Completed',
-    txHash: 'Internal · ROI-on-ROI Commission',
-    wallet: 'Referral Wallet'
-  },
-  {
-    id: 'TXN-87654',
-    type: 'deposit',
-    method: 'INR (UPI)',
-    title: 'Deposit · INR (UPI)',
-    date: '18 Oct, 11:20',
-    timestamp: Date.now() - 3600000 * 80,
-    amount: 250000,
-    amountFormatted: '+₹2,50,000',
-    status: 'Completed',
-    txHash: 'UTR: 329104819024',
-    wallet: 'Main Deposit Wallet'
-  },
-  {
-    id: 'TXN-86512',
-    type: 'withdraw',
-    method: 'USDT (BEP-20)',
-    title: 'Withdraw · USDT (BEP-20)',
-    date: '15 Oct, 16:45',
-    timestamp: Date.now() - 3600000 * 140,
-    amount: -25000,
-    amountFormatted: '-₹25,000',
-    status: 'Completed',
-    txHash: '0x12c884f93b5a1934...90d1f',
-    wallet: 'ROI Wallet'
-  }
-];
+// Initial Transactions — empty; real data loads from backend API
+export const INITIAL_TRANSACTIONS = [];
 
-// Initial Referral Members (PDF Section 3 hierarchy)
-export const INITIAL_TEAM = {
-  1: [
-    { id: 'M-101', name: 'Aarav Sharma', joined: '12 Oct', active: '₹2,50,000', package: 'Pro Trader', dailyRoi: '₹1,125', myCommission: '₹56.25/day', status: 'Active' },
-    { id: 'M-102', name: 'Meera Iyer', joined: '04 Oct', active: '₹50,000', package: 'Basic Growth', dailyRoi: '₹225', myCommission: '₹11.25/day', status: 'Active' },
-    { id: 'M-103', name: 'Kabir Nair', joined: '27 Sep', active: '₹5,00,000', package: 'Premium Wealth', dailyRoi: '₹2,250', myCommission: '₹112.50/day', status: 'Active' },
-    { id: 'M-104', name: 'Vikram Patel', joined: '20 Sep', active: '₹4,50,000', package: 'Pro Trader+', dailyRoi: '₹2,025', myCommission: '₹101.25/day', status: 'Active' }
-  ],
-  2: [
-    { id: 'M-201', name: 'Isha Verma', joined: '15 Oct', active: '₹10,000', package: 'Starter Package', dailyRoi: '₹45', myCommission: '₹0.90/day', status: 'Active' },
-    { id: 'M-202', name: 'Rohan Das', joined: '09 Oct', active: '₹50,000', package: 'Basic Growth', dailyRoi: '₹225', myCommission: '₹4.50/day', status: 'Active' },
-    { id: 'M-203', name: 'Priya Sen', joined: '02 Oct', active: '₹1,00,000', package: 'Pro Growth', dailyRoi: '₹450', myCommission: '₹9.00/day', status: 'Active' }
-  ],
-  3: [
-    { id: 'M-301', name: 'Tanvi Joshi', joined: '17 Oct', active: '₹2,50,000', package: 'Pro Trader', dailyRoi: '₹1,125', myCommission: '₹22.50/day', status: 'Active' },
-    { id: 'M-302', name: 'Amit Ray', joined: '11 Oct', active: '₹50,000', package: 'Basic Growth', dailyRoi: '₹225', myCommission: '₹4.50/day', status: 'Active' }
-  ],
-  4: [
-    { id: 'M-401', name: 'Dev Malhotra', joined: '19 Oct', active: '₹10,000', package: 'Starter Package', dailyRoi: '₹45', myCommission: '₹0.90/day', status: 'Active' }
-  ],
-  5: [
-    { id: 'M-501', name: 'Sana Qureshi', joined: '20 Oct', active: '₹50,000', package: 'Basic Growth', dailyRoi: '₹225', myCommission: '₹4.50/day', status: 'Active' }
-  ]
-};
+// Initial Referral Team — empty; real team data loads from backend API
+export const INITIAL_TEAM = {};
 
-// Initial Notifications
-export const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'notif-1',
-    title: 'Deposit completed',
-    body: '₹1,00,000 via USDT (BEP-20) has been credited to your wallet.',
-    time: '21 Oct, 14:32',
-    unread: true,
-    type: 'deposit',
-    iconType: 'deposit'
-  },
-  {
-    id: 'notif-2',
-    title: 'Daily ROI credited',
-    body: '₹2,250 ROI income (0.45%) was added to your ROI wallet.',
-    time: '21 Oct, 00:05',
-    unread: true,
-    type: 'roi',
-    iconType: 'roi'
-  },
-  {
-    id: 'notif-3',
-    title: 'Referral commission',
-    body: '₹1,125 Level 1 commission (5% on ROI) was credited.',
-    time: '20 Oct, 00:10',
-    unread: false,
-    type: 'referral',
-    iconType: 'referral'
-  },
-  {
-    id: 'notif-4',
-    title: 'Andaman trip progress',
-    body: 'Direct volume is ₹12.5L of ₹15L. Keep building your team to unlock the pass.',
-    time: '19 Oct, 09:00',
-    unread: false,
-    type: 'bonus',
-    iconType: 'trip'
-  },
-  {
-    id: 'notif-5',
-    title: 'Account secured',
-    body: 'KYC and 2FA are active on your account.',
-    time: '18 Oct, 11:25',
-    unread: false,
-    type: 'security',
-    iconType: 'security'
-  }
-];
+// Initial Notifications — empty; real notifications load from backend API
+export const INITIAL_NOTIFICATIONS = [];
 
 // Admin Platform Data
 export const INITIAL_ADMIN_PENDING_REQUESTS = [];
 
+// Admin Notifications — only system-status notifications (no fake data)
 export const INITIAL_ADMIN_NOTIFICATIONS = [
   {
     id: 'admin-notif-roi',

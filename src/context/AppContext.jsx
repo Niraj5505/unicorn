@@ -107,7 +107,11 @@ export function AppProvider({ children }) {
   };
 
   const getInitialTransactions = () => {
-    const raw = initial?.transactions || INITIAL_TRANSACTIONS;
+    // Only restore transactions from localStorage if a valid auth session exists;
+    // never seed mock/hardcoded transactions for a new session.
+    const token = getStoredToken();
+    if (!token || !initial?.user?.id) return [];
+    const raw = initial?.transactions || [];
     return raw.map(t => {
       const isUsdt = t.method === 'USDT (BEP-20)' || t.title?.includes('USDT') || t.method?.includes('USDT');
       if (isUsdt && t.type === 'deposit' && t.status !== 'Rejected') {
@@ -121,8 +125,17 @@ export function AppProvider({ children }) {
   const [user, setUser] = useState(getInitialUser);
   const [packages, setPackages] = useState(getInitialPackages);
   const [transactions, setTransactions] = useState(getInitialTransactions);
-  const [team, setTeam] = useState(initial?.team || INITIAL_TEAM);
-  const [notifications, setNotifications] = useState(initial?.notifications || INITIAL_NOTIFICATIONS);
+  const [team, setTeam] = useState(() => {
+    // Only restore saved team if a valid authenticated session exists
+    const token = getStoredToken();
+    if (token && initial?.user?.id && initial?.team) return initial.team;
+    return {};
+  });
+  const [notifications, setNotifications] = useState(() => {
+    const token = getStoredToken();
+    if (token && initial?.user?.id && initial?.notifications) return initial.notifications;
+    return [];
+  });
   const [adminNotifications, setAdminNotifications] = useState(initial?.adminNotifications || INITIAL_ADMIN_NOTIFICATIONS);
   const [adminRequests, setAdminRequests] = useState(initial?.adminRequests || INITIAL_ADMIN_PENDING_REQUESTS);
 

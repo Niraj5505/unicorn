@@ -8,7 +8,7 @@ export function ReferralPage() {
   const [selectedLevel, setSelectedLevel] = useState(1);
   const [showQrModal, setShowQrModal] = useState(false);
 
-  const referralCode = user?.referralCode || 'UNC-88294';
+  const referralCode = user?.referralCode || '';
   const referralUrl = typeof window !== 'undefined' && window.location?.host ? `${window.location.host}/?ref=${referralCode}` : `www.ucfincorp.com/?ref=${referralCode}`;
 
   // Direct business progress calculation for Andaman Achiever Trip

@@ -434,7 +434,7 @@ export function DashboardPage() {
             </span>
           </div>
 
-          {/* Scrollable Leaderboard Container with Smooth Scrolling Effect */}
+          {/* Leaderboard — populated from live backend data */}
           <div
             className="leaderboard-scroll-container"
             style={{
@@ -448,102 +448,9 @@ export function DashboardPage() {
               paddingRight: '4px'
             }}
           >
-            {[
-              { rank: 1, name: 'Vikram Patel', initials: 'VP', tier: 'Crown Unicorn · Tier 7', totalEarned: 1850000, dailyYieldVal: 22500 },
-              { rank: 2, name: 'Kabir Nair', initials: 'KN', tier: 'Diamond Whale · Tier 6', totalEarned: 1240000, dailyYieldVal: 11250 },
-              { rank: 3, name: 'Aarav Sharma', initials: 'AS', tier: 'Elite Portfolio · Tier 5', totalEarned: 780000, dailyYieldVal: 4500 },
-              { rank: 4, name: 'Meera Iyer', initials: 'MI', tier: 'Premium Wealth · Tier 4', totalEarned: 510000, dailyYieldVal: 2250 },
-              { rank: 5, name: user?.name || 'Rutajeet Mukherjee', initials: user?.initials || 'RM', tier: 'Gold Unicorn · Pro Trader', totalEarned: (user?.roiWalletBalance || 54000) + (user?.referralWalletBalance || 38750) + 250000, dailyYieldVal: 2250, isUser: true },
-              { rank: 6, name: 'Rohan Mehta', initials: 'RM', tier: 'Apex Growth · Tier 4', totalEarned: 445000, dailyYieldVal: 1800 },
-              { rank: 7, name: 'Ananya Sen', initials: 'AS', tier: 'Alpha Venture · Tier 3', totalEarned: 390000, dailyYieldVal: 1500 },
-              { rank: 8, name: 'Devendra Rao', initials: 'DR', tier: 'Capital Club · Tier 3', totalEarned: 320000, dailyYieldVal: 1350 },
-              { rank: 9, name: 'Priya Deshmukh', initials: 'PD', tier: 'Velocity Trader · Tier 2', totalEarned: 260000, dailyYieldVal: 900 },
-              { rank: 10, name: 'Siddharth Roy', initials: 'SR', tier: 'Growth Pioneer · Tier 2', totalEarned: 210000, dailyYieldVal: 675 }
-            ].map((earner) => (
-              <div
-                key={earner.rank}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  padding: '12px 0',
-                  borderTop: '1px solid var(--divider)',
-                  minHeight: '66px',
-                  transition: 'background 0.15s ease'
-                }}
-              >
-                {/* Rank number / medal */}
-                <div style={{
-                  width: '28px',
-                  fontSize: earner.rank <= 3 ? '18px' : '13px',
-                  fontWeight: 700,
-                  color: earner.rank === 1 ? '#F59E0B' : earner.rank === 2 ? '#94A3B8' : earner.rank === 3 ? '#B45309' : 'var(--muted)',
-                  textAlign: 'center',
-                  flex: 'none'
-                }}>
-                  {earner.rank === 1 ? '🥇' : earner.rank === 2 ? '🥈' : earner.rank === 3 ? '🥉' : `#${earner.rank}`}
-                </div>
-
-                {/* Avatar */}
-                <div style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '50%',
-                  background: earner.isUser ? 'var(--grad)' : 'linear-gradient(135deg, rgba(127, 92, 166, 0.25), rgba(181, 92, 169, 0.25))',
-                  color: earner.isUser ? '#ffffff' : 'var(--text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  flex: 'none',
-                  border: earner.isUser ? '1px solid rgba(255,255,255,0.2)' : '1px solid var(--border)'
-                }}>
-                  {earner.initials}
-                </div>
-
-                {/* Name & Tier */}
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {earner.name}
-                    </span>
-                    {earner.isUser && (
-                      <span style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        color: '#ffffff',
-                        background: 'var(--grad)',
-                        padding: '1px 6px',
-                        borderRadius: '10px'
-                      }}>
-                        You
-                      </span>
-                    )}
-                  </div>
-                  <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                    {earner.tier}
-                  </span>
-                </div>
-
-                {/* Total Earnings & Daily Yield */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px', flexShrink: 0 }}>
-                  <span
-                    className="num"
-                    style={{
-                      fontSize: '15px',
-                      fontWeight: 700,
-                      color: 'var(--pos)'
-                    }}
-                  >
-                    {formatCurrency(earner.totalEarned)}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                    +{formatCurrency(earner.dailyYieldVal)}/day
-                  </span>
-                </div>
-              </div>
-            ))}
+            <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: '14px' }}>
+              <p style={{ margin: 0 }}>Leaderboard data will appear here as members earn ROI.</p>
+            </div>
           </div>
 
           {/* Scroll Guidance Indicator with Touch-Friendly Scroll Controls */}
