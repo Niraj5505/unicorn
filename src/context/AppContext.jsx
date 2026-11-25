@@ -55,6 +55,10 @@ export function AppProvider({ children }) {
   };
 
   const getInitialScreen = () => {
+    // Support direct /admin URL route
+    if (typeof window !== 'undefined' && (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'))) {
+      return 'admin';
+    }
     // If user is logged in, show 'admin' for admins or 'home' for users; if new or logged out, show 'landing'
     const initUser = getInitialUser();
     if (initUser) {
@@ -1028,6 +1032,31 @@ export function AppProvider({ children }) {
       setActiveScreen('home');
     }
   };
+
+  // Keep /admin URL synced with activeScreen and handle browser back/forward
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isCurrentlyAdminPath = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
+    if (activeScreen === 'admin' && !isCurrentlyAdminPath) {
+      window.history.pushState({ screen: 'admin' }, '', '/admin');
+    } else if (activeScreen !== 'admin' && isCurrentlyAdminPath) {
+      window.history.pushState({ screen: activeScreen }, '', '/');
+    }
+  }, [activeScreen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const isAdminPath = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
+      if (isAdminPath) {
+        setActiveScreen('admin');
+      } else {
+        setActiveScreen(user ? ((user.role === 'admin' || user.role === 'ADMIN') ? 'admin' : 'home') : 'landing');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user]);
 
   // Toggle Theme
   const toggleTheme = () => {

@@ -17,14 +17,14 @@ import { LandingPage } from './pages/LandingPage';
 const PROTECTED_SCREENS = new Set([
   'home', 'invest', 'deposit', 'deposit-amount', 'deposit-method',
   'deposit-inr', 'deposit-usdt', 'withdraw', 'referral',
-  'transactions', 'profile', 'notifications', 'admin'
+  'transactions', 'profile', 'notifications'
 ]);
 
 export function App() {
   const { activeScreen, user, openLoginModal, navigateTo, isAuthModalOpen } = useApp();
 
   // When a guest hits a protected screen, redirect to landing ONCE.
-  // Do NOT re-open the modal after the user manually closes it.
+  // When a guest visits /admin directly, stay on /admin and prompt Admin Sign In once.
   const hasPromptedRef = useRef(false);
 
   useEffect(() => {
@@ -32,6 +32,11 @@ export function App() {
       // Navigate away from the protected screen so closing the modal
       // doesn't re-trigger this effect on every render.
       navigateTo('landing');
+      if (!hasPromptedRef.current) {
+        hasPromptedRef.current = true;
+        openLoginModal();
+      }
+    } else if (!user && activeScreen === 'admin') {
       if (!hasPromptedRef.current) {
         hasPromptedRef.current = true;
         openLoginModal();
