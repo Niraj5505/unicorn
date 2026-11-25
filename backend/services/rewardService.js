@@ -20,18 +20,35 @@ const ACHIEVER_TRIPS = [
   { target: 10000000, trip: 'Europe Trip' }
 ];
 
+const ACTIVE_INVESTMENT_STATUSES = ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'];
+
+/**
+ * Returns the highest rank milestone achieved for a given cumulative business volume.
+ */
+function getHighestEligibleRank(totalBusiness) {
+  const volume = Number(totalBusiness || 0);
+  const sorted = [...RANK_TARGETS].sort((a, b) => a.target - b.target);
+  let highest = null;
+  for (const r of sorted) {
+    if (volume >= r.target) {
+      highest = r;
+    }
+  }
+  return highest;
+}
+
 /**
  * Calculates direct volume and team volume for a user
  */
 async function getUserBusinessVolumes(userId, userReferralCode) {
   // Personal active investments
-  const personalInvs = await Investment.find({ userId, status: 'confirmed' });
+  const personalInvs = await Investment.find({ userId, status: { $in: ACTIVE_INVESTMENT_STATUSES } });
   const personalVolume = personalInvs.reduce((acc, i) => acc + Number(i.amount || 0), 0);
 
   // Direct referrals
   const directs = await User.find({ referredBy: userReferralCode });
   const directIds = directs.map(d => d._id);
-  const directInvs = await Investment.find({ userId: { $in: directIds }, status: 'confirmed' });
+  const directInvs = await Investment.find({ userId: { $in: directIds }, status: { $in: ACTIVE_INVESTMENT_STATUSES } });
   const directVolume = directInvs.reduce((acc, i) => acc + Number(i.amount || 0), 0);
 
   // Total Business (Personal + Team)
@@ -45,41 +62,47 @@ async function getUserBusinessVolumes(userId, userReferralCode) {
  */
 async function evaluateAndAwardRewards(user) {
   const { directVolume, totalBusiness } = await getUserBusinessVolumes(user._id, user.referralCode);
+  let awardedRank = null;
 
-  // 1. Rank Rewards (One-Time)
-  for (const r of RANK_TARGETS) {
-    if (totalBusiness >= r.target) {
-      const alreadyAwarded = await Reward.findOne({
+  // 1. Rank Rewards (One-Time): Award ONLY the highest achieved rank milestone,
+  // never retroactively cascading skipped lower tier bonuses on a jump.
+  const highestRank = getHighestEligibleRank(totalBusiness);
+  if (highestRank) {
+    const alreadyAwardedSameOrHigher = await Reward.findOne({
+      userId: user._id,
+      type: 'rank_bonus',
+      targetVolume: { $gte: highestRank.target }
+    });
+
+    if (!alreadyAwardedSameOrHigher) {
+      const bonusAmount = highestRank.bonus || (highestRank.bonusRate ? Math.round(highestRank.target * highestRank.bonusRate) : highestRank.fixedBonus);
+
+      await Reward.create({
         userId: user._id,
         type: 'rank_bonus',
-        targetVolume: r.target
+        rewardName: `Rank Reward: ${highestRank.rankName}`,
+        targetVolume: highestRank.target,
+        bonusAmount,
+        status: 'claimed'
       });
 
-      if (!alreadyAwarded) {
-        const bonusAmount = r.bonus || (r.bonusRate ? Math.round(r.target * r.bonusRate) : r.fixedBonus);
+      // Credit referral wallet
+      await ledgerService.credit({
+        userId: user._id,
+        walletType: 'referral',
+        amount: bonusAmount,
+        type: 'rank_reward',
+        description: `Rank Bonus · ${highestRank.rankName}`,
+        subtitle: `Achieved ₹${highestRank.target.toLocaleString('en-IN')} cumulative volume`,
+        idempotencyKey: `rank_bonus_${user._id}_${highestRank.target}`
+      });
 
-        await Reward.create({
-          userId: user._id,
-          type: 'rank_bonus',
-          rewardName: `Rank Reward: ${r.rankName}`,
-          targetVolume: r.target,
-          bonusAmount,
-          status: 'claimed'
-        });
+      awardedRank = { ...highestRank, bonusAmount };
+    }
 
-        // Credit referral wallet
-        await ledgerService.credit({
-          userId: user._id,
-          walletType: 'referral',
-          amount: bonusAmount,
-          type: 'rank_reward',
-          description: `Rank Bonus · ${r.rankName}`,
-          subtitle: `Achieved ₹${r.target.toLocaleString('en-IN')} cumulative volume`
-        });
-
-        user.rank = r.rankName;
-        await user.save();
-      }
+    if (user.rank !== highestRank.rankName) {
+      user.rank = highestRank.rankName;
+      await user.save();
     }
   }
 
@@ -108,11 +131,14 @@ async function evaluateAndAwardRewards(user) {
       }
     }
   }
+
+  return { awardedRank, totalBusiness, directVolume };
 }
 
 module.exports = {
   RANK_TARGETS,
   ACHIEVER_TRIPS,
+  getHighestEligibleRank,
   getUserBusinessVolumes,
   evaluateAndAwardRewards
 };
