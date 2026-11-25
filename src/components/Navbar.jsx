@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from './Icons';
 
@@ -28,6 +29,55 @@ export function Navbar() {
 
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
+
+  const profileMenuRef = useRef(null);
+  const notifMenuRef = useRef(null);
+  const backdropRef = useRef(null);
+
+  // Close popups automatically on navigation
+  useEffect(() => {
+    setProfileDropdownOpen(false);
+    setNotifDropdownOpen(false);
+  }, [activeScreen]);
+
+  // Close popups when clicking anywhere outside or pressing Escape
+  useEffect(() => {
+    if (!profileDropdownOpen && !notifDropdownOpen) return;
+
+    const handlePointerDown = (e) => {
+      if (backdropRef.current && backdropRef.current.contains(e.target)) {
+        return;
+      }
+      if (profileDropdownOpen && profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+      if (notifDropdownOpen && notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
+        setNotifDropdownOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setProfileDropdownOpen(false);
+        setNotifDropdownOpen(false);
+      }
+    };
+
+    const handleBlur = () => {
+      setProfileDropdownOpen(false);
+      setNotifDropdownOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [profileDropdownOpen, notifDropdownOpen]);
 
   const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'ADMIN'));
   const inAdminMode = isAdmin && activeScreen === 'admin';
@@ -75,6 +125,8 @@ export function Navbar() {
     if (inAdminMode) {
       if (['requests', 'users', 'packages', 'settings'].includes(id)) {
         if (setAdminTab) setAdminTab(id);
+        setProfileDropdownOpen(false);
+        setNotifDropdownOpen(false);
         return;
       }
     }
@@ -106,14 +158,15 @@ export function Navbar() {
         {/* Left Section: Notification Bell + Brand [U] Unicorn */}
         <div className="navbar-left-group" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           {/* Circular Bell Button */}
-          <div style={{ position: 'relative' }}>
+          <div ref={notifMenuRef} style={{ position: 'relative' }}>
             <button
               onClick={() => {
-                setNotifDropdownOpen(!notifDropdownOpen);
+                setNotifDropdownOpen((prev) => !prev);
                 setProfileDropdownOpen(false);
               }}
               className="navbar-bell-btn"
               aria-label={`Notifications, ${unreadCount} unread`}
+              aria-expanded={notifDropdownOpen}
               title="Notifications"
             >
               <Icon d={ICONS.bell} size={18} />
@@ -135,11 +188,6 @@ export function Navbar() {
 
             {/* Notifications Dropdown */}
             {notifDropdownOpen && (
-              <>
-                <div
-                  onClick={() => setNotifDropdownOpen(false)}
-                  style={{ position: 'fixed', inset: 0, zIndex: 1045 }}
-                />
                 <div className="navbar-dropdown-menu navbar-notif-menu">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--divider)', paddingBottom: '8px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 600 }}>
@@ -172,7 +220,6 @@ export function Navbar() {
                     )}
                   </div>
                 </div>
-              </>
             )}
           </div>
 
@@ -328,14 +375,15 @@ export function Navbar() {
           )}
 
           {user ? (
-            <div style={{ position: 'relative' }}>
+            <div ref={profileMenuRef} style={{ position: 'relative' }}>
               <button
                 onClick={() => {
-                  setProfileDropdownOpen(!profileDropdownOpen);
+                  setProfileDropdownOpen((prev) => !prev);
                   setNotifDropdownOpen(false);
                 }}
                 className="navbar-avatar-btn"
                 aria-label="User settings menu"
+                aria-expanded={profileDropdownOpen}
                 title={`${user.name} (${userInitials})`}
               >
                 {isAdmin ? '👑' : userInitials}
@@ -343,11 +391,6 @@ export function Navbar() {
 
               {/* Profile Dropdown Menu */}
               {profileDropdownOpen && (
-                <>
-                  <div
-                    onClick={() => setProfileDropdownOpen(false)}
-                    style={{ position: 'fixed', inset: 0, zIndex: 1045 }}
-                  />
                   <div className="navbar-dropdown-menu navbar-profile-menu">
                     <div style={{ borderBottom: '1px solid var(--divider)', paddingBottom: '10px' }}>
                       <strong style={{ fontSize: '14px', display: 'block', color: 'var(--text)' }}>{user.name}</strong>
@@ -558,7 +601,6 @@ export function Navbar() {
                       Log Out
                     </button>
                   </div>
-                </>
               )}
             </div>
           ) : (
@@ -613,6 +655,26 @@ export function Navbar() {
           )}
         </div>
       </div>
+
+      {(profileDropdownOpen || notifDropdownOpen) && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={backdropRef}
+          onClick={(e) => {
+            e.stopPropagation();
+            setProfileDropdownOpen(false);
+            setNotifDropdownOpen(false);
+          }}
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999,
+            background: 'transparent',
+            cursor: 'default'
+          }}
+        />,
+        document.body
+      )}
     </header>
   );
 }

@@ -436,7 +436,7 @@ input, textarea, select {
   right: 0;
   width: 100%;
   padding: 16px 20px 8px;
-  z-index: 1000;
+  z-index: 1020;
   background: transparent;
   pointer-events: none;
   transition: all 0.2s ease;
@@ -458,8 +458,6 @@ input, textarea, select {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 9999px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
 }
 
 [data-theme="light"] .website-nav-container {
@@ -968,6 +966,8 @@ input, textarea, select {
     right: 12px !important;
     width: 270px !important;
     max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 84px) !important;
+    overflow-y: auto !important;
     border-radius: 20px !important;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28) !important;
   }
