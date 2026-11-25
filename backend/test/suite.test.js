@@ -168,6 +168,12 @@ async function runTestSuite() {
   const l26Tier = getTierRuleForLevel(26);
   assert(l26Tier.rate === 0.00125 && l26Tier.minDirects === 15, 'Level 26+ requires 15 directs and yields 0.125%');
 
+  // Integer paise Math.floor precision check
+  const { calculateCommissionPaise } = require('../services/referralService');
+  assert(calculateCommissionPaise(2250, l1Tier) === 11250, 'Level 1 integer paise floor on ₹2,250 is 11250 paise (₹112.50)');
+  assert(calculateCommissionPaise(2250, l15Tier) === 562, 'Level 15 integer paise floor on ₹2,250 is 562 paise (₹5.62)');
+  assert(calculateCommissionPaise(2250, l26Tier) === 281, 'Level 26+ integer paise floor on ₹2,250 is 281 paise (₹2.81)');
+
   // TEST 7: Rank Reward Targets & Bonuses (Max 5 Tiers up to ₹50 Lakh)
   console.log('\n[Test 7] Rank Reward Bonuses...');
   const rankMilestones = [

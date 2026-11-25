@@ -5,21 +5,77 @@ const ledgerService = require('./ledgerService');
 
 const ACTIVE_INVESTMENT_STATUSES = ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'];
 
-// Resolved non-overlapping multi-level ROI-on-ROI commission tiers:
-// Level 1: 5% (min 2 directs)
-// Levels 2–5: 2% (min 4 directs)
-// Levels 6–10: 1% (min 7 directs)
-// Levels 11–25: 0.25% (min 12 directs)
-// Level 26+ (25+): 0.125% (min 15 directs)
+// ============================================================================
+// OVERLAPPING BOUNDARY STRATEGY (1-LINE CONFIG TOGGLE)
+// Source doc lists overlapping bounds: Level 1 (5%), 2–5 (2%), 5–10 (1%), 10–25 (0.25%), 25+ (0.125%).
+// Switch between:
+//   'LOWER_TIER_WINS'  => Option A: 1, 2–5, 6–10, 11–25, 26+
+//   'HIGHER_TIER_WINS' => Option B: 1, 2–4, 5–9, 10–24, 25+
+// ============================================================================
+const BOUNDARY_STRATEGY = 'LOWER_TIER_WINS';
+
+const isLowerTierWins = BOUNDARY_STRATEGY === 'LOWER_TIER_WINS';
+
 const REFERRAL_CONFIG = {
+  boundaryStrategy: BOUNDARY_STRATEGY,
   tiers: [
-    { level: 1, levelRange: [1, 1], rate: 0.05, rateLabel: '5%', minDirects: 2, label: 'Level 1' },
-    { levelRange: [2, 5], rate: 0.02, rateLabel: '2%', minDirects: 4, label: 'Levels 2–5' },
-    { levelRange: [6, 10], rate: 0.01, rateLabel: '1%', minDirects: 7, label: 'Levels 6–10' },
-    { levelRange: [11, 25], rate: 0.0025, rateLabel: '0.25%', minDirects: 12, label: 'Levels 11–25' },
-    { levelRange: [26, null], rate: 0.00125, rateLabel: '0.125%', minDirects: 15, label: 'Level 26+' }
+    {
+      level: 1,
+      levelRange: [1, 1],
+      rate: 0.05,
+      ratePpm: 50000,
+      rateLabel: '5%',
+      minDirects: 2,
+      label: 'Level 1'
+    },
+    {
+      // TODO: BUSINESS DECISION REQUIRED — Level 5 overlaps between 2–5 (2%, min 4) and 5–10 (1%, min 7).
+      levelRange: isLowerTierWins ? [2, 5] : [2, 4],
+      rate: 0.02,
+      ratePpm: 20000,
+      rateLabel: '2%',
+      minDirects: 4,
+      label: isLowerTierWins ? 'Levels 2–5' : 'Levels 2–4'
+    },
+    {
+      // TODO: BUSINESS DECISION REQUIRED — Level 10 overlaps between 5–10 (1%, min 7) and 10–25 (0.25%, min 12).
+      levelRange: isLowerTierWins ? [6, 10] : [5, 9],
+      rate: 0.01,
+      ratePpm: 10000,
+      rateLabel: '1%',
+      minDirects: 7,
+      label: isLowerTierWins ? 'Levels 6–10' : 'Levels 5–9'
+    },
+    {
+      // TODO: BUSINESS DECISION REQUIRED — Level 25 overlaps between 10–25 (0.25%, min 12) and 25+ (0.125%, min 15).
+      levelRange: isLowerTierWins ? [11, 25] : [10, 24],
+      rate: 0.0025,
+      ratePpm: 2500,
+      rateLabel: '0.25%',
+      minDirects: 12,
+      label: isLowerTierWins ? 'Levels 11–25' : 'Levels 10–24'
+    },
+    {
+      levelRange: isLowerTierWins ? [26, null] : [25, null],
+      rate: 0.00125,
+      ratePpm: 1250,
+      rateLabel: '0.125%',
+      minDirects: 15,
+      label: isLowerTierWins ? 'Level 26+' : 'Level 25+'
+    }
   ]
 };
+
+/**
+ * Calculates ROI-on-ROI commission in integer paise using Math.floor to avoid floating-point drift.
+ */
+function calculateCommissionPaise(dailyRoiAmount, rule) {
+  if (!rule || Number(dailyRoiAmount) <= 0) return 0;
+  const roiPaise = Math.floor(Number(dailyRoiAmount) * 100);
+  if (roiPaise <= 0) return 0;
+  const ratePpm = rule.ratePpm || Math.round(rule.rate * 1_000_000);
+  return Math.floor((roiPaise * ratePpm) / 1_000_000);
+}
 
 /**
  * Returns applicable commission rate and eligibility rule for a given level
@@ -98,12 +154,13 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
     if (rule && (await isUserReferralEligible(upline))) {
       const directsCount = await getDirectsCount(upline.referralCode);
 
-      // Check minimum active direct referrals requirement
+      // Qualification gate: do not pay if the upline doesn't have the required minimum directs
       if (directsCount >= rule.minDirects) {
-        // Calculate ROI on ROI: percentage of the downline's daily ROI (preserve 2-decimal paise precision)
-        const commissionAmount = Math.round(Number(dailyRoiAmount) * rule.rate * 100) / 100;
+        // Calculate ROI on ROI in integer paise using Math.floor to avoid floating-point issues
+        const commissionPaise = calculateCommissionPaise(dailyRoiAmount, rule);
+        const commissionAmount = commissionPaise / 100;
 
-        if (commissionAmount > 0) {
+        if (commissionPaise > 0) {
           const pctLabel = Number((rule.rate * 100).toFixed(3));
           const idempotencyKey = cycleDate
             ? `ref_roi_${upline._id}_${investmentId}_L${level}_${cycleDate}`
@@ -156,8 +213,10 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
 
 module.exports = {
   REFERRAL_CONFIG,
+  BOUNDARY_STRATEGY,
   ACTIVE_INVESTMENT_STATUSES,
   getTierRuleForLevel,
+  calculateCommissionPaise,
   getDirectsCount,
   isUserReferralEligible,
   distributeRoiOnRoi
