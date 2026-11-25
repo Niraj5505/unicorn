@@ -60,6 +60,8 @@ export function TransactionsPage() {
     const tType = (t.type || '').toLowerCase();
     if (filter === 'withdraw') return tType.includes('withdraw') || tType.includes('payout');
     if (filter === 'deposit') return tType.includes('deposit');
+    if (filter === 'roi') return tType.includes('roi');
+    if (filter === 'referral') return tType.includes('referral') || tType.includes('rank');
     return tType === filter;
   });
 

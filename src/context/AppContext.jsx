@@ -756,20 +756,44 @@ export function AppProvider({ children }) {
           if (desc.includes('Bonus UNC') || desc.includes('Welcome Reward')) {
             return; // No investment bonus tokens. Bonus is only on referral.
           }
-          const isDebit = t.amount < 0 || (t.type && (t.type.toLowerCase().includes('invest') || t.type.toLowerCase().includes('debit')));
+
+          const rawType = (t.type || '').toLowerCase();
+          // Deposits, withdrawals, and package activations are already loaded from their canonical
+          // endpoints (depRes, withRes, myInvRes) with live Pending -> Completed / Rejected status.
+          // Skip redundant ledger entries so 1 action shows as 1 row whose status updates in place.
+          if (depRes.status === 'fulfilled' && rawType.includes('deposit')) {
+            return;
+          }
+          if (withRes.status === 'fulfilled' && rawType.includes('withdraw')) {
+            return;
+          }
+          if (myInvRes.status === 'fulfilled' && rawType.includes('invest')) {
+            return;
+          }
+          // Internal wallet transfers write paired debit + credit ledger records; display only 1 row.
+          if (rawType === 'transfer' && t.description === 'Internal Transfer In') {
+            return;
+          }
+
+          const normalizedType = rawType.includes('roi')
+            ? 'roi'
+            : rawType.includes('referral')
+              ? 'referral'
+              : rawType;
+          const isDebit = t.amount < 0 || t.entryType === 'debit' || rawType.includes('invest') || rawType.includes('debit');
           const amtAbs = Math.abs(Number(t.amount || 0));
           backendTxns.push({
             id: t._id,
             _backendId: t._id,
-            type: t.type === 'ROI' ? 'roi' : t.type === 'REFERRAL' ? 'referral' : (t.type || '').toLowerCase(),
+            type: normalizedType,
             method: t.description || 'Daily 0.45% ROI',
-            title: t.title || (t.type === 'ROI' ? 'ROI income · Daily 0.45%' : t.description || 'Transaction'),
+            title: t.title || (normalizedType === 'roi' ? 'ROI income · Daily 0.45%' : t.description || 'Transaction'),
             date: t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Today',
             timestamp: t.createdAt ? new Date(t.createdAt).getTime() : Date.now(),
             amount: isDebit ? -amtAbs : amtAbs,
             amountFormatted: isDebit ? `-₹${amtAbs.toLocaleString('en-IN')}` : `+₹${amtAbs.toLocaleString('en-IN')}`,
             status: 'Completed',
-            txHash: t.reference || 'System Automated Cycle',
+            txHash: t.reference || t.referenceId || 'System Automated Cycle',
             wallet: t.walletType ? `${t.walletType} Wallet` : 'ROI Wallet'
           });
         });
@@ -782,23 +806,31 @@ export function AppProvider({ children }) {
         myInvRes.status === 'fulfilled';
 
       if (hasFulfilledApi) {
+        const uniqueBackendTxns = Array.from(new Map(backendTxns.map(bt => [bt.id, bt])).values());
         setTransactions(prev => {
-          // Keep non-deposit, non-withdrawal, and non-invest transactions (like ROI or Referral income)
+          // Keep only non-canonical local transactions that do not duplicate backend entries
           const otherTxns = (prev || []).filter(t => {
             const desc = `${t.description || ''} ${t.title || ''} ${t.method || ''}`;
             if (desc.includes('Bonus UNC') || desc.includes('Welcome Reward')) {
               return false;
             }
-            const isDup = backendTxns.some(bt => 
-              bt.id === t.id || 
-              bt._backendId === t.id || 
+            const rawLocalType = (t.type || '').toLowerCase();
+            if (rawLocalType === 'deposit' || rawLocalType === 'withdrawal' || rawLocalType === 'withdraw' || rawLocalType === 'invest') {
+              return false;
+            }
+            if (String(t.id || '').startsWith('TX-TRF-') || String(t.id || '').startsWith('TX-P2P-')) {
+              return false;
+            }
+            const isDup = uniqueBackendTxns.some(bt =>
+              bt.id === t.id ||
+              bt._backendId === t.id ||
               bt.id === t._backendId ||
               (bt.id && t.id && (bt.id === t.id || bt.id.includes(t.id) || t.id.includes(bt.id))) ||
               (bt.txHash && t.txHash && (bt.txHash.includes(t.txHash) || t.txHash.includes(bt.txHash)))
             );
-            return !isDup && t.type !== 'deposit' && t.type !== 'withdrawal' && t.type !== 'invest';
+            return !isDup;
           });
-          const merged = [...backendTxns, ...otherTxns];
+          const merged = [...uniqueBackendTxns, ...otherTxns];
           merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
           return merged;
         });
@@ -1621,7 +1653,9 @@ export function AppProvider({ children }) {
         paymentMethod: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
         destinationAddress: destination,
         otp: enteredCode
-      }).catch(err => console.warn('Backend withdrawal notice:', err.message));
+      })
+        .then(() => fetchUserTransactions())
+        .catch(err => console.warn('Backend withdrawal notice:', err.message));
     } catch (e) {
       console.warn('Backend withdrawal notice:', e.message);
     }
@@ -1771,7 +1805,9 @@ export function AppProvider({ children }) {
         paymentMethod: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
         destinationAddress: destination,
         otp: '123456'
-      }).catch(err => console.warn('Backend withdrawal notice:', err.message));
+      })
+        .then(() => fetchUserTransactions())
+        .catch(err => console.warn('Backend withdrawal notice:', err.message));
     } catch (e) {
       console.warn('Backend withdrawal notice:', e.message);
     }
@@ -1902,6 +1938,9 @@ export function AppProvider({ children }) {
       timestamp: Date.now()
     };
     setTransactions(prev => [newTx, ...(prev || [])]);
+    if (token) {
+      setTimeout(() => fetchUserTransactions(), 400);
+    }
     return true;
   };
 
@@ -1975,6 +2014,9 @@ export function AppProvider({ children }) {
       timestamp: Date.now()
     };
     setTransactions(prev => [newTx, ...(prev || [])]);
+    if (token) {
+      setTimeout(() => fetchUserTransactions(), 400);
+    }
     return true;
   };
 
