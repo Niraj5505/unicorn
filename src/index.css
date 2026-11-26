@@ -1037,6 +1037,18 @@ input, textarea, select {
   .card {
     padding: 20px 16px !important;
     border-radius: 18px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .share {
+    font-size: 12px !important;
+    padding: 0 6px !important;
   }
 
   /* Action buttons 2x2 grid on mobile */
