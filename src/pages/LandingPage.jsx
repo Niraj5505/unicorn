@@ -590,9 +590,9 @@ export function LandingPage() {
                 <p>Investment structures built so you can step out when you need liquidity, without long lock-ins or negotiation.</p>
               </div>
             </div>
-            <div style={{ marginTop: '32px' }}>
+            <div style={{ marginTop: '32px', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
               <a className="bf" href="/institutions.html">Explore for institutions</a>
-              <a className="bt" href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }} style={{ marginLeft: '10px' }}>
+              <a className="bt" href="#contact" onClick={(e) => { e.preventDefault(); scrollToSection('contact'); }}>
                 Request an institutional brief
               </a>
             </div>
