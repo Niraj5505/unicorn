@@ -30,14 +30,12 @@ export function BottomNav() {
     : isAdmin
     ? [
         { id: 'home', label: 'Home', icon: ICONS.home },
-        { id: 'deposit', label: 'Deposit', icon: ICONS.deposit },
         { id: 'invest', label: 'Invest', icon: ICONS.invest },
         { id: 'transactions', label: 'Txns', icon: ICONS.history },
         { id: 'admin', label: 'Admin 👑', icon: ICONS.settings }
       ]
     : [
         { id: 'home', label: 'Home', icon: ICONS.home },
-        { id: 'deposit', label: 'Deposit', icon: ICONS.deposit },
         { id: 'invest', label: 'Invest', icon: ICONS.invest },
         { id: 'transactions', label: 'Txns', icon: ICONS.history },
         { id: 'referral', label: 'Referral', icon: ICONS.referral }
