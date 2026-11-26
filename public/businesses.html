@@ -242,7 +242,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
   .desktop-btn { display: none !important; }
   .mobile-btn { display: inline-flex !important; }
   .hamburger-btn { display: flex !important; }
-  .nav .c { flex-wrap: nowrap !important; min-height: 64px; }
+  .nav .c { flex-wrap: nowrap !important; min-height: 60px; padding: 0 14px !important; gap: 8px !important; }
+  .nav .c > div { gap: 6px !important; flex-shrink: 0 !important; }
+  .nav .lg { gap: 8px !important; }
+  .nav .wm { font-size: 15.5px !important; white-space: nowrap !important; }
+  .mobile-btn { padding: 0 11px !important; height: 34px !important; font-size: 12px !important; white-space: nowrap !important; }
+  .theme-toggle-btn, .hamburger-btn { width: 36px !important; height: 36px !important; }
 }
 
 
