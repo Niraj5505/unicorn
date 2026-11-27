@@ -262,7 +262,7 @@ exports.submitWithdrawal = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: `${normalizedMethod === 'UPI' ? 'UPI' : 'MetaMask'} withdrawal request of ₹${numAmount.toLocaleString('en-IN')} submitted and reserved from Main Wallet.`,
+      message: `${normalizedMethod === 'UPI' ? 'UPI' : 'Crypto'} withdrawal request of ₹${numAmount.toLocaleString('en-IN')} submitted and reserved from Main Wallet.`,
       withdrawal
     });
   } catch (error) {

@@ -2246,16 +2246,17 @@ export function AppProvider({ children }) {
           if (!prev) return prev;
           const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
           if (isTargetUser) {
-            const src = String(targetReq.walletSource || 'main').toLowerCase();
-            if (src === 'roi') {
-              return { ...prev, roiWalletBalance: (prev.roiWalletBalance || 0) + Number(targetReq.amount || 0) };
-            } else if (src === 'referral' || src === 'ref') {
-              return { ...prev, referralWalletBalance: (prev.referralWalletBalance || 0) + Number(targetReq.amount || 0) };
-            }
             return { ...prev, mainWalletBalance: (prev.mainWalletBalance || 0) + Number(targetReq.amount || 0) };
           }
           return prev;
         });
+        setTransactions(prev => prev.map(t => {
+          const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
+          if (matchesId) {
+            return { ...t, status: 'Rejected', rejectionReason: reviewNotes };
+          }
+          return t;
+        }));
         showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected & Released back to Main Wallet.`);
       } else if (targetReq.type.toLowerCase().includes('deposit')) {
         await adminAPI.rejectDeposit(backendId, { reviewNotes });
