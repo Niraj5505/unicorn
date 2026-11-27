@@ -2,7 +2,7 @@
 // Based on UNICORN_Project_Requirements_Summary.pdf & Unicorn Mobile App Designs
 
 export const INITIAL_USER = {
-  id: 'UC-10001',
+  id: 'UC1000',
   name: 'Investor User',
   initials: 'IU',
   email: 'investor@unicorn.vip',

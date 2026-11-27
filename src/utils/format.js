@@ -1,17 +1,22 @@
 /**
- * Format a raw user/MongoDB ID into a compact Member ID for display.
- * Preserves short custom IDs and shortens 24-char ObjectIds to UC-XXXXXX.
+ * Format a raw user/MongoDB ID into a compact numeric Member ID like UC1000.
  */
 export function formatMemberId(id) {
-  if (!id) return 'UC-000000';
+  if (!id) return 'UC1000';
   const raw = String(id).trim();
-  if (raw.length > 10) {
-    return `UC-${raw.slice(-6).toUpperCase()}`;
+  if (/^UC\d{4,6}$/i.test(raw)) {
+    return raw.toUpperCase();
   }
-  if (/^UNC-/i.test(raw)) {
-    return `UC-${raw.slice(4)}`;
+  if (/^(UC|UNC)-?\d+$/i.test(raw)) {
+    const digits = raw.replace(/\D/g, '').slice(-4).padStart(4, '0');
+    return `UC${digits}`;
   }
-  return raw;
+  let hash = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+  }
+  const code = 1000 + (hash % 9000);
+  return `UC${code}`;
 }
 
 /**
