@@ -9,7 +9,7 @@ const calculateRoi = (amount) => {
 };
 
 export function InvestPage() {
-  const { packages, user, investInPackage, navigateTo, formatCurrency, setDepositAmount, rankBonuses } = useApp();
+  const { packages, user, investInPackage, navigateTo, formatCurrency, setDepositAmount } = useApp();
   // Default selected to Starter Package (packages[0]) matching the reference design
   const [selectedPkgId, setSelectedPkgId] = useState(packages[0]?.id || 'starter');
   const [customAmounts, setCustomAmounts] = useState({});
@@ -251,19 +251,6 @@ export function InvestPage() {
                         Monday – Friday (22 Days)
                       </span>
                     </div>
-
-                    {(() => {
-                      const matchedBonus = [...(rankBonuses || [])].reverse().find(b => calcAmount >= b.target);
-                      if (!matchedBonus) return null;
-                      return (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px', gap: '8px' }}>
-                          <span style={{ color: 'var(--muted)' }}>Rank Reward Bonus (One-Time)</span>
-                          <strong className="num" style={{ color: 'var(--pos)', fontSize: '15px', textAlign: 'right' }}>
-                            {matchedBonus.bonusLabel}
-                          </strong>
-                        </div>
-                      );
-                    })()}
                   </div>
 
                   {/* Invest Button */}
