@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { formatRank } from '../utils/format';
 
 const calculateRoi = (amount) => {
   const dailyRoi = Math.round(amount * 0.0045);
@@ -97,7 +98,7 @@ export function InvestPage() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 600, color: isSelected ? '#ffffff' : 'var(--text)' }}>
-                    {pkg.name}
+                    {formatRank(pkg.name)}
                   </span>
                 </div>
 
@@ -250,6 +251,19 @@ export function InvestPage() {
                         Monday – Friday (22 Days)
                       </span>
                     </div>
+
+                    {(() => {
+                      const matchedBonus = [...(rankBonuses || [])].reverse().find(b => calcAmount >= b.target);
+                      if (!matchedBonus) return null;
+                      return (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px', gap: '8px' }}>
+                          <span style={{ color: 'var(--muted)' }}>Rank Reward Bonus (One-Time)</span>
+                          <strong className="num" style={{ color: 'var(--pos)', fontSize: '15px', textAlign: 'right' }}>
+                            {matchedBonus.bonusLabel}
+                          </strong>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Invest Button */}
@@ -298,61 +312,6 @@ export function InvestPage() {
             </div>
           );
         })}
-      </div>
-
-      {/* Rank Reward Bonus (One-Time) */}
-      <div
-        className="card"
-        style={{
-          marginTop: '24px',
-          padding: 'clamp(16px, 3vw, 24px)',
-          borderRadius: '20px',
-          border: '1px solid var(--border)',
-          background: 'var(--surface)'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text)' }}>
-              Rank Reward Bonus (One-Time)
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--muted)' }}>
-              Rank reward is paid once when the applicable target is achieved.
-            </p>
-          </div>
-        </div>
-
-        <div style={{ overflowX: 'auto', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--surface2)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)', background: 'rgba(255,255,255,0.03)' }}>
-                <th style={{ textAlign: 'left', padding: '12px 16px', fontSize: '12px', fontWeight: 700, color: 'var(--muted)' }}>
-                  Business target (including personal)
-                </th>
-                <th style={{ textAlign: 'right', padding: '12px 16px', fontSize: '12px', fontWeight: 700, color: 'var(--muted)' }}>
-                  Bonus
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(rankBonuses || []).map((tier, idx) => (
-                <tr
-                  key={tier.target || idx}
-                  style={{
-                    borderBottom: idx < (rankBonuses || []).length - 1 ? '1px solid var(--border)' : 'none'
-                  }}
-                >
-                  <td className="num" style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--text)' }}>
-                    {tier.label}
-                  </td>
-                  <td className="num" style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--pos)' }}>
-                    {tier.bonusLabel}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
 
       {/* Confirmation Modal */}
