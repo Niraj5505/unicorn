@@ -97,6 +97,11 @@ export const referralAPI = {
   activate: () => request('/referral/activate', { method: 'POST' })
 };
 
+export const rewardsAPI = {
+  getMy: () => request('/rewards/my'),
+  getRank: () => request('/rewards/rank')
+};
+
 // 5. User Profile & KYC
 export const userAPI = {
   getProfile: () => request('/user/profile'),

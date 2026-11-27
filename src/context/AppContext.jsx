@@ -11,7 +11,7 @@ import {
   INITIAL_ADMIN_PENDING_REQUESTS,
   INITIAL_ADMIN_NOTIFICATIONS
 } from '../data/mockData';
-import { authAPI, walletAPI, investAPI, adminAPI, userAPI, referralAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
+import { authAPI, walletAPI, investAPI, adminAPI, userAPI, referralAPI, rewardsAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
 import { formatRank } from '../utils/format';
 
 const AppContext = createContext();
@@ -160,6 +160,7 @@ export function AppProvider({ children }) {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
   const [resetPasswordToken, setResetPasswordToken] = useState('');
+  const [rankSummary, setRankSummary] = useState(null);
 
   const openLoginModal = () => {
     setAuthMode('login');
@@ -929,6 +930,14 @@ export function AppProvider({ children }) {
                 activePackage: res.user.activePackage || prev.activePackage
               };
             });
+          }
+        })
+        .catch(() => { });
+
+      rewardsAPI.getRank()
+        .then(rRes => {
+          if (rRes && rRes.data) {
+            setRankSummary(rRes.data);
           }
         })
         .catch(() => { });
@@ -2409,7 +2418,8 @@ export function AppProvider({ children }) {
         logout,
         register,
         referralTiers: REFERRAL_LEVEL_TIERS,
-        achieverBonuses: ACHIEVER_BONUSES
+        achieverBonuses: ACHIEVER_BONUSES,
+        rankSummary
       }}
     >
       {children}

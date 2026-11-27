@@ -4,7 +4,7 @@ import { Icon, ICONS } from '../components/Icons';
 import { investAPI, referralAPI } from '../services/api';
 
 export function ReferralPage() {
-  const { user, setUser, team, referralTiers, achieverBonuses, showToast, navigateTo, currency, currencySymbol, formatCurrency, transactions } = useApp();
+  const { user, setUser, team, referralTiers, achieverBonuses, rankSummary, showToast, navigateTo, currency, currencySymbol, formatCurrency, transactions } = useApp();
   const [selectedLevel, setSelectedLevel] = useState(1);
   const [showQrModal, setShowQrModal] = useState(false);
 
@@ -400,6 +400,126 @@ export function ReferralPage() {
           )}
         </section>
       </div>
+
+      {/* Rank Reward & Complete Referral Network Business */}
+      {(() => {
+        const personalBiz = rankSummary?.personalBusiness ?? Number(user?.activeInvestedAmount || 0);
+        const networkBiz = rankSummary?.networkBusiness ?? Number(user?.teamBusiness || 0);
+        const totalBiz = rankSummary?.totalBusiness ?? (personalBiz + networkBiz);
+        const currentRank = rankSummary?.currentRank || user?.rank || 'Starter UC Fincorp';
+        const nextTarget = rankSummary?.nextRankTarget ?? 250000;
+        const remainingBiz = rankSummary?.remainingBusiness ?? (nextTarget ? Math.max(0, nextTarget - totalBiz) : 0);
+        const totalEarned = rankSummary?.totalRankRewardsEarned ?? 0;
+        const history = rankSummary?.history || [];
+
+        return (
+          <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>Rank Reward &amp; Network Business</h2>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Combined Personal + Complete Multi-Level Referral Network Business
+                </span>
+              </div>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(181, 92, 169, 0.14)',
+                  color: 'var(--accent-text)',
+                  border: '1px solid rgba(181, 92, 169, 0.3)'
+                }}
+              >
+                {currentRank}
+              </span>
+            </div>
+
+            {/* Business & Rank KPI Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: '12px' }}>
+              <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Personal Investment Business</div>
+                <div className="num" style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px' }}>{formatCurrency(personalBiz)}</div>
+              </div>
+              <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Referral Network Business</div>
+                <div className="num" style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px' }}>{formatCurrency(networkBiz)}</div>
+              </div>
+              <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Business (Personal + Network)</div>
+                <div className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--pos)', marginTop: '4px' }}>{formatCurrency(totalBiz)}</div>
+              </div>
+              <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Total Rank Rewards Earned</div>
+                <div className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--pos)', marginTop: '4px' }}>{formatCurrency(totalEarned)}</div>
+              </div>
+            </div>
+
+            {/* Next Rank Progress */}
+            <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
+                <span style={{ color: 'var(--muted)' }}>
+                  Next Rank Target: <strong className="num" style={{ color: 'var(--text)' }}>{nextTarget ? `${formatCurrency(nextTarget)}${rankSummary?.nextRankName ? ` (${rankSummary.nextRankName})` : ''}` : 'Max Rank Achieved'}</strong>
+                </span>
+                <span style={{ color: 'var(--muted)' }}>
+                  Remaining Required: <strong className="num" style={{ color: 'var(--accent-text)' }}>{formatCurrency(remainingBiz)}</strong>
+                </span>
+              </div>
+              {nextTarget ? (
+                <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${Math.min(100, Math.round((totalBiz / nextTarget) * 100))}%`,
+                      background: 'var(--grad)',
+                      borderRadius: '999px',
+                      transition: 'width 0.3s ease'
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {/* Rank Achievement History */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>Rank Achievement History</div>
+              {history.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {history.map((item, idx) => (
+                    <div
+                      key={item._id || idx}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '10px 14px',
+                        borderRadius: '12px',
+                        background: 'var(--surface2)',
+                        border: '1px solid var(--border)'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: 600 }}>{item.rankName || item.rewardName}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                          Target: {formatCurrency(item.targetVolume || item.targetINR || 0)} · {new Date(item.achievedAt || item.createdAt || Date.now()).toLocaleDateString('en-IN')}
+                        </div>
+                      </div>
+                      <span className="num" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--pos)' }}>
+                        {item.bonusPercentage ? `${item.bonusPercentage}% (To Confirm)` : `+${formatCurrency(item.bonusAmount || item.bonusINR || 0)}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: '13px', color: 'var(--muted)', padding: '12px 14px', borderRadius: '12px', background: 'var(--surface2)' }}>
+                  No rank achievements yet. Reach {formatCurrency(250000)} total business (personal + referral network) to unlock your first {formatCurrency(5000)} bonus.
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* QR Code Modal */}
       {showQrModal && (
