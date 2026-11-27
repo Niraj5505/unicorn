@@ -395,36 +395,6 @@ exports.updateReferralReward = async (req, res, next) => {
   }
 };
 
-// 7. Rank Rewards Management
-exports.getAllRankRewards = async (req, res, next) => {
-  try {
-    const rankRewards = await Reward.find({ type: 'rank_bonus' })
-      .populate('userId', 'name email referralCode')
-      .sort({ createdAt: -1 });
-    res.json({
-      success: true,
-      rankRewards
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.updateRankReward = async (req, res, next) => {
-  try {
-    const { status } = req.body;
-    const reward = await Reward.findByIdAndUpdate(req.params.id, { status }, { new: true });
-    if (!reward) return next(new ApiError(404, 'Rank reward not found.'));
-    res.json({
-      success: true,
-      message: 'Rank reward updated successfully.',
-      rankReward: reward
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
 // 8. Achiever Bonuses Management
 exports.getAllAchieverBonuses = async (req, res, next) => {
   try {

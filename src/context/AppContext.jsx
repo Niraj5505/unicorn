@@ -4,7 +4,6 @@ import {
   ADMIN_USER,
   INVESTMENT_PACKAGES,
   REFERRAL_LEVEL_TIERS,
-  RANK_REWARD_BONUSES,
   ACHIEVER_BONUSES,
   INITIAL_TRANSACTIONS,
   INITIAL_TEAM,
@@ -2410,7 +2409,6 @@ export function AppProvider({ children }) {
         logout,
         register,
         referralTiers: REFERRAL_LEVEL_TIERS,
-        rankBonuses: RANK_REWARD_BONUSES,
         achieverBonuses: ACHIEVER_BONUSES
       }}
     >

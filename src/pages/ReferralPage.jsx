@@ -4,7 +4,7 @@ import { Icon, ICONS } from '../components/Icons';
 import { investAPI, referralAPI } from '../services/api';
 
 export function ReferralPage() {
-  const { user, setUser, team, referralTiers, rankBonuses, achieverBonuses, showToast, navigateTo, currency, currencySymbol, formatCurrency, transactions } = useApp();
+  const { user, setUser, team, referralTiers, achieverBonuses, showToast, navigateTo, currency, currencySymbol, formatCurrency, transactions } = useApp();
   const [selectedLevel, setSelectedLevel] = useState(1);
   const [showQrModal, setShowQrModal] = useState(false);
 

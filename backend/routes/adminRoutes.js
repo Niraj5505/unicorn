@@ -57,11 +57,7 @@ router.patch('/withdrawals/:id/mark-paid', withdrawalController.markPaid);
 router.get('/referral-rewards', adminController.getAllReferralRewards);
 router.patch('/referral-rewards/:id', adminController.updateReferralReward);
 
-// 6. Rank Rewards Management
-router.get('/rank-rewards', adminController.getAllRankRewards);
-router.patch('/rank-rewards/:id', adminController.updateRankReward);
-
-// 7. Achiever Bonuses Management
+// 6. Achiever Bonuses Management
 router.get('/achiever-bonuses', adminController.getAllAchieverBonuses);
 router.patch('/achiever-bonuses/:id', adminController.updateAchieverBonus);
 

@@ -180,16 +180,6 @@ export const REFERRAL_LEVEL_TIERS = [
   { level: 26, levelRange: [26, null], label: 'Level 26+', rate: '0.125%', rateNum: 0.00125, minDirects: 15, note: 'Level 26+ · Min 15 active directs' }
 ];
 
-// Rank Reward Bonus (One-Time, 6 Tiers up to ₹1,00,00,000)
-export const RANK_REWARD_BONUSES = [
-  { target: 250000, bonus: 5000, label: '₹2,50,000', bonusLabel: '₹5,000', achieved: false },
-  { target: 500000, bonus: 11000, label: '₹5,00,000', bonusLabel: '₹11,000', achieved: false },
-  { target: 1000000, bonus: 20000, label: '₹10,00,000', bonusLabel: '₹20,000', achieved: false },
-  { target: 2500000, bonus: 45000, label: '₹25,00,000', bonusLabel: '₹45,000', achieved: false },
-  { target: 5000000, bonus: 100000, label: '₹50,00,000', bonusLabel: '₹1,00,000', achieved: false },
-  { target: 10000000, bonus: 0, label: '₹1,00,00,000', bonusLabel: '3% (calculation base to confirm)', achieved: false }
-];
-
 // Achiever Bonus (Direct Business in 4 months, PDF Section 5)
 export const ACHIEVER_BONUSES = [
   { target: 500000, reward: 'Goa Trip', targetLabel: '₹5,00,000', unlocked: true, daysRemaining: 0, icon: 'palmtree' },

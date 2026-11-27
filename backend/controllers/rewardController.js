@@ -1,33 +1,19 @@
 const Reward = require('../models/Reward');
-const RankReward = require('../models/RankReward');
 const AchieverBonus = require('../models/AchieverBonus');
 const ReferralIncome = require('../models/ReferralIncome');
-const Transaction = require('../models/Transaction');
 const User = require('../models/User');
-const { RANK_TARGETS, ACHIEVER_TRIPS, getUserBusinessVolumes } = require('../services/rewardService');
+const { ACHIEVER_TRIPS, getUserBusinessVolumes } = require('../services/rewardService');
 
-// 1. Get Rewards Status & Progress (Combined)
+// 1. Get Rewards Status & Progress (Achiever Trips only)
 exports.getMyRewards = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
     const { directVolume, totalBusiness } = await getUserBusinessVolumes(user._id, user.referralCode);
     const claimedRewards = await Reward.find({ userId: user._id });
 
-    const claimedRankTargets = claimedRewards
-      .filter(r => r.type === 'rank_bonus')
-      .map(r => r.targetVolume || r.targetINR);
-
     const wonTrips = claimedRewards
       .filter(r => r.type === 'achiever_trip')
       .map(r => r.rewardName);
-
-    // Calculate Rank Rewards Progress
-    const rankProgress = RANK_TARGETS.map(r => ({
-      ...r,
-      achieved: totalBusiness >= r.target,
-      claimed: claimedRankTargets.includes(r.target),
-      progressPercent: Math.min(100, Math.round((totalBusiness / r.target) * 100))
-    }));
 
     // Calculate Achiever Trips Progress (within 4 months)
     const joinedDate = new Date(user.createdAt || Date.now());
@@ -47,7 +33,6 @@ exports.getMyRewards = async (req, res, next) => {
       totalBusiness,
       directVolume,
       fourMonthsRemainingDays: remainingDays,
-      rankProgress,
       tripsProgress,
       claimedRewards
     });
@@ -56,31 +41,10 @@ exports.getMyRewards = async (req, res, next) => {
   }
 };
 
-// 2. GET /api/rewards/rank
+// 2. GET /api/rewards/rank — returns empty (rank bonus removed)
 exports.getRankRewards = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
-    const { totalBusiness } = await getUserBusinessVolumes(user._id, user.referralCode);
-    const rankRewards = await Reward.find({ userId: user._id, type: 'rank_bonus' });
-
-    const progress = RANK_TARGETS.map(r => ({
-      rankTargetINR: r.target,
-      rankName: r.rank,
-      bonusAmount: r.bonus,
-      calculationBase: r.calculationBase || 'TOTAL_BUSINESS',
-      isAchieved: totalBusiness >= r.target,
-      isClaimed: rankRewards.some(rr => (rr.targetVolume || rr.targetINR) === r.target)
-    }));
-
-    res.json({
-      success: true,
-      data: {
-        currentRank: user.rank,
-        totalBusinessINR: totalBusiness,
-        ranks: progress,
-        history: rankRewards
-      }
-    });
+    res.json({ success: true, data: { ranks: [], history: [] } });
   } catch (error) {
     next(error);
   }
