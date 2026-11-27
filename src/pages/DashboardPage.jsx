@@ -250,14 +250,6 @@ export function DashboardPage() {
             </button>
 
             <button
-              onClick={() => navigateTo('withdraw')}
-              className="btnp"
-              style={{ cursor: 'pointer', padding: '12px 28px', fontSize: '15px', fontWeight: 600 }}
-            >
-              Withdraw
-            </button>
-
-            <button
               onClick={() => {
                 setTransferMode('p2p');
                 setTransferAmount('');
