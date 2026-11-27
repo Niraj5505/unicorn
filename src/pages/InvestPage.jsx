@@ -330,13 +330,13 @@ export function InvestPage() {
           }}>
             <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 600 }}>Confirm Package Activation</h3>
             <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)', lineHeight: 1.5 }}>
-              You are requesting to activate <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong> via your <strong>{investWallet === 'roi' ? 'ROI Wallet' : 'Main Deposit wallet'}</strong>. Your request will be sent to the admin and your investment will start once approved.
+              You are requesting to activate <strong>{currentModalPkg.name || 'Package'}</strong> for <strong style={{ color: 'var(--text)', fontSize: '16px' }}>{formatCurrency(currentModalAmount)}</strong> via your <strong>Main Deposit wallet</strong>. Your request will be sent to the admin and your investment will start once approved.
             </p>
 
-            {/* Wallet Selection Switcher */}
+            {/* Payment Option Switcher */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)' }}>
-                Deduct from wallet:
+                Payment option:
               </span>
               <div style={{
                 display: 'grid',
@@ -355,8 +355,8 @@ export function InvestPage() {
                     borderRadius: '9px',
                     border: 'none',
                     cursor: 'pointer',
-                    background: investWallet === 'main' ? 'var(--grad)' : 'transparent',
-                    color: investWallet === 'main' ? '#fff' : 'var(--text)',
+                    background: 'var(--grad)',
+                    color: '#fff',
                     fontWeight: 600,
                     fontSize: '13px',
                     display: 'flex',
@@ -371,14 +371,17 @@ export function InvestPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setInvestWallet('roi')}
+                  onClick={() => {
+                    setConfirmModalOpen(false);
+                    navigateTo('deposit');
+                  }}
                   style={{
                     padding: '9px 12px',
                     borderRadius: '9px',
-                    border: 'none',
+                    border: '1px solid var(--border)',
                     cursor: 'pointer',
-                    background: investWallet === 'roi' ? 'var(--grad)' : 'transparent',
-                    color: investWallet === 'roi' ? '#fff' : 'var(--text)',
+                    background: 'transparent',
+                    color: 'var(--text)',
                     fontWeight: 600,
                     fontSize: '13px',
                     display: 'flex',
@@ -388,8 +391,8 @@ export function InvestPage() {
                     transition: 'all 0.15s ease'
                   }}
                 >
-                  <span>ROI Wallet</span>
-                  <span style={{ fontSize: '11px', opacity: 0.85 }}>{formatCurrency(user?.roiWalletBalance || 0)}</span>
+                  <span>New Deposit</span>
+                  <span style={{ fontSize: '11px', color: 'var(--accent-text)' }}>Add Funds</span>
                 </button>
               </div>
             </div>
