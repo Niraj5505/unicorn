@@ -553,7 +553,12 @@ export function WithdrawPage() {
                 setSendingOtp(true);
                 try {
                   const r = await walletAPI.request2FA();
-                  showToast(r?.message || '6-digit verification code sent to your email!');
+                  if (r?.previewOtp) {
+                    setTwoFactorCode(String(r.previewOtp));
+                    showToast(`Verification code generated: ${r.previewOtp}`);
+                  } else {
+                    showToast(r?.message || '6-digit verification code sent to your email!');
+                  }
                 } catch (err) {
                   showToast(err?.message || 'Failed to send 2FA code.', 'error');
                 } finally {
