@@ -8,7 +8,7 @@ const DEFAULT_PACKAGES = [
   { id: 'premium', tier: 4, name: 'Premium Wealth', amount: 500000, usdValue: 5000, dailyRoiRate: 0.0045, dailyReturn: 2250, monthlyReturn: 49500, bonusUnc: 50000, tag: 'Active Plan', color: '#C46DB2' },
   { id: 'elite', tier: 5, name: 'Elite Portfolio', amount: 1000000, usdValue: 10000, dailyRoiRate: 0.0045, dailyReturn: 4500, monthlyReturn: 99000, bonusUnc: 100000, tag: 'High Yield', color: '#D854A8' },
   { id: 'diamond', tier: 6, name: 'Diamond Whale', amount: 2500000, usdValue: 25000, dailyRoiRate: 0.0045, dailyReturn: 11250, monthlyReturn: 247500, bonusUnc: 250000, tag: 'VIP Club', color: '#D495BD' },
-  { id: 'crown', tier: 7, name: 'Crown Unicorn', amount: 5000000, usdValue: 50000, dailyRoiRate: 0.0045, dailyReturn: 22500, monthlyReturn: 495000, bonusUnc: 500000, tag: 'Legendary', color: '#DDAAC9' }
+  { id: 'crown', tier: 7, name: 'Crown UC Fincorp', amount: 5000000, usdValue: 50000, dailyRoiRate: 0.0045, dailyReturn: 22500, monthlyReturn: 495000, bonusUnc: 500000, tag: 'Legendary', color: '#DDAAC9' }
 ];
 
 // Helper to ensure packages exist and stay synchronized with system tiers

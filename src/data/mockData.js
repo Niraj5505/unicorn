@@ -2,13 +2,13 @@
 // Based on UNICORN_Project_Requirements_Summary.pdf & Unicorn Mobile App Designs
 
 export const INITIAL_USER = {
-  id: 'UNC-10001',
+  id: 'UC-10001',
   name: 'Investor User',
   initials: 'IU',
   email: 'investor@unicorn.vip',
   phone: '+91 98765 00000',
   role: 'user',
-  rank: 'Starter Unicorn',
+  rank: 'Starter UC Fincorp',
   kycStatus: 'UNVERIFIED', // Brand new account is UNVERIFIED until Admin reviews & approves
   twoFactorEnabled: false,
   twoFactorSecret: '',
@@ -156,7 +156,7 @@ export const INVESTMENT_PACKAGES = [
   },
   {
     id: 'crown',
-    name: 'Crown Unicorn',
+    name: 'Crown UC Fincorp',
     tier: 7,
     amount: 5000000,
     usdValue: 50000,

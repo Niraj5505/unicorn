@@ -257,7 +257,7 @@ exports.register = async (req, res, next) => {
       walletAddress: walletAddress ? walletAddress.trim() : null,
       role: 'user',
       status: 'active',
-      rank: 'Starter Unicorn',
+      rank: 'Starter UC Fincorp',
       kycStatus: 'UNVERIFIED',
       kycVerified: false,
       lastLoginAt: new Date()

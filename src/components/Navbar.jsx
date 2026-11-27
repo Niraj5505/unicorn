@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from './Icons';
+import { formatMemberId, formatRank } from '../utils/format';
 
 export function Navbar() {
   const {
@@ -415,7 +416,7 @@ export function Navbar() {
                       ) : (
                         <>
                           <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                            {user.rank || 'Gold Unicorn'} · ID {user.id}
+                            {formatRank(user.rank, 'Gold UC Fincorp')} · ID {formatMemberId(user.id)}
                           </span>
                           <div style={{
                             marginTop: '6px',

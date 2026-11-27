@@ -124,7 +124,7 @@ const userSchema = new mongoose.Schema({
   },
   rank: {
     type: String,
-    default: 'Starter Unicorn'
+    default: 'Starter UC Fincorp'
   },
   isReferralActivated: {
     type: Boolean,

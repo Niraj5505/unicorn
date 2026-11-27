@@ -13,6 +13,7 @@ import {
   INITIAL_ADMIN_NOTIFICATIONS
 } from '../data/mockData';
 import { authAPI, walletAPI, investAPI, adminAPI, userAPI, referralAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
+import { formatRank } from '../utils/format';
 
 const AppContext = createContext();
 
@@ -255,11 +256,11 @@ export function AppProvider({ children }) {
         const loggedUser = {
           ...INITIAL_USER,
           ...res.user,
-          id: res.user.id || res.user._id || `UNC-${Math.floor(10000 + Math.random() * 90000)}`,
+          id: res.user.id || res.user._id || `UC-${Math.floor(10000 + Math.random() * 90000)}`,
           name: res.user.name || displayName,
           email: res.user.email || (cleanId.includes('@') ? cleanId : ''),
           phone: res.user.phone || (!cleanId.includes('@') ? cleanId : ''),
-          rank: res.user.rank || 'Starter Unicorn',
+          rank: formatRank(res.user.rank),
           kycStatus: normalizedKyc,
           initials: res.user.name ? res.user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'U',
           role: res.user.role || (cleanId.toLowerCase().includes('admin') ? 'admin' : 'user'),
@@ -492,7 +493,7 @@ export function AppProvider({ children }) {
       phone: apiUser?.phone || '',
       initials,
       role: apiUser?.role || 'user',
-      rank: 'Starter Unicorn',     // Clean initial rank (not Gold Unicorn!)
+      rank: 'Starter UC Fincorp',     // Clean initial rank
       kycStatus: 'UNVERIFIED',     // Brand new account is UNVERIFIED!
       kycDocumentId: '',
       kycDocumentType: '',
@@ -913,7 +914,7 @@ export function AppProvider({ children }) {
                 kycVerified: res.user.kycVerified || normalizedKyc === 'VERIFIED',
                 kycDocumentType: res.user.kycDocumentType || prev.kycDocumentType,
                 kycDocumentId: res.user.kycDocumentId || prev.kycDocumentId,
-                rank: res.user.rank || prev.rank,
+                rank: formatRank(res.user.rank || prev.rank),
                 status: res.user.status || prev.status,
                 role: res.user.role || prev.role,
                 mainWalletBalance: res.user.mainWalletBalance !== undefined ? res.user.mainWalletBalance : prev.mainWalletBalance,

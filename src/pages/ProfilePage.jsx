@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
+import { formatMemberId, formatRank } from '../utils/format';
 
 export function ProfilePage() {
   const {
@@ -198,7 +199,7 @@ export function ProfilePage() {
         </h1>
 
         <span style={{ fontSize: '14px', color: 'var(--muted)' }}>
-          {user.rank || 'Starter Unicorn'} · ID {user.id}
+          {formatRank(user.rank)} · ID {formatMemberId(user.id)}
         </span>
 
         <span
@@ -718,10 +719,10 @@ export function ProfilePage() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h4 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: 'var(--text)' }}>{user.name}</h4>
                 <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
-                  Member ID: <span className="num">{user.id}</span>
+                  Member ID: <span className="num">{formatMemberId(user.id)}</span>
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--pos)', fontWeight: 600, marginTop: '2px' }}>
-                  ● {user.rank || 'Starter Unicorn'} · Active
+                  ● {formatRank(user.rank)} · Active
                 </div>
               </div>
             </div>

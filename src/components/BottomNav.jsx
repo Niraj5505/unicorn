@@ -21,20 +21,20 @@ export function BottomNav() {
 
   const tabs = inAdminMode
     ? [
-        { id: 'requests', label: `Queue${pendingCount > 0 ? ` (${pendingCount})` : ''}`, icon: ICONS.security, isTab: true },
-        { id: 'users', label: 'Users', icon: ICONS.user, isTab: true },
-        { id: 'packages', label: 'Packages', icon: ICONS.invest, isTab: true },
-        { id: 'settings', label: 'Config', icon: ICONS.settings, isTab: true },
-        { id: 'home', label: 'User View', icon: ICONS.home, isTab: false }
-      ]
+      { id: 'requests', label: `Queue${pendingCount > 0 ? ` (${pendingCount})` : ''}`, icon: ICONS.security, isTab: true },
+      { id: 'users', label: 'Users', icon: ICONS.user, isTab: true },
+      { id: 'packages', label: 'Packages', icon: ICONS.invest, isTab: true },
+      { id: 'settings', label: 'Config', icon: ICONS.settings, isTab: true },
+      { id: 'home', label: 'User View', icon: ICONS.home, isTab: false }
+    ]
     : isAdmin
-    ? [
+      ? [
         { id: 'home', label: 'Home', icon: ICONS.home },
         { id: 'invest', label: 'Invest', icon: ICONS.invest },
         { id: 'transactions', label: 'Txns', icon: ICONS.history },
         { id: 'admin', label: 'Admin 👑', icon: ICONS.settings }
       ]
-    : [
+      : [
         { id: 'home', label: 'Home', icon: ICONS.home },
         { id: 'invest', label: 'Invest', icon: ICONS.invest },
         { id: 'transactions', label: 'Txns', icon: ICONS.history },
@@ -112,11 +112,11 @@ export function BottomNav() {
               style={
                 active
                   ? {
-                      background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      fontWeight: 700
-                    }
+                    background: 'linear-gradient(135deg, #B55CA9 0%, #8A70D6 50%, #4C8CF5 100%)',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    fontWeight: 700
+                  }
                   : undefined
               }
             >

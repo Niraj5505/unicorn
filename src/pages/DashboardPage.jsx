@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 import { walletAPI } from '../services/api';
+import { formatRank } from '../utils/format';
 
 export function DashboardPage() {
   const {
@@ -449,11 +450,11 @@ export function DashboardPage() {
             }}
           >
             {[
-              { rank: 1, name: 'Vikram Patel', initials: 'VP', tier: 'Crown Unicorn · Tier 7', totalEarned: 1850000, dailyYieldVal: 22500 },
+              { rank: 1, name: 'Vikram Patel', initials: 'VP', tier: 'Crown UC Fincorp · Tier 7', totalEarned: 1850000, dailyYieldVal: 22500 },
               { rank: 2, name: 'Kabir Nair', initials: 'KN', tier: 'Diamond Whale · Tier 6', totalEarned: 1240000, dailyYieldVal: 11250 },
               { rank: 3, name: 'Aarav Sharma', initials: 'AS', tier: 'Elite Portfolio · Tier 5', totalEarned: 780000, dailyYieldVal: 4500 },
               { rank: 4, name: 'Meera Iyer', initials: 'MI', tier: 'Premium Wealth · Tier 4', totalEarned: 510000, dailyYieldVal: 2250 },
-              { rank: 5, name: user?.name || 'Top Investor', initials: user?.initials || 'TI', tier: user?.activePackage?.name || 'Gold Unicorn · Pro Trader', totalEarned: (Number(user?.roiWalletBalance || 0)) + (Number(user?.referralWalletBalance || 0)) + 250000, dailyYieldVal: 2250, isUser: true },
+              { rank: 5, name: user?.name || 'Top Investor', initials: user?.initials || 'TI', tier: formatRank(user?.activePackage?.name || 'Gold UC Fincorp · Pro Trader'), totalEarned: (Number(user?.roiWalletBalance || 0)) + (Number(user?.referralWalletBalance || 0)) + 250000, dailyYieldVal: 2250, isUser: true },
               { rank: 6, name: 'Rohan Mehta', initials: 'RM', tier: 'Apex Growth · Tier 4', totalEarned: 445000, dailyYieldVal: 1800 },
               { rank: 7, name: 'Ananya Sen', initials: 'AS', tier: 'Alpha Venture · Tier 3', totalEarned: 390000, dailyYieldVal: 1500 },
               { rank: 8, name: 'Devendra Rao', initials: 'DR', tier: 'Capital Club · Tier 3', totalEarned: 320000, dailyYieldVal: 1350 },
