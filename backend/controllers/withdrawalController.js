@@ -154,10 +154,10 @@ exports.submitWithdrawal = async (req, res, next) => {
       return next(new ApiError(400, `Maximum withdrawal amount per request is ₹${MAX_WITHDRAWAL_INR.toLocaleString('en-IN')}.`));
     }
 
-    // Determine withdrawal method (UPI | METAMASK)
+    // Determine withdrawal method (UPI | CRYPTO)
     const rawMethod = String(withdrawalMethod || payoutMethod || paymentMethod || 'UPI').toLowerCase();
     const normalizedMethod = (rawMethod.includes('metamask') || rawMethod.includes('crypto') || rawMethod.includes('usdt'))
-      ? 'METAMASK'
+      ? 'CRYPTO'
       : 'UPI';
 
     let cleanUpiId = '';
@@ -180,27 +180,13 @@ exports.submitWithdrawal = async (req, res, next) => {
     } else {
       cleanWalletAddress = String(walletAddress || destinationAddress || '').trim();
       if (!ethers.isAddress(cleanWalletAddress)) {
-        return next(new ApiError(400, 'Please connect and verify a valid EVM wallet address (0x...).'));
+        return next(new ApiError(400, 'Please enter a valid receiving wallet address (0x...).'));
       }
 
       effectiveNetwork = String(network || 'BNB Smart Chain').trim();
       const networkCfg = SUPPORTED_CRYPTO_NETWORKS[effectiveNetwork];
       if (!networkCfg) {
         return next(new ApiError(400, `Unsupported blockchain network. Supported: ${Object.keys(SUPPORTED_CRYPTO_NETWORKS).join(', ')}.`));
-      }
-
-      // Cryptographic ownership proof: connected MetaMask address must sign verification message
-      if (!signature || !signatureMessage) {
-        return next(new ApiError(400, 'MetaMask cryptographic signature is required to verify wallet ownership before withdrawal.'));
-      }
-      let recoveredAddr = '';
-      try {
-        recoveredAddr = ethers.verifyMessage(String(signatureMessage), String(signature));
-      } catch (sigErr) {
-        return next(new ApiError(400, 'Invalid MetaMask cryptographic signature.'));
-      }
-      if (recoveredAddr.toLowerCase() !== cleanWalletAddress.toLowerCase()) {
-        return next(new ApiError(403, 'Signature does not match the destination MetaMask wallet address.'));
       }
 
       effectiveCurrency = currency && ['USDT', 'ETH', 'BNB', 'MATIC'].includes(String(currency).toUpperCase())
@@ -211,7 +197,7 @@ exports.submitWithdrawal = async (req, res, next) => {
         return next(new ApiError(400, `Withdrawal amount must exceed the ${effectiveNetwork} network fee (₹${networkFee}).`));
       }
       netAmount = numAmount - networkFee;
-      effectivePayoutMethod = 'MetaMask (Crypto)';
+      effectivePayoutMethod = 'Crypto (USDT)';
       finalDestination = cleanWalletAddress;
     }
 

@@ -126,7 +126,9 @@ export function AdminPage() {
 
   const allRequests = adminRequests.filter(r => {
     const matchesType = filterType === 'all' || r.type.toLowerCase().includes(filterType.toLowerCase());
-    const matchesMethod = wdMethodFilter === 'all' || !r.type.toLowerCase().includes('withdraw') || r.withdrawalMethod === wdMethodFilter;
+    const matchesMethod = wdMethodFilter === 'all'
+      || !r.type.toLowerCase().includes('withdraw')
+      || (wdMethodFilter === 'CRYPTO' ? (r.withdrawalMethod === 'CRYPTO' || r.withdrawalMethod === 'METAMASK') : r.withdrawalMethod === wdMethodFilter);
     const matchesStatus = statusFilter === 'all' || String(r.status || '').toLowerCase() === statusFilter.toLowerCase();
     return matchesType && matchesMethod && matchesStatus;
   });
@@ -359,7 +361,7 @@ export function AdminPage() {
                 >
                   <option value="all">All Methods</option>
                   <option value="UPI">UPI</option>
-                  <option value="METAMASK">MetaMask</option>
+                  <option value="CRYPTO">Crypto (USDT)</option>
                 </select>
               )}
               <select
@@ -543,12 +545,13 @@ export function AdminPage() {
                               <button
                                 onClick={() => {
                                   if (req.type.toLowerCase().includes('withdraw')) {
-                                    const txPromptLabel = req.withdrawalMethod === 'METAMASK'
+                                    const isCryptoReq = req.withdrawalMethod === 'CRYPTO' || req.withdrawalMethod === 'METAMASK';
+                                    const txPromptLabel = isCryptoReq
                                       ? 'Enter completed crypto Transaction Hash (0x...):'
                                       : 'Enter UPI Payout Reference / UTR:';
                                     const txRef = window.prompt ? window.prompt(txPromptLabel, req.transactionHash || '') : '';
                                     if (txRef === null) return;
-                                    const notes = window.prompt ? window.prompt('Admin review notes (optional):', req.withdrawalMethod === 'METAMASK' ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
+                                    const notes = window.prompt ? window.prompt('Admin review notes (optional):', isCryptoReq ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
                                     if (notes !== null) approveAdminRequest(req.id, notes, txRef.trim());
                                     return;
                                   }
@@ -704,12 +707,13 @@ export function AdminPage() {
                         <button
                           onClick={() => {
                             if (req.type.toLowerCase().includes('withdraw')) {
-                              const txPromptLabel = req.withdrawalMethod === 'METAMASK'
+                              const isCryptoReq = req.withdrawalMethod === 'CRYPTO' || req.withdrawalMethod === 'METAMASK';
+                              const txPromptLabel = isCryptoReq
                                 ? 'Enter completed crypto Transaction Hash (0x...):'
                                 : 'Enter UPI Payout Reference / UTR:';
                               const txRef = window.prompt ? window.prompt(txPromptLabel, req.transactionHash || '') : '';
                               if (txRef === null) return;
-                              const notes = window.prompt ? window.prompt('Admin review notes (optional):', req.withdrawalMethod === 'METAMASK' ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
+                              const notes = window.prompt ? window.prompt('Admin review notes (optional):', isCryptoReq ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
                               if (notes !== null) approveAdminRequest(req.id, notes, txRef.trim());
                               return;
                             }

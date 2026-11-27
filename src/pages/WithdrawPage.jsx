@@ -8,21 +8,18 @@ const MAX_WITHDRAWAL_INR = 5000000;
 
 const CRYPTO_NETWORKS = {
   'BNB Smart Chain': {
-    chainIdHex: '0x38',
     currency: 'USDT',
     symbol: 'USDT (BEP-20)',
     networkFeeInr: 50,
     feeUsdt: 0.50
   },
   'Ethereum': {
-    chainIdHex: '0x1',
     currency: 'USDT',
     symbol: 'USDT (ERC-20)',
     networkFeeInr: 300,
     feeUsdt: 3.00
   },
   'Polygon': {
-    chainIdHex: '0x89',
     currency: 'USDT',
     symbol: 'USDT (Polygon)',
     networkFeeInr: 20,
@@ -41,12 +38,11 @@ export function WithdrawPage() {
     transactions
   } = useApp();
 
-  const [method, setMethod] = useState('UPI'); // 'UPI' | 'METAMASK'
+  const [method, setMethod] = useState('UPI'); // 'UPI' | 'CRYPTO'
   const [upiId, setUpiId] = useState(user?.bankDetails?.upiId || '');
+  const [walletAddress, setWalletAddress] = useState(user?.bankDetails?.walletAddress || user?.walletAddress || '');
   const [amount, setAmount] = useState('');
   const [network, setNetwork] = useState('BNB Smart Chain');
-  const [connectedAddress, setConnectedAddress] = useState('');
-  const [isConnecting, setIsConnecting] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [sendingOtp, setSendingOtp] = useState(false);
   const [confirmStep, setConfirmStep] = useState(false);
@@ -66,7 +62,7 @@ export function WithdrawPage() {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔐</div>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: 'var(--text)' }}>Authentication Required</h2>
         <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          Please log in to withdraw funds from your Main Wallet via UPI or MetaMask.
+          Please log in to withdraw funds from your Main Wallet via UPI or Crypto Wallet.
         </p>
         <button
           onClick={openLoginModal}
@@ -79,10 +75,10 @@ export function WithdrawPage() {
     );
   }
 
-  const isMetaMask = method === 'METAMASK';
+  const isCrypto = method === 'CRYPTO';
   const numAmount = Number(amount) || 0;
-  const inrAmount = isMetaMask ? Math.round(numAmount * 100) : Math.round(numAmount);
-  const feeInr = isMetaMask ? networkCfg.networkFeeInr : 0;
+  const inrAmount = isCrypto ? Math.round(numAmount * 100) : Math.round(numAmount);
+  const feeInr = isCrypto ? networkCfg.networkFeeInr : 0;
   const finalInr = Math.max(0, inrAmount - feeInr);
   const finalUsdt = Math.max(0, numAmount - networkCfg.feeUsdt);
 
@@ -92,25 +88,6 @@ export function WithdrawPage() {
     setConfirmStep(false);
   };
 
-  const handleConnectMetaMask = async () => {
-    if (typeof window === 'undefined' || !window.ethereum) {
-      showToast('MetaMask is not installed. Please install the MetaMask extension or open in MetaMask browser.', 'error');
-      return;
-    }
-    setIsConnecting(true);
-    try {
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-      if (accounts && accounts[0]) {
-        setConnectedAddress(accounts[0]);
-        showToast(`Connected MetaMask: ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`);
-      }
-    } catch (err) {
-      showToast(err?.message || 'MetaMask connection cancelled.', 'error');
-    } finally {
-      setIsConnecting(false);
-    }
-  };
-
   const validateBeforeConfirm = () => {
     if (!amount || isNaN(numAmount) || numAmount <= 0) {
       showToast('Please enter a valid withdrawal amount.', 'error');
@@ -118,7 +95,7 @@ export function WithdrawPage() {
     }
     if (inrAmount < MIN_WITHDRAWAL_INR) {
       showToast(
-        isMetaMask
+        isCrypto
           ? `Minimum crypto withdrawal is ${(MIN_WITHDRAWAL_INR / 100).toFixed(2)} USDT (₹${MIN_WITHDRAWAL_INR}).`
           : `Minimum UPI withdrawal is ₹${MIN_WITHDRAWAL_INR}.`,
         'error'
@@ -134,15 +111,16 @@ export function WithdrawPage() {
       return false;
     }
 
-    if (!isMetaMask) {
+    if (!isCrypto) {
       const cleanUpi = upiId.trim();
       if (!UPI_REGEX.test(cleanUpi)) {
         showToast('Please enter a valid UPI ID (e.g. name@bank).', 'error');
         return false;
       }
     } else {
-      if (!connectedAddress || !/^0x[a-fA-F0-9]{40}$/.test(connectedAddress)) {
-        showToast('Please connect your MetaMask wallet first.', 'error');
+      const cleanAddr = walletAddress.trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(cleanAddr)) {
+        showToast('Please enter a valid receiving wallet address (0x...).', 'error');
         return false;
       }
       if (inrAmount <= feeInr) {
@@ -174,46 +152,13 @@ export function WithdrawPage() {
     setIsSubmitting(true);
 
     try {
-      let signature = '';
-      let signatureMessage = '';
-
-      if (isMetaMask) {
-        if (!window.ethereum) {
-          showToast('MetaMask provider not found.', 'error');
-          setIsSubmitting(false);
-          return;
-        }
-        signatureMessage = [
-          'UC Fincorp Main Wallet Crypto Withdrawal Authorization',
-          `Wallet: ${connectedAddress}`,
-          `Network: ${network}`,
-          `Amount: ${numAmount.toFixed(2)} ${networkCfg.currency} (₹${inrAmount.toLocaleString('en-IN')})`,
-          `Network Fee: ${networkCfg.feeUsdt} ${networkCfg.currency}`,
-          `Final Payout: ${finalUsdt.toFixed(2)} ${networkCfg.currency}`,
-          `Timestamp: ${new Date().toISOString()}`
-        ].join('\n');
-
-        try {
-          signature = await window.ethereum.request({
-            method: 'personal_sign',
-            params: [signatureMessage, connectedAddress]
-          });
-        } catch (sigErr) {
-          showToast(sigErr?.message || 'MetaMask signature rejected. Ownership verification is required.', 'error');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
       const ok = await submitDirectWithdraw({
         withdrawalMethod: method,
         amount: inrAmount,
-        currency: isMetaMask ? networkCfg.currency : 'INR',
-        upiId: isMetaMask ? '' : upiId.trim(),
-        walletAddress: isMetaMask ? connectedAddress : '',
-        network: isMetaMask ? network : '',
-        signature,
-        signatureMessage,
+        currency: isCrypto ? networkCfg.currency : 'INR',
+        upiId: isCrypto ? '' : upiId.trim(),
+        walletAddress: isCrypto ? walletAddress.trim() : '',
+        network: isCrypto ? network : '',
         otp: twoFactorCode.trim()
       });
 
@@ -286,7 +231,7 @@ export function WithdrawPage() {
               Main Wallet Withdrawal
             </h1>
             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Withdraw INR via UPI or Crypto via MetaMask
+              Withdraw INR via UPI or Crypto to your wallet address
             </span>
           </div>
         </div>
@@ -317,7 +262,7 @@ export function WithdrawPage() {
           </div>
         </div>
 
-        {/* Option Selector: Option 1 UPI | Option 2 MetaMask */}
+        {/* Option Selector: Option 1 UPI | Option 2 Crypto */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
             Withdrawal Method
@@ -341,8 +286,8 @@ export function WithdrawPage() {
                 fontWeight: 600,
                 cursor: 'pointer',
                 border: 'none',
-                background: !isMetaMask ? 'var(--grad)' : 'transparent',
-                color: !isMetaMask ? '#ffffff' : 'var(--muted)',
+                background: !isCrypto ? 'var(--grad)' : 'transparent',
+                color: !isCrypto ? '#ffffff' : 'var(--muted)',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -350,7 +295,7 @@ export function WithdrawPage() {
             </button>
             <button
               type="button"
-              onClick={() => handleMethodChange('METAMASK')}
+              onClick={() => handleMethodChange('CRYPTO')}
               style={{
                 padding: '11px 14px',
                 borderRadius: '10px',
@@ -358,17 +303,17 @@ export function WithdrawPage() {
                 fontWeight: 600,
                 cursor: 'pointer',
                 border: 'none',
-                background: isMetaMask ? 'var(--grad)' : 'transparent',
-                color: isMetaMask ? '#ffffff' : 'var(--muted)',
+                background: isCrypto ? 'var(--grad)' : 'transparent',
+                color: isCrypto ? '#ffffff' : 'var(--muted)',
                 transition: 'all 0.15s ease'
               }}
             >
-              Option 2: MetaMask (Crypto)
+              Option 2: Crypto (USDT)
             </button>
           </div>
         </div>
 
-        {!isMetaMask ? (
+        {!isCrypto ? (
           /* OPTION 1: UPI WITHDRAWAL */
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: 'var(--muted)' }}>
@@ -451,56 +396,11 @@ export function WithdrawPage() {
             </div>
           </>
         ) : (
-          /* OPTION 2: METAMASK CRYPTO WITHDRAWAL */
+          /* OPTION 2: CRYPTO WALLET WITHDRAWAL (MANUAL WALLET DETAILS) */
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: 'var(--muted)' }}>
               <span>Withdrawal Currency: <strong style={{ color: 'var(--text)' }}>{networkCfg.symbol}</strong></span>
               <span>Min: 5.00 USDT</span>
-            </div>
-
-            {/* Connect MetaMask */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>MetaMask Wallet</span>
-              {connectedAddress ? (
-                <div style={{
-                  padding: '12px 14px',
-                  borderRadius: '12px',
-                  background: 'rgba(16, 185, 129, 0.08)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '10px'
-                }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '11px', color: 'var(--pos)', fontWeight: 700 }}>CONNECTED WALLET ADDRESS</div>
-                    <div className="num" style={{ fontSize: '13px', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {connectedAddress}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleConnectMetaMask}
-                    className="chip"
-                    style={{ fontSize: '11px', padding: '5px 10px', flexShrink: 0 }}
-                  >
-                    Switch
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleConnectMetaMask}
-                  disabled={isConnecting}
-                  className="btnp"
-                  style={{ width: '100%', height: '46px', fontSize: '14px', fontWeight: 600 }}
-                >
-                  {isConnecting ? 'Connecting MetaMask...' : 'Connect MetaMask'}
-                </button>
-              )}
-              <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-                Connecting displays your address only. A cryptographic signature is requested at submission to prove ownership.
-              </span>
             </div>
 
             {/* Network Selector */}
@@ -528,6 +428,35 @@ export function WithdrawPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Receiving Wallet Address Input */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+                Receiving Wallet Address ({network})
+              </span>
+              <input
+                type="text"
+                value={walletAddress}
+                onChange={(e) => { setWalletAddress(e.target.value); setConfirmStep(false); }}
+                placeholder="Enter your 0x... wallet address"
+                style={{
+                  height: '48px',
+                  borderRadius: '12px',
+                  background: 'var(--surface2)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
+                  fontSize: '14px',
+                  padding: '0 16px',
+                  outline: 'none',
+                  width: '100%',
+                  fontFamily: 'Space Grotesk, monospace',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+                Double-check your wallet address and selected network before submitting.
+              </span>
             </div>
 
             {/* Crypto Amount Input */}
@@ -677,12 +606,12 @@ export function WithdrawPage() {
             fontSize: '13px'
           }}>
             <strong style={{ color: 'var(--text)', fontSize: '14px' }}>
-              Confirm {isMetaMask ? 'MetaMask Crypto Withdrawal' : 'UPI Withdrawal'}
+              Confirm {isCrypto ? 'Crypto Withdrawal' : 'UPI Withdrawal'}
             </strong>
             <div style={{ color: 'var(--muted)', lineHeight: 1.5 }}>
-              {isMetaMask ? (
+              {isCrypto ? (
                 <>
-                  Destination: <span className="num" style={{ color: 'var(--text)' }}>{connectedAddress}</span><br />
+                  Wallet Address: <span className="num" style={{ color: 'var(--text)', wordBreak: 'break-all' }}>{walletAddress.trim()}</span><br />
                   Network: <strong style={{ color: 'var(--text)' }}>{network}</strong><br />
                   Final Payout: <strong className="num" style={{ color: 'var(--pos)' }}>{finalUsdt.toFixed(2)} {networkCfg.currency}</strong> (deducts ₹{inrAmount.toLocaleString('en-IN')} from Main Wallet)
                 </>
@@ -710,7 +639,7 @@ export function WithdrawPage() {
                 style={{ height: '44px', fontSize: '13.5px', fontWeight: 700 }}
                 disabled={isSubmitting}
               >
-                {isSubmitting ? 'Submitting...' : (isMetaMask ? 'Sign & Submit' : 'Confirm Withdrawal')}
+                {isSubmitting ? 'Submitting...' : 'Confirm Withdrawal'}
               </button>
             </div>
           </div>
@@ -727,7 +656,7 @@ export function WithdrawPage() {
               borderRadius: '12px'
             }}
           >
-            {isMetaMask ? 'Submit Crypto Withdrawal' : 'Submit Withdrawal'}
+            {isCrypto ? 'Submit Crypto Withdrawal' : 'Submit Withdrawal'}
           </button>
         )}
       </form>

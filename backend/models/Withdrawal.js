@@ -20,10 +20,10 @@ const withdrawalSchema = new mongoose.Schema({
   },
   withdrawalMethod: {
     type: String,
-    enum: ['UPI', 'METAMASK'],
+    enum: ['UPI', 'CRYPTO', 'METAMASK'],
     default: function() {
       const m = String(this.payoutMethod || '').toLowerCase();
-      return (m.includes('usdt') || m.includes('crypto') || m.includes('metamask')) ? 'METAMASK' : 'UPI';
+      return (m.includes('usdt') || m.includes('crypto') || m.includes('metamask')) ? 'CRYPTO' : 'UPI';
     },
     index: true
   },
@@ -44,7 +44,7 @@ const withdrawalSchema = new mongoose.Schema({
   },
   payoutMethod: {
     type: String,
-    enum: ['crypto', 'bank', 'upi', 'metamask', 'INR (UPI)', 'USDT (BEP-20)', 'MetaMask (Crypto)'],
+    enum: ['crypto', 'bank', 'upi', 'metamask', 'INR (UPI)', 'USDT (BEP-20)', 'Crypto (USDT)', 'MetaMask (Crypto)'],
     required: true
   },
   destinationAddress: {

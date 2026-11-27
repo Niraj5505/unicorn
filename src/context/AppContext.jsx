@@ -374,18 +374,19 @@ export function AppProvider({ children }) {
               : (st === 'rejected' || st === 'failed')
               ? 'Rejected'
               : 'Pending';
-            const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'METAMASK' : 'UPI');
+            const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('crypto') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'CRYPTO' : 'UPI');
+            const isCryptoMethod = wdMethod === 'CRYPTO' || wdMethod === 'METAMASK';
             return {
               id: w._id,
               _backendId: w._id,
               type: 'Withdrawal',
               withdrawalMethod: wdMethod,
-              currency: w.currency || (wdMethod === 'METAMASK' ? 'USDT' : 'INR'),
+              currency: w.currency || (isCryptoMethod ? 'USDT' : 'INR'),
               user: w.userId ? `${w.userId.name || 'User'} (${w.userId.email || ''})` : 'Unknown User',
               userId: w.userId?._id || w.userId,
-              method: wdMethod === 'METAMASK' ? `MetaMask (${w.network || 'BNB Smart Chain'})` : 'UPI (INR)',
-              upiId: w.upiId || (wdMethod === 'UPI' ? w.destinationAddress : ''),
-              walletAddress: w.walletAddress || (wdMethod === 'METAMASK' ? w.destinationAddress : ''),
+              method: isCryptoMethod ? `Crypto (${w.network || 'BNB Smart Chain'})` : 'UPI (INR)',
+              upiId: w.upiId || (!isCryptoMethod ? w.destinationAddress : ''),
+              walletAddress: w.walletAddress || (isCryptoMethod ? w.destinationAddress : ''),
               network: w.network || '',
               networkFee: Number(w.networkFee || w.feeAmount || 0),
               netAmount: Number(w.netAmount || w.amount || 0),
@@ -748,7 +749,8 @@ export function AppProvider({ children }) {
               : statusLower === 'rejected'
               ? 'Rejected'
               : 'Pending';
-          const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'METAMASK' : 'UPI');
+          const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('crypto') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'CRYPTO' : 'UPI');
+          const isCryptoMethod = wdMethod === 'CRYPTO' || wdMethod === 'METAMASK';
           const txRef = w.transactionHash || w.txHash || '';
 
           backendTxns.push({
@@ -756,12 +758,12 @@ export function AppProvider({ children }) {
             _backendId: w._id,
             type: 'withdrawal',
             withdrawalMethod: wdMethod,
-            method: wdMethod === 'METAMASK' ? `MetaMask (${w.network || 'BNB Smart Chain'})` : 'INR (UPI)',
-            title: `Withdrawal · ${wdMethod === 'METAMASK' ? (w.network || 'MetaMask') : 'UPI'}`,
+            method: isCryptoMethod ? `Crypto (${w.network || 'BNB Smart Chain'})` : 'INR (UPI)',
+            title: `Withdrawal · ${isCryptoMethod ? (w.network || 'Crypto') : 'UPI'}`,
             date: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
             timestamp: w.createdAt ? new Date(w.createdAt).getTime() : Date.now(),
             amount: -Math.abs(Number(w.amount || 0)),
-            amountFormatted: wdMethod === 'METAMASK'
+            amountFormatted: isCryptoMethod
               ? `-${(Number(w.amount || 0) / 100).toFixed(2)} USDT (₹${Number(w.amount || 0).toLocaleString('en-IN')})`
               : `-₹${Number(w.amount || 0).toLocaleString('en-IN')}`,
             status: statusNormalized,
@@ -1793,22 +1795,20 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    const isMetaMask = String(withdrawalMethod).toUpperCase() === 'METAMASK';
-    const destination = isMetaMask ? String(walletAddress).trim() : String(upiId).trim();
+    const isCrypto = ['CRYPTO', 'METAMASK'].includes(String(withdrawalMethod).toUpperCase());
+    const destination = isCrypto ? String(walletAddress).trim() : String(upiId).trim();
 
     let res;
     try {
       res = await walletAPI.submitWithdrawal({
         fromWallet: 'main',
         walletSource: 'main',
-        withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
+        withdrawalMethod: isCrypto ? 'CRYPTO' : 'UPI',
         amount: amtNum,
-        currency: isMetaMask ? (currency || 'USDT') : 'INR',
-        upiId: isMetaMask ? '' : destination,
-        walletAddress: isMetaMask ? destination : '',
-        network: isMetaMask ? network : '',
-        signature: isMetaMask ? signature : '',
-        signatureMessage: isMetaMask ? signatureMessage : '',
+        currency: isCrypto ? (currency || 'USDT') : 'INR',
+        upiId: isCrypto ? '' : destination,
+        walletAddress: isCrypto ? destination : '',
+        network: isCrypto ? network : '',
         destinationAddress: destination,
         otp: String(otp).trim()
       });
@@ -1830,17 +1830,17 @@ export function AppProvider({ children }) {
       id: assignedId,
       _backendId: saved?._id,
       type: 'withdrawal',
-      withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
-      method: isMetaMask ? `MetaMask (${network || 'BNB Smart Chain'})` : 'INR (UPI)',
-      title: `Withdrawal · ${isMetaMask ? (network || 'MetaMask') : 'UPI'}`,
+      withdrawalMethod: isCrypto ? 'CRYPTO' : 'UPI',
+      method: isCrypto ? `Crypto (${network || 'BNB Smart Chain'})` : 'INR (UPI)',
+      title: `Withdrawal · ${isCrypto ? (network || 'Crypto') : 'UPI'}`,
       date: 'Just now',
       timestamp: Date.now(),
       amount: -amtNum,
-      amountFormatted: isMetaMask
+      amountFormatted: isCrypto
         ? `-${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`
         : `-₹${amtNum.toLocaleString('en-IN')}`,
       status: 'Pending',
-      network: isMetaMask ? network : '',
+      network: isCrypto ? network : '',
       txHash: destination,
       wallet: 'Main Deposit Wallet'
     };
@@ -1849,14 +1849,14 @@ export function AppProvider({ children }) {
       id: assignedId,
       _backendId: saved?._id,
       type: 'Withdrawal',
-      withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
-      currency: isMetaMask ? (currency || 'USDT') : 'INR',
+      withdrawalMethod: isCrypto ? 'CRYPTO' : 'UPI',
+      currency: isCrypto ? (currency || 'USDT') : 'INR',
       user: `${user?.name || 'Investor'} (${user?.email || user?.id || ''})`,
       userId: user?.id || user?._id,
-      method: isMetaMask ? `MetaMask (${network || 'BNB Smart Chain'})` : 'UPI (INR)',
-      upiId: isMetaMask ? '' : destination,
-      walletAddress: isMetaMask ? destination : '',
-      network: isMetaMask ? network : '',
+      method: isCrypto ? `Crypto (${network || 'BNB Smart Chain'})` : 'UPI (INR)',
+      upiId: isCrypto ? '' : destination,
+      walletAddress: isCrypto ? destination : '',
+      network: isCrypto ? network : '',
       networkFee: Number(saved?.networkFee || 0),
       amount: amtNum,
       reference: destination,
@@ -1872,7 +1872,7 @@ export function AppProvider({ children }) {
 
     setNotifications(prev => [{
       id: `notif-${Date.now()}`,
-      title: `${isMetaMask ? 'MetaMask' : 'UPI'} Withdrawal Submitted`,
+      title: `${isCrypto ? 'Crypto' : 'UPI'} Withdrawal Submitted`,
       body: `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} from Main Wallet is pending admin review.`,
       time: 'Just now',
       unread: true,
@@ -1882,7 +1882,7 @@ export function AppProvider({ children }) {
 
     setAdminNotifications(prev => [{
       id: `admin-wd-${Date.now()}`,
-      title: `New ${isMetaMask ? 'MetaMask' : 'UPI'} Withdrawal Request`,
+      title: `New ${isCrypto ? 'Crypto' : 'UPI'} Withdrawal Request`,
       body: `₹${amtNum.toLocaleString('en-IN')} requested by ${user?.name || 'Investor'}.`,
       time: 'Just now',
       unread: true,
