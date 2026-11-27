@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { walletAPI } from '../services/api';
 
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
 const MIN_WITHDRAWAL_INR = 500;
@@ -47,6 +48,7 @@ export function WithdrawPage() {
   const [connectedAddress, setConnectedAddress] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [confirmStep, setConfirmStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -150,7 +152,11 @@ export function WithdrawPage() {
     }
 
     if (!twoFactorCode || twoFactorCode.trim().length < 4) {
-      showToast('Please enter your 2FA code.', 'error');
+      showToast('Please enter your 6-digit 2FA code.', 'error');
+      return false;
+    }
+    if (!/^\d{6}$/.test(twoFactorCode.trim())) {
+      showToast('Please enter a 6-digit numeric 2FA code (not your 16-character setup key), or click Send Email Code.', 'error');
       return false;
     }
 
@@ -608,15 +614,37 @@ export function WithdrawPage() {
 
         {/* 2FA Code */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            2FA Code
-          </span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+              2FA Code (6-digit)
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                setSendingOtp(true);
+                try {
+                  const r = await walletAPI.request2FA();
+                  showToast(r?.message || '6-digit verification code sent to your email!');
+                } catch (err) {
+                  showToast(err?.message || 'Failed to send 2FA code.', 'error');
+                } finally {
+                  setSendingOtp(false);
+                }
+              }}
+              disabled={sendingOtp}
+              className="chip"
+              style={{ fontSize: '11.5px', padding: '4px 10px', cursor: 'pointer' }}
+            >
+              {sendingOtp ? 'Sending...' : 'Send Email Code'}
+            </button>
+          </div>
           <input
             type="text"
+            inputMode="numeric"
             value={twoFactorCode}
             onChange={(e) => { setTwoFactorCode(e.target.value); setConfirmStep(false); }}
-            placeholder="Enter 2FA code or 123456"
-            maxLength={16}
+            placeholder="Enter 6-digit Authenticator / Email OTP"
+            maxLength={6}
             style={{
               height: '48px',
               borderRadius: '12px',
@@ -627,10 +655,13 @@ export function WithdrawPage() {
               padding: '0 16px',
               outline: 'none',
               width: '100%',
-              letterSpacing: '0.04em',
+              letterSpacing: '0.08em',
               boxSizing: 'border-box'
             }}
           />
+          <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+            Enter the 6-digit code from your Authenticator app (not the 16-char setup key), or click <strong>Send Email Code</strong>.
+          </span>
         </div>
 
         {/* Confirmation Box or Primary Submit Button */}
