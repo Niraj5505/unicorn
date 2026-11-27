@@ -23,6 +23,8 @@ export function AdminPage() {
   const activeTab = adminTab || 'requests';
   const setActiveTab = setAdminTab || (() => {});
   const [filterType, setFilterType] = useState('all');
+  const [wdMethodFilter, setWdMethodFilter] = useState('all'); // 'all' | 'UPI' | 'METAMASK'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'Pending' | 'Processing' | 'Completed' | 'Rejected'
   const [roiRate, setRoiRate] = useState('0.45');
   const [minWithdrawal, setMinWithdrawal] = useState('1000');
   const [kycRequired, setKycRequired] = useState(true);
@@ -123,7 +125,10 @@ export function AdminPage() {
   });
 
   const allRequests = adminRequests.filter(r => {
-    return filterType === 'all' || r.type.toLowerCase().includes(filterType.toLowerCase());
+    const matchesType = filterType === 'all' || r.type.toLowerCase().includes(filterType.toLowerCase());
+    const matchesMethod = wdMethodFilter === 'all' || !r.type.toLowerCase().includes('withdraw') || r.withdrawalMethod === wdMethodFilter;
+    const matchesStatus = statusFilter === 'all' || String(r.status || '').toLowerCase() === statusFilter.toLowerCase();
+    return matchesType && matchesMethod && matchesStatus;
   });
 
   const handleSaveSettings = async (e) => {
@@ -337,6 +342,46 @@ export function AdminPage() {
                   {t === 'all' ? 'All Types' : t === 'KYC' ? 'KYC Verifications' : t === 'Package Activation' ? 'Packages' : t + 's'}
                 </button>
               ))}
+              {(filterType === 'all' || filterType === 'Withdraw') && (
+                <select
+                  aria-label="Filter withdrawal method"
+                  value={wdMethodFilter}
+                  onChange={(e) => setWdMethodFilter(e.target.value)}
+                  style={{
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    borderRadius: '10px',
+                    padding: '6px 10px',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <option value="all">All Methods</option>
+                  <option value="UPI">UPI</option>
+                  <option value="METAMASK">MetaMask</option>
+                </select>
+              )}
+              <select
+                aria-label="Filter request status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                style={{
+                  background: 'var(--surface2)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
+                  borderRadius: '10px',
+                  padding: '6px 10px',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="all">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Processing">Processing</option>
+                <option value="Completed">Completed</option>
+                <option value="Rejected">Rejected</option>
+              </select>
               <button
                 onClick={handleRefresh}
                 className="chip"
@@ -377,8 +422,8 @@ export function AdminPage() {
                   </tr>
                 ) : (
                   allRequests.map((req) => {
-                    const isPending = req.status === 'Pending';
-                    const isApproved = req.status === 'Approved';
+                    const isPending = req.status === 'Pending' || req.status === 'Processing';
+                    const isApproved = req.status === 'Approved' || req.status === 'Completed';
                     return (
                       <tr
                         key={req.id}
@@ -435,6 +480,21 @@ export function AdminPage() {
                           <div className="num" style={{ fontSize: '11px', color: 'var(--accent-text)', wordBreak: 'break-all' }}>
                             {req.ref || req.reference}
                           </div>
+                          {req.network && (
+                            <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+                              Network: <strong style={{ color: 'var(--text)' }}>{req.network}</strong>{req.networkFee > 0 ? ` (Fee ₹${req.networkFee})` : ''}
+                            </div>
+                          )}
+                          {req.transactionHash && (
+                            <div className="num" style={{ fontSize: '11px', color: 'var(--pos)', marginTop: '2px', wordBreak: 'break-all' }}>
+                              Tx Hash / Ref: {req.transactionHash}
+                            </div>
+                          )}
+                          {req.rejectionReason && (
+                            <div style={{ fontSize: '11px', color: '#f44336', marginTop: '2px' }}>
+                              Rejected: {req.rejectionReason}
+                            </div>
+                          )}
                           {req.reviewNotes && (
                             <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px', fontStyle: 'italic' }}>
                               Note: {req.reviewNotes}
@@ -482,6 +542,16 @@ export function AdminPage() {
                             <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
                               <button
                                 onClick={() => {
+                                  if (req.type.toLowerCase().includes('withdraw')) {
+                                    const txPromptLabel = req.withdrawalMethod === 'METAMASK'
+                                      ? 'Enter completed crypto Transaction Hash (0x...):'
+                                      : 'Enter UPI Payout Reference / UTR:';
+                                    const txRef = window.prompt ? window.prompt(txPromptLabel, req.transactionHash || '') : '';
+                                    if (txRef === null) return;
+                                    const notes = window.prompt ? window.prompt('Admin review notes (optional):', req.withdrawalMethod === 'METAMASK' ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
+                                    if (notes !== null) approveAdminRequest(req.id, notes, txRef.trim());
+                                    return;
+                                  }
                                   const defaultNote = req.type.toLowerCase().includes('kyc')
                                     ? 'Government ID verified & approved'
                                     : (req.type.toLowerCase().includes('package') || req.type.toLowerCase().includes('invest'))
@@ -633,6 +703,16 @@ export function AdminPage() {
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
                         <button
                           onClick={() => {
+                            if (req.type.toLowerCase().includes('withdraw')) {
+                              const txPromptLabel = req.withdrawalMethod === 'METAMASK'
+                                ? 'Enter completed crypto Transaction Hash (0x...):'
+                                : 'Enter UPI Payout Reference / UTR:';
+                              const txRef = window.prompt ? window.prompt(txPromptLabel, req.transactionHash || '') : '';
+                              if (txRef === null) return;
+                              const notes = window.prompt ? window.prompt('Admin review notes (optional):', req.withdrawalMethod === 'METAMASK' ? 'Crypto transfer executed' : 'UPI payout completed') : 'Approved';
+                              if (notes !== null) approveAdminRequest(req.id, notes, txRef.trim());
+                              return;
+                            }
                             const defaultNote = req.type.toLowerCase().includes('kyc')
                               ? 'Government ID verified & approved'
                               : (req.type.toLowerCase().includes('package') || req.type.toLowerCase().includes('invest'))

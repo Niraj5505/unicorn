@@ -1,15 +1,62 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { Icon, ICONS } from '../components/Icons';
+
+const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+const MIN_WITHDRAWAL_INR = 500;
+const MAX_WITHDRAWAL_INR = 5000000;
+
+const CRYPTO_NETWORKS = {
+  'BNB Smart Chain': {
+    chainIdHex: '0x38',
+    currency: 'USDT',
+    symbol: 'USDT (BEP-20)',
+    networkFeeInr: 50,
+    feeUsdt: 0.50
+  },
+  'Ethereum': {
+    chainIdHex: '0x1',
+    currency: 'USDT',
+    symbol: 'USDT (ERC-20)',
+    networkFeeInr: 300,
+    feeUsdt: 3.00
+  },
+  'Polygon': {
+    chainIdHex: '0x89',
+    currency: 'USDT',
+    symbol: 'USDT (Polygon)',
+    networkFeeInr: 20,
+    feeUsdt: 0.20
+  }
+};
 
 export function WithdrawPage() {
-  const { user, web3Address, submitDirectWithdraw, navigateTo, showToast, openLoginModal, currency, currencySymbol, formatCurrency } = useApp();
+  const {
+    user,
+    submitDirectWithdraw,
+    navigateTo,
+    showToast,
+    openLoginModal,
+    formatCurrency,
+    transactions
+  } = useApp();
 
-  const [wallet, setWallet] = useState('roi'); // 'roi' | 'referral'
-  const [method, setMethod] = useState('upi'); // 'upi' | 'usdt'
+  const [method, setMethod] = useState('UPI'); // 'UPI' | 'METAMASK'
+  const [upiId, setUpiId] = useState(user?.bankDetails?.upiId || '');
   const [amount, setAmount] = useState('');
-  const [destination, setDestination] = useState(user?.bankDetails?.upiId || '');
+  const [network, setNetwork] = useState('BNB Smart Chain');
+  const [connectedAddress, setConnectedAddress] = useState('');
+  const [isConnecting, setIsConnecting] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [confirmStep, setConfirmStep] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const availableInr = Number(user?.mainWalletBalance || 0);
+  const availableUsdt = availableInr / 100;
+  const networkCfg = CRYPTO_NETWORKS[network] || CRYPTO_NETWORKS['BNB Smart Chain'];
+
+  const withdrawalHistory = useMemo(() => {
+    return (transactions || []).filter(t => (t.type || '').toLowerCase() === 'withdrawal' || (t.type || '').toLowerCase() === 'withdraw');
+  }, [transactions]);
 
   if (!user) {
     return (
@@ -17,7 +64,7 @@ export function WithdrawPage() {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔐</div>
         <h2 style={{ margin: '0 0 8px 0', fontSize: '22px', color: 'var(--text)' }}>Authentication Required</h2>
         <p style={{ color: 'var(--muted)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
-          Please log in to your UC Fincorp account to initiate payouts from your ROI Wallet or Referral Wallet with 2FA protection.
+          Please log in to withdraw funds from your Main Wallet via UPI or MetaMask.
         </p>
         <button
           onClick={openLoginModal}
@@ -30,83 +77,180 @@ export function WithdrawPage() {
     );
   }
 
-  const isUsdtMethod = method === 'usdt';
-  const availableInr = wallet === 'roi' ? (user.roiWalletBalance || 0) : (user.referralWalletBalance || 0);
-  const availableUsdt = availableInr / 100;
-  const activeBalance = (isUsdtMethod && wallet !== 'referral') ? availableUsdt : availableInr;
+  const isMetaMask = method === 'METAMASK';
+  const numAmount = Number(amount) || 0;
+  const inrAmount = isMetaMask ? Math.round(numAmount * 100) : Math.round(numAmount);
+  const feeInr = isMetaMask ? networkCfg.networkFeeInr : 0;
+  const finalInr = Math.max(0, inrAmount - feeInr);
+  const finalUsdt = Math.max(0, numAmount - networkCfg.feeUsdt);
 
-  const handleMethodChange = (newMethod) => {
-    setMethod(newMethod);
+  const handleMethodChange = (nextMethod) => {
+    setMethod(nextMethod);
     setAmount('');
-    if (newMethod === 'upi') {
-      setDestination(user?.bankDetails?.upiId || '');
-    } else {
-      setDestination(user?.bankDetails?.walletAddress || user?.walletAddress || user?.web3Address || web3Address || '');
+    setConfirmStep(false);
+  };
+
+  const handleConnectMetaMask = async () => {
+    if (typeof window === 'undefined' || !window.ethereum) {
+      showToast('MetaMask is not installed. Please install the MetaMask extension or open in MetaMask browser.', 'error');
+      return;
+    }
+    setIsConnecting(true);
+    try {
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      if (accounts && accounts[0]) {
+        setConnectedAddress(accounts[0]);
+        showToast(`Connected MetaMask: ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`);
+      }
+    } catch (err) {
+      showToast(err?.message || 'MetaMask connection cancelled.', 'error');
+    } finally {
+      setIsConnecting(false);
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const numAmt = Number(amount);
-    if (!amount || isNaN(numAmt) || numAmt <= 0) {
-      showToast('Enter valid withdrawal amount', 'error');
-      return;
+  const validateBeforeConfirm = () => {
+    if (!amount || isNaN(numAmount) || numAmount <= 0) {
+      showToast('Please enter a valid withdrawal amount.', 'error');
+      return false;
     }
-    const maxAllowed = isUsdtMethod && wallet !== 'referral' ? availableUsdt : availableInr;
-    if (numAmt > maxAllowed) {
-      showToast(`Insufficient wallet balance. Available: ${isUsdtMethod && wallet !== 'referral' ? `${availableUsdt.toFixed(2)} USDT` : formatCurrency(availableInr)}`, 'error');
-      return;
+    if (inrAmount < MIN_WITHDRAWAL_INR) {
+      showToast(
+        isMetaMask
+          ? `Minimum crypto withdrawal is ${(MIN_WITHDRAWAL_INR / 100).toFixed(2)} USDT (₹${MIN_WITHDRAWAL_INR}).`
+          : `Minimum UPI withdrawal is ₹${MIN_WITHDRAWAL_INR}.`,
+        'error'
+      );
+      return false;
+    }
+    if (inrAmount > MAX_WITHDRAWAL_INR) {
+      showToast(`Maximum withdrawal per request is ₹${MAX_WITHDRAWAL_INR.toLocaleString('en-IN')}.`, 'error');
+      return false;
+    }
+    if (inrAmount > availableInr) {
+      showToast(`Insufficient Main Wallet balance. Available: ${formatCurrency(availableInr)}.`, 'error');
+      return false;
     }
 
-    const minUsdt = 5;
-    const minInr = 500;
-    if (isUsdtMethod && wallet !== 'referral' && numAmt < minUsdt) {
-      showToast(`Minimum withdrawal is ${minUsdt} USDT (₹500)`, 'error');
-      return;
-    } else if ((!isUsdtMethod || wallet === 'referral') && numAmt < minInr) {
-      showToast(`Minimum withdrawal is ₹${minInr}`, 'error');
-      return;
+    if (!isMetaMask) {
+      const cleanUpi = upiId.trim();
+      if (!UPI_REGEX.test(cleanUpi)) {
+        showToast('Please enter a valid UPI ID (e.g. name@bank).', 'error');
+        return false;
+      }
+    } else {
+      if (!connectedAddress || !/^0x[a-fA-F0-9]{40}$/.test(connectedAddress)) {
+        showToast('Please connect your MetaMask wallet first.', 'error');
+        return false;
+      }
+      if (inrAmount <= feeInr) {
+        showToast(`Withdrawal amount must exceed the ${network} network fee (${networkCfg.feeUsdt} USDT).`, 'error');
+        return false;
+      }
     }
 
-    if (wallet === 'roi' && (!destination || destination.trim().length === 0)) {
-      showToast(method === 'upi' ? 'Please enter your UPI ID' : 'Please enter your BEP-20 address', 'error');
-      return;
-    }
     if (!twoFactorCode || twoFactorCode.trim().length < 4) {
-      showToast('Please enter your 2FA Authenticator code', 'error');
-      return;
+      showToast('Please enter your 2FA code.', 'error');
+      return false;
     }
 
-    // Convert USDT to INR base units for internal ledger deduction
-    const finalInrAmount = (isUsdtMethod && wallet !== 'referral') ? Math.round(numAmt * 100) : numAmt;
+    return true;
+  };
 
-    submitDirectWithdraw({
-      walletType: wallet,
-      method: wallet === 'referral' ? 'roi' : method,
-      amount: finalInrAmount,
-      displayAmount: (isUsdtMethod && wallet !== 'referral') ? `${numAmt} USDT` : `₹${numAmt.toLocaleString('en-IN')}`,
-      destination: wallet === 'referral' ? 'ROI Wallet' : destination.trim(),
-      otp: twoFactorCode.trim()
-    });
+  const handleReviewClick = (e) => {
+    e.preventDefault();
+    if (!validateBeforeConfirm()) return;
+    setConfirmStep(true);
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (!validateBeforeConfirm()) return;
+    setIsSubmitting(true);
+
+    try {
+      let signature = '';
+      let signatureMessage = '';
+
+      if (isMetaMask) {
+        if (!window.ethereum) {
+          showToast('MetaMask provider not found.', 'error');
+          setIsSubmitting(false);
+          return;
+        }
+        signatureMessage = [
+          'UC Fincorp Main Wallet Crypto Withdrawal Authorization',
+          `Wallet: ${connectedAddress}`,
+          `Network: ${network}`,
+          `Amount: ${numAmount.toFixed(2)} ${networkCfg.currency} (₹${inrAmount.toLocaleString('en-IN')})`,
+          `Network Fee: ${networkCfg.feeUsdt} ${networkCfg.currency}`,
+          `Final Payout: ${finalUsdt.toFixed(2)} ${networkCfg.currency}`,
+          `Timestamp: ${new Date().toISOString()}`
+        ].join('\n');
+
+        try {
+          signature = await window.ethereum.request({
+            method: 'personal_sign',
+            params: [signatureMessage, connectedAddress]
+          });
+        } catch (sigErr) {
+          showToast(sigErr?.message || 'MetaMask signature rejected. Ownership verification is required.', 'error');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      const ok = await submitDirectWithdraw({
+        withdrawalMethod: method,
+        amount: inrAmount,
+        currency: isMetaMask ? networkCfg.currency : 'INR',
+        upiId: isMetaMask ? '' : upiId.trim(),
+        walletAddress: isMetaMask ? connectedAddress : '',
+        network: isMetaMask ? network : '',
+        signature,
+        signatureMessage,
+        otp: twoFactorCode.trim()
+      });
+
+      if (ok) {
+        setAmount('');
+        setTwoFactorCode('');
+        setConfirmStep(false);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const statusBadgeStyle = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s === 'completed' || s === 'approved' || s === 'paid') {
+      return { background: 'var(--pos-bg)', color: 'var(--pos)' };
+    }
+    if (s === 'processing') {
+      return { background: 'rgba(59, 130, 246, 0.15)', color: '#60A5FA' };
+    }
+    if (s === 'rejected' || s === 'failed') {
+      return { background: 'rgba(244, 67, 54, 0.15)', color: '#f44336' };
+    }
+    return { background: 'rgba(255, 152, 0, 0.15)', color: '#ff9800' };
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '540px', margin: '0 auto', display: 'flex', flexDirection: 'column' }}>
-      {/* Main Withdraw Card matching Image 1 */}
+    <div style={{ width: '100%', maxWidth: '580px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleReviewClick}
         style={{
           background: 'var(--surface)',
           border: '1px solid var(--border)',
           borderRadius: '24px',
-          padding: '32px',
+          padding: '28px',
           display: 'flex',
           flexDirection: 'column',
           gap: '20px',
           boxShadow: 'var(--shadow)'
         }}
       >
-        {/* Prominent Header with Back Button matching reference */}
+        {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <button
             type="button"
@@ -131,290 +275,346 @@ export function WithdrawPage() {
               </svg>
             </span>
           </button>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
-            Withdraw
-          </h1>
-        </div>
-
-        {/* Section 1: Withdraw from */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            Withdraw from
-          </span>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            {/* ROI Wallet Card */}
-            <button
-              type="button"
-              onClick={() => setWallet('roi')}
-              style={{
-                borderRadius: '16px',
-                padding: '16px 18px',
-                background: wallet === 'roi' ? 'var(--grad)' : 'var(--surface2)',
-                border: wallet === 'roi' ? '1px solid transparent' : '1px solid var(--border)',
-                cursor: 'pointer',
-                textAlign: 'left',
-                color: wallet === 'roi' ? '#ffffff' : 'var(--text)',
-                transition: 'all 0.15s ease',
-                boxShadow: wallet === 'roi' ? '0 6px 18px rgba(181, 92, 169, 0.35)' : 'none'
-              }}
-            >
-              <span style={{ fontSize: '13px', fontWeight: 500, display: 'block', color: wallet === 'roi' ? '#ffffff' : 'var(--muted)' }}>
-                ROI wallet
-              </span>
-              <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                {isUsdtMethod ? `${((user.roiWalletBalance || 0) / 100).toFixed(2)} USDT` : formatCurrency(user.roiWalletBalance)}
-              </span>
-              <span style={{ fontSize: '11px', color: wallet === 'roi' ? 'rgba(255,255,255,0.85)' : 'var(--muted)', display: 'block', marginTop: '2px' }}>
-                {isUsdtMethod ? `≈ ₹${(user.roiWalletBalance || 0).toLocaleString('en-IN')}` : `≈ ${((user.roiWalletBalance || 0) / 100).toFixed(2)} USDT`}
-              </span>
-            </button>
-
-            {/* Referral Wallet Card */}
-            <button
-              type="button"
-              onClick={() => setWallet('referral')}
-              style={{
-                borderRadius: '16px',
-                padding: '16px 18px',
-                background: wallet === 'referral' ? 'var(--grad)' : 'var(--surface2)',
-                border: wallet === 'referral' ? '1px solid transparent' : '1px solid var(--border)',
-                cursor: 'pointer',
-                textAlign: 'left',
-                color: wallet === 'referral' ? '#ffffff' : 'var(--text)',
-                transition: 'all 0.15s ease',
-                boxShadow: wallet === 'referral' ? '0 6px 18px rgba(181, 92, 169, 0.35)' : 'none'
-              }}
-            >
-              <span style={{ fontSize: '13px', fontWeight: 500, display: 'block', color: wallet === 'referral' ? '#ffffff' : 'var(--muted)' }}>
-                Referral wallet
-              </span>
-              <span className="num" style={{ fontSize: '22px', fontWeight: 700, marginTop: '4px', display: 'block' }}>
-                {isUsdtMethod ? `${((user.referralWalletBalance || 0) / 100).toFixed(2)} USDT` : formatCurrency(user.referralWalletBalance)}
-              </span>
-              <span style={{ fontSize: '11px', color: wallet === 'referral' ? 'rgba(255,255,255,0.85)' : 'var(--muted)', display: 'block', marginTop: '2px' }}>
-                {isUsdtMethod ? `≈ ₹${(user.referralWalletBalance || 0).toLocaleString('en-IN')}` : `≈ ${((user.referralWalletBalance || 0) / 100).toFixed(2)} USDT`}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Section 2: Receive in */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            Receive in
-          </span>
-          {wallet === 'referral' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '12px 16px',
-                  borderRadius: '14px',
-                  background: 'var(--grad)',
-                  color: '#ffffff',
-                  boxShadow: '0 4px 14px rgba(181, 92, 169, 0.28)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '16px' }}>💼</span>
-                  <span style={{ fontSize: '14px', fontWeight: 700 }}>ROI wallet</span>
-                </div>
-              </div>
-              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Referral wallet funds can only be withdrawn in ROI wallet.
-              </span>
-            </div>
-          ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                padding: '4px',
-                background: 'var(--surface2)',
-                border: '1px solid var(--border)',
-                borderRadius: '14px',
-                gap: '4px'
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => handleMethodChange('upi')}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: 'none',
-                  background: method === 'upi' ? 'var(--grad)' : 'transparent',
-                  color: method === 'upi' ? '#ffffff' : 'var(--muted)',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                INR (UPI)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleMethodChange('usdt')}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: 'none',
-                  background: method === 'usdt' ? 'var(--grad)' : 'transparent',
-                  color: method === 'usdt' ? '#ffffff' : 'var(--muted)',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                USDT (BEP-20)
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Section 3: Amount */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-              Amount ({isUsdtMethod && wallet !== 'referral' ? 'USDT' : 'INR'})
-            </span>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
+              Main Wallet Withdrawal
+            </h1>
             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Available: <strong style={{ color: 'var(--accent-text)' }}>
-                {isUsdtMethod && wallet !== 'referral' ? `${availableUsdt.toFixed(2)} USDT` : formatCurrency(availableInr)}
-              </strong>
+              Withdraw INR via UPI or Crypto via MetaMask
             </span>
           </div>
-          <div style={{ position: 'relative' }}>
-            <input
-              type="number"
-              step={isUsdtMethod && wallet !== 'referral' ? "0.01" : "1"}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={isUsdtMethod && wallet !== 'referral' ? "0.00 USDT" : "₹0"}
+        </div>
+
+        {/* Main Wallet Balance Banner */}
+        <div style={{
+          padding: '16px 18px',
+          borderRadius: '16px',
+          background: 'var(--surface2)',
+          border: '1px solid var(--border)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap'
+        }}>
+          <div>
+            <span style={{ fontSize: '12px', color: 'var(--muted)', display: 'block' }}>Available Main Wallet Balance</span>
+            <span className="num" style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text)' }}>
+              {formatCurrency(availableInr)}
+            </span>
+            <span className="num" style={{ fontSize: '12px', color: 'var(--accent-text)', display: 'block', marginTop: '2px' }}>
+              ≈ {availableUsdt.toFixed(2)} USDT
+            </span>
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--muted)', maxWidth: '220px', lineHeight: 1.4 }}>
+            Income wallet funds (ROI / Referral) must be transferred to your Main Wallet first.
+          </div>
+        </div>
+
+        {/* Option Selector: Option 1 UPI | Option 2 MetaMask */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
+            Withdrawal Method
+          </span>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            padding: '4px',
+            background: 'var(--surface2)',
+            border: '1px solid var(--border)',
+            borderRadius: '14px',
+            gap: '4px'
+          }}>
+            <button
+              type="button"
+              onClick={() => handleMethodChange('UPI')}
               style={{
-                height: '48px',
-                borderRadius: '12px',
-                background: 'var(--surface2)',
-                border: '1px solid var(--border)',
-                color: 'var(--text)',
-                fontSize: '16px',
+                padding: '11px 14px',
+                borderRadius: '10px',
+                fontSize: '13.5px',
                 fontWeight: 600,
-                padding: '0 75px 0 16px',
-                outline: 'none',
-                width: '100%',
-                fontFamily: 'Space Grotesk, monospace',
-                boxSizing: 'border-box'
+                cursor: 'pointer',
+                border: 'none',
+                background: !isMetaMask ? 'var(--grad)' : 'transparent',
+                color: !isMetaMask ? '#ffffff' : 'var(--muted)',
+                transition: 'all 0.15s ease'
               }}
-            />
+            >
+              Option 1: UPI (INR)
+            </button>
             <button
               type="button"
-              onClick={() => setAmount(isUsdtMethod && wallet !== 'referral' ? String(availableUsdt.toFixed(2)) : String(availableInr))}
+              onClick={() => handleMethodChange('METAMASK')}
               style={{
-                position: 'absolute',
-                right: '8px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                padding: '6px 12px',
-                borderRadius: '8px',
-                background: 'var(--grad)',
-                color: '#fff',
+                padding: '11px 14px',
+                borderRadius: '10px',
+                fontSize: '13.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
                 border: 'none',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer'
+                background: isMetaMask ? 'var(--grad)' : 'transparent',
+                color: isMetaMask ? '#ffffff' : 'var(--muted)',
+                transition: 'all 0.15s ease'
               }}
             >
-              MAX
+              Option 2: MetaMask (Crypto)
             </button>
           </div>
-          {amount && Number(amount) > 0 && (
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              {isUsdtMethod && wallet !== 'referral'
-                ? `≈ ₹${(Number(amount) * 100).toLocaleString('en-IN')} will be deducted from your ROI wallet`
-                : `≈ ${(Number(amount) / 100).toFixed(2)} USDT`}
-            </span>
-          )}
         </div>
 
-        {/* Section 4: Destination */}
-        {wallet === 'referral' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-              Destination Account
-            </span>
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '12px',
-                background: 'var(--surface2)',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '20px' }}>💼</span>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
-                    Your ROI Wallet
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                    Current balance: {formatCurrency(user.roiWalletBalance || 0)}
-                  </div>
-                </div>
+        {!isMetaMask ? (
+          /* OPTION 1: UPI WITHDRAWAL */
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: 'var(--muted)' }}>
+              <span>Withdrawal Currency: <strong style={{ color: 'var(--text)' }}>INR (₹)</strong></span>
+              <span>Min: ₹500 · Max: ₹50,00,000</span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>UPI ID</span>
+              <input
+                type="text"
+                value={upiId}
+                onChange={(e) => { setUpiId(e.target.value); setConfirmStep(false); }}
+                placeholder="name@bank"
+                style={{
+                  height: '48px',
+                  borderRadius: '12px',
+                  background: 'var(--surface2)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
+                  fontSize: '14px',
+                  padding: '0 16px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>Amount (INR)</span>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Available: <strong style={{ color: 'var(--accent-text)' }}>{formatCurrency(availableInr)}</strong>
+                </span>
+              </div>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="number"
+                  step="1"
+                  value={amount}
+                  onChange={(e) => { setAmount(e.target.value); setConfirmStep(false); }}
+                  placeholder="₹0"
+                  style={{
+                    height: '48px',
+                    borderRadius: '12px',
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    padding: '0 75px 0 16px',
+                    outline: 'none',
+                    width: '100%',
+                    fontFamily: 'Space Grotesk, monospace',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => { setAmount(String(Math.min(availableInr, MAX_WITHDRAWAL_INR))); setConfirmStep(false); }}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    background: 'var(--grad)',
+                    color: '#fff',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  MAX
+                </button>
               </div>
             </div>
-          </div>
+          </>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-                {method === 'upi' ? 'UPI ID' : 'USDT Receiving Address'}
-              </span>
-              {method === 'usdt' && (
-                <span style={{ fontSize: '11.5px', color: 'var(--accent-text)', fontWeight: 600, background: 'var(--surface2)', padding: '2px 8px', borderRadius: '6px' }}>
-                  Network: BEP-20
-                </span>
-              )}
+          /* OPTION 2: METAMASK CRYPTO WITHDRAWAL */
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', color: 'var(--muted)' }}>
+              <span>Withdrawal Currency: <strong style={{ color: 'var(--text)' }}>{networkCfg.symbol}</strong></span>
+              <span>Min: 5.00 USDT</span>
             </div>
-            <input
-              type="text"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder={method === 'upi' ? 'name@bank' : '0x... BEP-20 address'}
-              style={{
-                height: '48px',
-                borderRadius: '12px',
-                background: 'var(--surface2)',
-                border: '1px solid var(--border)',
-                color: 'var(--text)',
-                fontSize: '14px',
-                padding: '0 16px',
-                outline: 'none',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
-            />
-            {method === 'usdt' && (
-              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Please provide a valid <strong>BEP-20 (BNB Smart Chain)</strong> address for USDT payout.
+
+            {/* Connect MetaMask */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>MetaMask Wallet</span>
+              {connectedAddress ? (
+                <div style={{
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px'
+                }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '11px', color: 'var(--pos)', fontWeight: 700 }}>CONNECTED WALLET ADDRESS</div>
+                    <div className="num" style={{ fontSize: '13px', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {connectedAddress}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleConnectMetaMask}
+                    className="chip"
+                    style={{ fontSize: '11px', padding: '5px 10px', flexShrink: 0 }}
+                  >
+                    Switch
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleConnectMetaMask}
+                  disabled={isConnecting}
+                  className="btnp"
+                  style={{ width: '100%', height: '46px', fontSize: '14px', fontWeight: 600 }}
+                >
+                  {isConnecting ? 'Connecting MetaMask...' : 'Connect MetaMask'}
+                </button>
+              )}
+              <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+                Connecting displays your address only. A cryptographic signature is requested at submission to prove ownership.
               </span>
-            )}
-          </div>
+            </div>
+
+            {/* Network Selector */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>Select Network</span>
+              <select
+                value={network}
+                onChange={(e) => { setNetwork(e.target.value); setConfirmStep(false); }}
+                style={{
+                  height: '48px',
+                  borderRadius: '12px',
+                  background: 'var(--surface2)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
+                  fontSize: '14px',
+                  padding: '0 14px',
+                  outline: 'none',
+                  width: '100%',
+                  cursor: 'pointer'
+                }}
+              >
+                {Object.keys(CRYPTO_NETWORKS).map((net) => (
+                  <option key={net} value={net}>
+                    {net} — Fee: {CRYPTO_NETWORKS[net].feeUsdt} USDT
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Crypto Amount Input */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>Withdrawal Amount ({networkCfg.currency})</span>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                  Available: <strong style={{ color: 'var(--accent-text)' }}>{availableUsdt.toFixed(2)} USDT</strong>
+                </span>
+              </div>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => { setAmount(e.target.value); setConfirmStep(false); }}
+                  placeholder="0.00 USDT"
+                  style={{
+                    height: '48px',
+                    borderRadius: '12px',
+                    background: 'var(--surface2)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    padding: '0 75px 0 16px',
+                    outline: 'none',
+                    width: '100%',
+                    fontFamily: 'Space Grotesk, monospace',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => { setAmount(availableUsdt.toFixed(2)); setConfirmStep(false); }}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    background: 'var(--grad)',
+                    color: '#fff',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  MAX
+                </button>
+              </div>
+            </div>
+
+            {/* Fee & Final Amount Breakdown */}
+            <div style={{
+              padding: '14px 16px',
+              borderRadius: '14px',
+              background: 'var(--surface2)',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              fontSize: '13px'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--muted)' }}>Selected Network</span>
+                <strong style={{ color: 'var(--text)' }}>{network}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--muted)' }}>Network Fee</span>
+                <strong className="num" style={{ color: 'var(--text)' }}>{networkCfg.feeUsdt.toFixed(2)} {networkCfg.currency} (₹{networkCfg.networkFeeInr})</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--divider)', paddingTop: '6px', marginTop: '2px' }}>
+                <span style={{ color: 'var(--muted)' }}>Final Withdrawal Amount</span>
+                <strong className="num" style={{ color: 'var(--pos)' }}>
+                  {numAmount > 0 ? `${finalUsdt.toFixed(2)} ${networkCfg.currency} (₹${finalInr.toLocaleString('en-IN')})` : `0.00 ${networkCfg.currency}`}
+                </strong>
+              </div>
+            </div>
+          </>
         )}
 
-        {/* Section 5: 2FA Code */}
+        {/* 2FA Code */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <span style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: 500 }}>
-            2FA code
+            2FA Code
           </span>
           <input
             type="text"
             value={twoFactorCode}
-            onChange={(e) => setTwoFactorCode(e.target.value)}
+            onChange={(e) => { setTwoFactorCode(e.target.value); setConfirmStep(false); }}
             placeholder="Enter 2FA code or 123456"
             maxLength={16}
             style={{
@@ -433,11 +633,59 @@ export function WithdrawPage() {
           />
         </div>
 
-        {/* Section 6: Action Button */}
-        <div style={{ marginTop: '6px' }}>
+        {/* Confirmation Box or Primary Submit Button */}
+        {confirmStep ? (
+          <div style={{
+            padding: '16px',
+            borderRadius: '16px',
+            background: 'rgba(181, 92, 169, 0.1)',
+            border: '1px solid rgba(181, 92, 169, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+            fontSize: '13px'
+          }}>
+            <strong style={{ color: 'var(--text)', fontSize: '14px' }}>
+              Confirm {isMetaMask ? 'MetaMask Crypto Withdrawal' : 'UPI Withdrawal'}
+            </strong>
+            <div style={{ color: 'var(--muted)', lineHeight: 1.5 }}>
+              {isMetaMask ? (
+                <>
+                  Destination: <span className="num" style={{ color: 'var(--text)' }}>{connectedAddress}</span><br />
+                  Network: <strong style={{ color: 'var(--text)' }}>{network}</strong><br />
+                  Final Payout: <strong className="num" style={{ color: 'var(--pos)' }}>{finalUsdt.toFixed(2)} {networkCfg.currency}</strong> (deducts ₹{inrAmount.toLocaleString('en-IN')} from Main Wallet)
+                </>
+              ) : (
+                <>
+                  UPI ID: <strong style={{ color: 'var(--text)' }}>{upiId.trim()}</strong><br />
+                  Withdrawal Amount: <strong className="num" style={{ color: 'var(--pos)' }}>{formatCurrency(inrAmount)}</strong> from Main Wallet
+                </>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setConfirmStep(false)}
+                className="btnp"
+                style={{ height: '44px', fontSize: '13.5px' }}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSubmit}
+                className="btnp btnw"
+                style={{ height: '44px', fontSize: '13.5px', fontWeight: 700 }}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Submitting...' : (isMetaMask ? 'Sign & Submit' : 'Confirm Withdrawal')}
+              </button>
+            </div>
+          </div>
+        ) : (
           <button
             type="submit"
-            onClick={handleSubmit}
             className="btnp btnw"
             style={{
               width: '100%',
@@ -445,18 +693,69 @@ export function WithdrawPage() {
               fontSize: '15px',
               fontWeight: 600,
               cursor: 'pointer',
-              borderRadius: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
+              borderRadius: '12px'
             }}
           >
-            <span className="gt">
-              {wallet === 'referral' ? 'Withdraw to ROI Wallet' : 'Withdraw'}
-            </span>
+            {isMetaMask ? 'Submit Crypto Withdrawal' : 'Submit Withdrawal'}
           </button>
-        </div>
+        )}
       </form>
+
+      {/* Withdrawal History */}
+      <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Withdrawal History</h2>
+        {withdrawalHistory.length === 0 ? (
+          <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--muted)' }}>
+            No withdrawal requests yet.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {withdrawalHistory.slice(0, 10).map((w, idx) => (
+              <div
+                key={w.id || idx}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 0',
+                  borderTop: idx === 0 ? 'none' : '1px solid var(--divider)'
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
+                    {w.method || 'Withdrawal'} {w.network ? `· ${w.network}` : ''}
+                  </div>
+                  <div className="num" style={{ fontSize: '12px', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {w.transactionHash ? `Tx: ${w.transactionHash}` : w.txHash || w.date}
+                  </div>
+                  {w.rejectionReason && (
+                    <div style={{ fontSize: '11.5px', color: '#f44336', marginTop: '2px' }}>
+                      Reason: {w.rejectionReason}
+                    </div>
+                  )}
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div className="num" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text)' }}>
+                    {w.amountFormatted || `-₹${Math.abs(Number(w.amount || 0)).toLocaleString('en-IN')}`}
+                  </div>
+                  <span style={{
+                    display: 'inline-block',
+                    marginTop: '3px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    ...statusBadgeStyle(w.status)
+                  }}>
+                    {w.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

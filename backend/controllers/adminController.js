@@ -20,7 +20,7 @@ exports.getAdminMetrics = async (req, res, next) => {
       User.countDocuments({ role: 'user' }),
       Investment.find({ status: { $in: ['confirmed', 'ACTIVE'] } }),
       Deposit.find({ status: { $in: ['approved', 'APPROVED'] } }),
-      Withdrawal.find({ status: { $in: ['approved', 'paid', 'COMPLETED'] } }),
+      Withdrawal.find({ status: { $in: ['approved', 'paid', 'completed', 'COMPLETED'] } }),
       Deposit.countDocuments({ status: { $in: ['pending', 'PENDING'] } }),
       Withdrawal.countDocuments({ status: { $in: ['pending', 'PENDING'] } })
     ]);

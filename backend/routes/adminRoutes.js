@@ -48,6 +48,8 @@ router.post('/withdrawals/:id/approve', withdrawalController.approveWithdrawal);
 router.patch('/withdrawals/:id/approve', withdrawalController.approveWithdrawal);
 router.post('/withdrawals/:id/reject', withdrawalController.rejectWithdrawal);
 router.patch('/withdrawals/:id/reject', withdrawalController.rejectWithdrawal);
+router.post('/withdrawals/:id/processing', withdrawalController.markProcessing);
+router.patch('/withdrawals/:id/processing', withdrawalController.markProcessing);
 router.post('/withdrawals/:id/mark-paid', withdrawalController.markPaid);
 router.patch('/withdrawals/:id/mark-paid', withdrawalController.markPaid);
 

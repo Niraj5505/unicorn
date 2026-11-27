@@ -128,9 +128,13 @@ export const adminAPI = {
     body: body ? JSON.stringify(body) : undefined
   }),
   getWithdrawals: () => request('/admin/withdrawals'),
-  approveWithdrawal: (id, txHash) => request(`/admin/withdrawals/${id}/approve`, {
+  markWithdrawalProcessing: (id, body) => request(`/admin/withdrawals/${id}/processing`, {
     method: 'POST',
-    body: JSON.stringify({ txHash })
+    body: JSON.stringify(body || {})
+  }),
+  approveWithdrawal: (id, txHash, adminNotes) => request(`/admin/withdrawals/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ txHash, transactionHash: txHash, adminNotes })
   }),
   rejectWithdrawal: (id, body) => request(`/admin/withdrawals/${id}/reject`, {
     method: 'POST',

@@ -367,18 +367,34 @@ export function AppProvider({ children }) {
         const wdItems = withdrawalsRes.value.withdrawals
           .map(w => {
             const st = (w.status || '').toLowerCase();
-            const normStatus = (st === 'approved' || st === 'paid') ? 'Approved' : (st === 'rejected' || st === 'failed') ? 'Rejected' : 'Pending';
+            const normStatus = (st === 'completed' || st === 'approved' || st === 'paid')
+              ? 'Completed'
+              : st === 'processing'
+              ? 'Processing'
+              : (st === 'rejected' || st === 'failed')
+              ? 'Rejected'
+              : 'Pending';
+            const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'METAMASK' : 'UPI');
             return {
               id: w._id,
               _backendId: w._id,
               type: 'Withdrawal',
+              withdrawalMethod: wdMethod,
+              currency: w.currency || (wdMethod === 'METAMASK' ? 'USDT' : 'INR'),
               user: w.userId ? `${w.userId.name || 'User'} (${w.userId.email || ''})` : 'Unknown User',
               userId: w.userId?._id || w.userId,
-              method: w.payoutMethod || w.method || 'Bank Transfer',
+              method: wdMethod === 'METAMASK' ? `MetaMask (${w.network || 'BNB Smart Chain'})` : 'UPI (INR)',
+              upiId: w.upiId || (wdMethod === 'UPI' ? w.destinationAddress : ''),
+              walletAddress: w.walletAddress || (wdMethod === 'METAMASK' ? w.destinationAddress : ''),
+              network: w.network || '',
+              networkFee: Number(w.networkFee || w.feeAmount || 0),
+              netAmount: Number(w.netAmount || w.amount || 0),
+              transactionHash: w.transactionHash || w.txHash || '',
+              rejectionReason: w.rejectionReason || '',
               amount: w.amount || 0,
               reference: w.destinationAddress || w.walletAddress || w.upiId || '-',
               ref: w.destinationAddress || w.walletAddress || w.upiId || '-',
-              walletSource: w.walletSource || w.walletType || 'ROI Wallet',
+              walletSource: w.walletSource || w.walletType || 'main',
               date: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : 'Just now',
               time: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB') : 'Just now',
               status: normStatus,
@@ -725,23 +741,36 @@ export function AppProvider({ children }) {
         withRes.value.withdrawals.forEach(w => {
           const statusLower = (w.status || '').toLowerCase();
           const statusNormalized =
-            statusLower === 'approved' || statusLower === 'paid' ? 'Completed' :
-              statusLower === 'rejected' ? 'Rejected' : 'Pending';
+            (statusLower === 'completed' || statusLower === 'approved' || statusLower === 'paid')
+              ? 'Completed'
+              : statusLower === 'processing'
+              ? 'Processing'
+              : statusLower === 'rejected'
+              ? 'Rejected'
+              : 'Pending';
+          const wdMethod = w.withdrawalMethod || (String(w.payoutMethod || '').toLowerCase().includes('metamask') || String(w.payoutMethod || '').toLowerCase().includes('usdt') ? 'METAMASK' : 'UPI');
+          const txRef = w.transactionHash || w.txHash || '';
 
           backendTxns.push({
             id: w._id,
             _backendId: w._id,
             type: 'withdrawal',
-            method: w.payoutMethod || 'Bank Transfer',
-            title: `Withdrawal · ${w.walletSource || 'ROI'}`,
+            withdrawalMethod: wdMethod,
+            method: wdMethod === 'METAMASK' ? `MetaMask (${w.network || 'BNB Smart Chain'})` : 'INR (UPI)',
+            title: `Withdrawal · ${wdMethod === 'METAMASK' ? (w.network || 'MetaMask') : 'UPI'}`,
             date: w.createdAt ? new Date(w.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Just now',
             timestamp: w.createdAt ? new Date(w.createdAt).getTime() : Date.now(),
-            amount: w.amount,
-            amountFormatted: `-₹${Number(w.amount).toLocaleString('en-IN')}`,
+            amount: -Math.abs(Number(w.amount || 0)),
+            amountFormatted: wdMethod === 'METAMASK'
+              ? `-${(Number(w.amount || 0) / 100).toFixed(2)} USDT (₹${Number(w.amount || 0).toLocaleString('en-IN')})`
+              : `-₹${Number(w.amount || 0).toLocaleString('en-IN')}`,
             status: statusNormalized,
-            txHash: w.destinationAddress || '',
-            wallet: `${w.walletSource || 'ROI'} Wallet`,
-            reviewNotes: w.reviewNotes || ''
+            network: w.network || '',
+            transactionHash: txRef,
+            txHash: txRef || w.destinationAddress || '',
+            wallet: 'Main Deposit Wallet',
+            rejectionReason: w.rejectionReason || '',
+            reviewNotes: w.reviewNotes || w.adminNotes || ''
           });
         });
       }
@@ -1736,153 +1765,134 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  // Direct 2FA withdrawal from withdraw screen
-  const submitDirectWithdraw = ({ walletType, method, amount, destination, otp }) => {
-    const amtNum = Number(amount);
-    const balance = walletType === 'roi' ? (user?.roiWalletBalance || 0) : (user?.referralWalletBalance || 0);
-    const walletLabel = walletType === 'roi' ? 'ROI Wallet' : 'Referral Wallet';
+  // Direct Main Wallet withdrawal (UPI or MetaMask)
+  const submitDirectWithdraw = async ({
+    withdrawalMethod = 'UPI',
+    amount,
+    currency = 'INR',
+    upiId = '',
+    walletAddress = '',
+    network = '',
+    signature = '',
+    signatureMessage = '',
+    otp = ''
+  }) => {
+    const amtNum = Math.round(Number(amount));
+    const availableMain = Number(user?.mainWalletBalance || 0);
 
-    if (amtNum > balance) {
-      showToast('Insufficient wallet balance', 'error');
+    if (!amtNum || amtNum <= 0) {
+      showToast('Please enter a valid withdrawal amount.', 'error');
       return false;
     }
-
+    if (amtNum > availableMain) {
+      showToast('Insufficient Main Wallet balance.', 'error');
+      return false;
+    }
     if (!otp || String(otp).trim().length < 4) {
-      showToast('Please enter your 2FA code from authenticator', 'error');
+      showToast('Please enter your 2FA code.', 'error');
       return false;
     }
 
-    // If withdrawing from referral wallet, funds are credited directly to ROI wallet
-    if (walletType === 'referral' || walletType === 'ref') {
-      setUser(prev => ({
-        ...prev,
-        referralWalletBalance: prev.referralWalletBalance - amtNum,
-        roiWalletBalance: prev.roiWalletBalance + amtNum
-      }));
+    const isMetaMask = String(withdrawalMethod).toUpperCase() === 'METAMASK';
+    const destination = isMetaMask ? String(walletAddress).trim() : String(upiId).trim();
 
-      const newTx = {
-        id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
-        type: 'withdraw',
-        method: 'ROI Wallet',
-        title: 'Withdraw to ROI Wallet',
-        date: 'Just now',
-        timestamp: Date.now(),
+    let res;
+    try {
+      res = await walletAPI.submitWithdrawal({
+        fromWallet: 'main',
+        walletSource: 'main',
+        withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
         amount: amtNum,
-        amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
-        status: 'Completed',
-        txHash: 'Referral Wallet ➔ ROI Wallet',
-        wallet: 'ROI Wallet'
-      };
-
-      const debitTx = {
-        id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
-        type: 'withdraw',
-        method: 'ROI Wallet',
-        title: 'Referral Funds Withdrawn',
-        date: 'Just now',
-        timestamp: Date.now(),
-        amount: -amtNum,
-        amountFormatted: `-₹${amtNum.toLocaleString('en-IN')}`,
-        status: 'Completed',
-        txHash: 'Referral Wallet ➔ ROI Wallet',
-        wallet: 'Referral Wallet'
-      };
-
-      setTransactions(prev => [newTx, debitTx, ...prev]);
-
-      try {
-        walletAPI.transferToMain({ fromWallet: 'referral', toWallet: 'roi', amount: amtNum })
-          .catch(err => console.warn('Backend transfer notice:', err.message));
-      } catch (e) {
-        console.warn('Backend transfer notice:', e.message);
-      }
-
-      showToast(`Successfully withdrawn ₹${amtNum.toLocaleString('en-IN')} to ROI Wallet!`);
-      return true;
+        currency: isMetaMask ? (currency || 'USDT') : 'INR',
+        upiId: isMetaMask ? '' : destination,
+        walletAddress: isMetaMask ? destination : '',
+        network: isMetaMask ? network : '',
+        signature: isMetaMask ? signature : '',
+        signatureMessage: isMetaMask ? signatureMessage : '',
+        destinationAddress: destination,
+        otp: String(otp).trim()
+      });
+    } catch (err) {
+      showToast(err?.message || 'Withdrawal request failed.', 'error');
+      return false;
     }
 
-    // Deduct from wallet
-    setUser(prev => ({
-      ...prev,
-      roiWalletBalance: walletType === 'roi' ? prev.roiWalletBalance - amtNum : prev.roiWalletBalance,
-      referralWalletBalance: walletType === 'ref' || walletType === 'referral' ? prev.referralWalletBalance - amtNum : prev.referralWalletBalance
-    }));
+    const saved = res?.withdrawal;
+    const assignedId = saved?._id || `WTH-${Date.now()}`;
 
-    // Record Transaction
-    const isUsdt = method === 'usdt' || method === 'USDT (BEP-20)';
+    // Deduct reserved amount from Main Wallet locally
+    setUser(prev => prev ? ({
+      ...prev,
+      mainWalletBalance: Math.max(0, Number(prev.mainWalletBalance || 0) - amtNum)
+    }) : prev);
+
     const newTx = {
-      id: `TXN-${Math.floor(10000 + Math.random() * 90000)}`,
-      type: 'withdraw',
-      method: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
-      title: `Withdraw · ${method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)'}`,
+      id: assignedId,
+      _backendId: saved?._id,
+      type: 'withdrawal',
+      withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
+      method: isMetaMask ? `MetaMask (${network || 'BNB Smart Chain'})` : 'INR (UPI)',
+      title: `Withdrawal · ${isMetaMask ? (network || 'MetaMask') : 'UPI'}`,
       date: 'Just now',
       timestamp: Date.now(),
       amount: -amtNum,
-      amountFormatted: isUsdt ? `-${(amtNum / 100).toFixed(2)} USDT` : `-₹${amtNum.toLocaleString('en-IN')}`,
-      status: 'Pending Admin Review',
-      txHash: `To: ${destination}`,
-      wallet: walletLabel
+      amountFormatted: isMetaMask
+        ? `-${(amtNum / 100).toFixed(2)} USDT (₹${amtNum.toLocaleString('en-IN')})`
+        : `-₹${amtNum.toLocaleString('en-IN')}`,
+      status: 'Pending',
+      network: isMetaMask ? network : '',
+      txHash: destination,
+      wallet: 'Main Deposit Wallet'
     };
 
-    // Add to Admin queue
     const adminReq = {
-      id: `WTH-REQ-${Math.floor(100 + Math.random() * 900)}`,
-      type: 'withdrawal',
-      user: `${user.name} (${user.id})`,
-      method: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
+      id: assignedId,
+      _backendId: saved?._id,
+      type: 'Withdrawal',
+      withdrawalMethod: isMetaMask ? 'METAMASK' : 'UPI',
+      currency: isMetaMask ? (currency || 'USDT') : 'INR',
+      user: `${user?.name || 'Investor'} (${user?.email || user?.id || ''})`,
+      userId: user?.id || user?._id,
+      method: isMetaMask ? `MetaMask (${network || 'BNB Smart Chain'})` : 'UPI (INR)',
+      upiId: isMetaMask ? '' : destination,
+      walletAddress: isMetaMask ? destination : '',
+      network: isMetaMask ? network : '',
+      networkFee: Number(saved?.networkFee || 0),
       amount: amtNum,
-      amountFormatted: isUsdt ? `${(amtNum / 100).toFixed(2)} USDT` : `₹${amtNum.toLocaleString('en-IN')}`,
       reference: destination,
-      walletSource: walletLabel,
+      ref: destination,
+      walletSource: 'main',
       date: 'Just now',
       twoFactorVerified: true,
       status: 'Pending'
     };
 
-    // Sync with MongoDB backend
-    try {
-      walletAPI.submitWithdrawal({
-        fromWallet: walletType,
-        amount: amtNum,
-        paymentMethod: method === 'upi' ? 'INR (UPI)' : 'USDT (BEP-20)',
-        destinationAddress: destination,
-        otp: '123456'
-      })
-        .then(() => fetchUserTransactions())
-        .catch(err => console.warn('Backend withdrawal notice:', err.message));
-    } catch (e) {
-      console.warn('Backend withdrawal notice:', e.message);
-    }
+    setTransactions(prev => [newTx, ...prev.filter(t => t.id !== assignedId)]);
+    setAdminRequests(prev => [adminReq, ...prev.filter(r => r.id !== assignedId)]);
 
-    setTransactions(prev => [newTx, ...prev]);
-    setAdminRequests(prev => [adminReq, ...prev]);
-
-    const newNotif = {
+    setNotifications(prev => [{
       id: `notif-${Date.now()}`,
-      title: 'Withdrawal requested (2FA Verified)',
-      body: `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} submitted. Under administrative compliance review.`,
+      title: `${isMetaMask ? 'MetaMask' : 'UPI'} Withdrawal Submitted`,
+      body: `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} from Main Wallet is pending admin review.`,
       time: 'Just now',
       unread: true,
       type: 'security',
       iconType: 'security'
-    };
-    setNotifications(prev => [newNotif, ...prev]);
+    }, ...prev]);
 
-    // Add Admin Notification for withdrawal
-    const adminDirectWdNotif = {
+    setAdminNotifications(prev => [{
       id: `admin-wd-${Date.now()}`,
-      title: 'New Withdrawal Payout Request',
-      body: `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} requested by ${user?.name || 'Investor'}. Verification required.`,
+      title: `New ${isMetaMask ? 'MetaMask' : 'UPI'} Withdrawal Request`,
+      body: `₹${amtNum.toLocaleString('en-IN')} requested by ${user?.name || 'Investor'}.`,
       time: 'Just now',
       unread: true,
       type: 'withdraw',
       iconType: 'wallet',
       target: 'admin'
-    };
-    setAdminNotifications(prev => [adminDirectWdNotif, ...prev]);
+    }, ...prev]);
 
-    showToast(`Withdrawal of ₹${amtNum.toLocaleString('en-IN')} submitted successfully!`);
-    navigateTo('transactions');
+    fetchUserTransactions();
+    showToast(res?.message || `Withdrawal of ₹${amtNum.toLocaleString('en-IN')} submitted!`);
     return true;
   };
 
@@ -2063,12 +2073,12 @@ export function AppProvider({ children }) {
   };
 
   // Admin Actions
-  const approveAdminRequest = async (reqId, reviewNotes = 'Payment verified against UTR/statement') => {
+  const approveAdminRequest = async (reqId, reviewNotes = 'Payment verified against UTR/statement', txHash = '') => {
     const targetReq = adminRequests.find(r => r.id === reqId);
     if (!targetReq) return;
 
-    if (targetReq.status === 'Approved') {
-      showToast('Request is already approved.', 'error');
+    if (targetReq.status === 'Approved' || targetReq.status === 'Completed') {
+      showToast('Request is already approved/completed.', 'error');
       return;
     }
 
@@ -2114,15 +2124,15 @@ export function AppProvider({ children }) {
 
         showToast(`Deposit of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved & Credited to Main Wallet!`);
       } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
-        await adminAPI.approveWithdrawal(backendId);
+        await adminAPI.approveWithdrawal(backendId, txHash, reviewNotes);
         setTransactions(prev => prev.map(t => {
           const matchesId = t.id === targetReq.id || t.id === backendId || t._backendId === backendId;
           if (matchesId) {
-            return { ...t, status: 'Completed' };
+            return { ...t, status: 'Completed', transactionHash: txHash || t.transactionHash, txHash: txHash || t.txHash };
           }
           return t;
         }));
-        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Approved!`);
+        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Completed!`);
       } else if (targetReq.type.toLowerCase().includes('package') || targetReq.type.toLowerCase().includes('invest')) {
         if (adminAPI.approveInvestment && backendId) {
           await adminAPI.approveInvestment(backendId, { reviewNotes }).catch(err => console.warn('Backend approve investment:', err.message));
@@ -2230,20 +2240,22 @@ export function AppProvider({ children }) {
         });
         showToast(`KYC for ${targetReq.user} has been REJECTED.`);
       } else if (targetReq.type.toLowerCase().includes('withdrawal')) {
-        await adminAPI.rejectWithdrawal(backendId, { reviewNotes });
+        await adminAPI.rejectWithdrawal(backendId, { rejectionReason: reviewNotes, reviewNotes, adminNotes: reviewNotes });
         setUser(prev => {
           if (!prev) return prev;
           const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
           if (isTargetUser) {
-            if (targetReq.walletSource === 'ROI Wallet' || targetReq.walletSource === 'roi') {
-              return { ...prev, roiWalletBalance: prev.roiWalletBalance + targetReq.amount };
-            } else {
-              return { ...prev, referralWalletBalance: prev.referralWalletBalance + targetReq.amount };
+            const src = String(targetReq.walletSource || 'main').toLowerCase();
+            if (src === 'roi') {
+              return { ...prev, roiWalletBalance: (prev.roiWalletBalance || 0) + Number(targetReq.amount || 0) };
+            } else if (src === 'referral' || src === 'ref') {
+              return { ...prev, referralWalletBalance: (prev.referralWalletBalance || 0) + Number(targetReq.amount || 0) };
             }
+            return { ...prev, mainWalletBalance: (prev.mainWalletBalance || 0) + Number(targetReq.amount || 0) };
           }
           return prev;
         });
-        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected & Refunded.`);
+        showToast(`Withdrawal of ₹${Number(targetReq.amount).toLocaleString('en-IN')} Rejected & Released back to Main Wallet.`);
       } else if (targetReq.type.toLowerCase().includes('deposit')) {
         await adminAPI.rejectDeposit(backendId, { reviewNotes });
         setTransactions(prev => prev.map(t => {

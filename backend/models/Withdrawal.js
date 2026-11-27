@@ -15,11 +15,36 @@ const withdrawalSchema = new mongoose.Schema({
   walletSource: {
     type: String,
     enum: ['roi', 'referral', 'main', 'ROI', 'REFERRAL', 'MAIN'],
+    default: 'main',
     required: true
+  },
+  withdrawalMethod: {
+    type: String,
+    enum: ['UPI', 'METAMASK'],
+    default: function() {
+      const m = String(this.payoutMethod || '').toLowerCase();
+      return (m.includes('usdt') || m.includes('crypto') || m.includes('metamask')) ? 'METAMASK' : 'UPI';
+    },
+    index: true
+  },
+  currency: {
+    type: String,
+    enum: ['INR', 'USDT', 'ETH', 'BNB', 'MATIC'],
+    default: 'INR'
+  },
+  upiId: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  walletAddress: {
+    type: String,
+    trim: true,
+    default: ''
   },
   payoutMethod: {
     type: String,
-    enum: ['crypto', 'bank', 'upi', 'INR (UPI)', 'USDT (BEP-20)'],
+    enum: ['crypto', 'bank', 'upi', 'metamask', 'INR (UPI)', 'USDT (BEP-20)', 'MetaMask (Crypto)'],
     required: true
   },
   destinationAddress: {
@@ -29,7 +54,11 @@ const withdrawalSchema = new mongoose.Schema({
   },
   network: {
     type: String,
-    default: 'BNB Smart Chain (BEP-20)'
+    default: 'BNB Smart Chain'
+  },
+  networkFee: {
+    type: Number,
+    default: 0
   },
   feeAmount: {
     type: Number,
@@ -70,18 +99,27 @@ const withdrawalSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'approved', 'rejected', 'paid', 'PENDING', 'APPROVED', 'REJECTED', 'COMPLETED', 'PAID'],
+    enum: ['pending', 'processing', 'completed', 'approved', 'rejected', 'paid', 'PENDING', 'PROCESSING', 'COMPLETED', 'APPROVED', 'REJECTED', 'PAID'],
     default: 'pending',
     index: true
+  },
+  adminId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   },
   approvedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    default: function() { return this.reviewedBy; }
+    default: function() { return this.adminId || this.reviewedBy; }
   },
   rejectionReason: {
     type: String,
-    default: function() { return this.adminNotes || ''; }
+    default: ''
+  },
+  transactionHash: {
+    type: String,
+    default: ''
   },
   txHash: {
     type: String,
