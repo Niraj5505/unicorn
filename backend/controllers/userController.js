@@ -445,6 +445,20 @@ exports.getEarnings = async (req, res, next) => {
   }
 };
 
+// 5b. Get 3X Maximum Income Cap Summary
+exports.getIncomeCap = async (req, res, next) => {
+  try {
+    const { getIncomeCapSummary } = require('../services/incomeCapService');
+    const summary = await getIncomeCapSummary(req.user._id);
+    res.json({
+      success: true,
+      data: summary
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // 6. Submit KYC Documents for Admin Review
 exports.submitKyc = async (req, res, next) => {
   try {

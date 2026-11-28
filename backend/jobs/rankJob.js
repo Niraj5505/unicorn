@@ -1,8 +1,8 @@
 const User = require('../models/User');
-const { evaluateAndAwardRewards } = require('../services/rewardService');
+const { evaluateRankForUser } = require('../services/rewardService');
 
 /**
- * Periodically evaluate all users for Rank Rewards
+ * Periodically evaluate all users for Rank Rewards without redundant upline traversals
  */
 async function runRankJob() {
   console.log(`[Rank Job] Starting Rank Reward evaluation at ${new Date().toISOString()}...`);
@@ -11,9 +11,9 @@ async function runRankJob() {
 
   for (const user of users) {
     try {
-      const result = await evaluateAndAwardRewards(user);
-      if (result?.awardedRank) {
-        rewardedCount++;
+      const result = await evaluateRankForUser(user);
+      if (result?.newlyAwarded?.length > 0) {
+        rewardedCount += result.newlyAwarded.length;
       }
     } catch (err) {
       console.error(`[Rank Job] Error evaluating user ${user._id}:`, err.message);
@@ -27,4 +27,3 @@ async function runRankJob() {
 module.exports = {
   runRankJob
 };
-

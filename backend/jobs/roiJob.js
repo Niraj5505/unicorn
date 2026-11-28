@@ -111,8 +111,8 @@ async function runDailyRoiJob(options = {}) {
 
     if (calculatedAmount <= 0) continue;
 
-    // 1. Auditable ledger credit to ROI Wallet
-    await ledgerService.credit({
+    // 1. Auditable ledger credit to ROI Wallet (subject to centralized 3X Income Cap)
+    const roiCreditRes = await ledgerService.credit({
       userId: user._id,
       walletType: 'roi',
       amount: calculatedAmount,
@@ -122,11 +122,17 @@ async function runDailyRoiJob(options = {}) {
       subtitle: `Calculation Base: ₹${calculationBase.toLocaleString('en-IN')} (Day ${inv.daysCredited + 1})`
     });
 
+    const actualRoiCredited = roiCreditRes?.cappedOut
+      ? 0
+      : Number(roiCreditRes?.amountCredited ?? calculatedAmount);
+
     // 2. Update Investment tracking
     inv.lastRoiCalculationDate = today;
-    inv.daysCredited += 1;
-    inv.totalRoiEarned = (inv.totalRoiEarned || 0) + calculatedAmount;
-    inv.totalRoiCredited = (inv.totalRoiCredited || 0) + calculatedAmount;
+    if (actualRoiCredited > 0) {
+      inv.daysCredited += 1;
+      inv.totalRoiEarned = (inv.totalRoiEarned || 0) + actualRoiCredited;
+      inv.totalRoiCredited = (inv.totalRoiCredited || 0) + actualRoiCredited;
+    }
 
     if (maxDuration && inv.daysCredited >= maxDuration) {
       inv.status = 'COMPLETED';
@@ -135,26 +141,28 @@ async function runDailyRoiJob(options = {}) {
 
     await inv.save();
 
-    totalRoiPaid += calculatedAmount;
-    processedCount++;
-    processedInvestments.push({
-      investmentId: inv._id,
-      userId: user._id,
-      principal: calculationBase,
-      dailyRoi: calculatedAmount,
-      day: inv.daysCredited
-    });
+    if (actualRoiCredited > 0) {
+      totalRoiPaid += actualRoiCredited;
+      processedCount++;
+      processedInvestments.push({
+        investmentId: inv._id,
+        userId: user._id,
+        principal: calculationBase,
+        dailyRoi: actualRoiCredited,
+        day: inv.daysCredited
+      });
 
-    // 3. Referral commissions calculated from eligible ROI, not original investment principal
-    try {
-      const distributed = await distributeRoiOnRoi(user, calculatedAmount, inv._id, dateStr);
-      if (Array.isArray(distributed) && distributed.length > 0) {
-        const refSum = distributed.reduce((sum, d) => sum + Number(d.amount || 0), 0);
-        inv.totalReferralCredited = Math.round(((inv.totalReferralCredited || 0) + refSum) * 100) / 100;
-        await inv.save();
+      // 3. Referral commissions calculated from actual eligible ROI credited
+      try {
+        const distributed = await distributeRoiOnRoi(user, actualRoiCredited, inv._id, dateStr);
+        if (Array.isArray(distributed) && distributed.length > 0) {
+          const refSum = distributed.reduce((sum, d) => sum + Number(d.amount || 0), 0);
+          inv.totalReferralCredited = Math.round(((inv.totalReferralCredited || 0) + refSum) * 100) / 100;
+          await inv.save();
+        }
+      } catch (refErr) {
+        console.warn(`[ROI Job] Referral distribution notice for user ${user._id}:`, refErr.message);
       }
-    } catch (refErr) {
-      console.warn(`[ROI Job] Referral distribution notice for user ${user._id}:`, refErr.message);
     }
   }
 

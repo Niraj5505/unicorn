@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Wallet = require('../models/Wallet');
 const Transaction = require('../models/Transaction');
+const User = require('../models/User');
+const { isEligibleIncomeType, calculateAllowedIncomeCredit, syncUserIncomeStatus } = require('./incomeCapService');
 const ApiError = require('../utils/ApiError');
 
 /**
@@ -101,7 +103,7 @@ exports.credit = async ({
     throw new ApiError(400, 'Invalid credit amount. Must be positive.');
   }
 
-  // Idempotency check
+  // Fast-path idempotency check
   if (idempotencyKey) {
     const existing = await Transaction.findOne({ idempotencyKey });
     if (existing) {
@@ -110,47 +112,184 @@ exports.credit = async ({
   }
 
   const accountType = normalizeType(walletType);
-  const account = await getOrCreateAccount(userId, accountType);
+  const baseAccount = await getOrCreateAccount(userId, accountType);
+  const isUnc = String(walletType).toLowerCase() === 'unc';
 
-  const balanceBefore = roundCurrency(account.balance);
-  const balanceAfter = roundCurrency(balanceBefore + numAmount);
+  const incFields = isUnc
+    ? { balanceUNC: numAmount, uncBalance: numAmount }
+    : {
+        balance: numAmount,
+        balanceINR: numAmount,
+        ...(accountType === 'MAIN' ? { mainBalance: numAmount } : {}),
+        ...(accountType === 'ROI' ? { roiBalance: numAmount } : {}),
+        ...(accountType === 'REFERRAL' ? { referralBalance: numAmount } : {})
+      };
 
-  if (String(walletType).toLowerCase() === 'unc') {
-    account.balanceUNC = roundCurrency((account.balanceUNC || 0) + numAmount);
-    account.uncBalance = account.balanceUNC;
-  } else {
-    account.balance = balanceAfter;
-    account.balanceINR = balanceAfter;
-    if (accountType === 'MAIN') account.mainBalance = balanceAfter;
-    if (accountType === 'ROI') account.roiBalance = balanceAfter;
-    if (accountType === 'REFERRAL') account.referralBalance = balanceAfter;
+  const executeAtomicCredit = async (session = null) => {
+    if (idempotencyKey) {
+      const existingInSession = await Transaction.findOne({ idempotencyKey }).session(session);
+      if (existingInSession) {
+        return { transaction: existingInSession, duplicate: true, amountCredited: 0 };
+      }
+    }
+
+    let effectiveAmount = numAmount;
+    let isPartialCap = false;
+    let nextIncomeStatus = null;
+    let effectiveSubtitle = subtitle;
+    const isIncomeCredit = !isUnc && isEligibleIncomeType(type);
+
+    if (isIncomeCredit) {
+      const capCheck = await calculateAllowedIncomeCredit(userId, numAmount, session);
+      if (capCheck.cappedOut || capCheck.allowedAmount <= 0) {
+        const statusUpdate = { incomeStatus: capCheck.newStatus };
+        if (capCheck.newStatus === 'MAX_LIMIT_REACHED') {
+          statusUpdate.incomeStoppedAt = capCheck.summary?.incomeStoppedAt || new Date();
+        }
+        await User.findByIdAndUpdate(userId, { $set: statusUpdate }, { session });
+        return {
+          cappedOut: true,
+          amountCredited: 0,
+          requestedAmount: numAmount,
+          incomeStatus: capCheck.newStatus,
+          capReason: capCheck.reason,
+          transaction: null
+        };
+      }
+      effectiveAmount = capCheck.allowedAmount;
+      isPartialCap = capCheck.isPartial;
+      nextIncomeStatus = capCheck.newStatus;
+      if (isPartialCap) {
+        effectiveSubtitle = `${subtitle ? subtitle + ' · ' : ''}Capped at 3X limit (₹${effectiveAmount.toLocaleString('en-IN')} of ₹${numAmount.toLocaleString('en-IN')})`;
+      }
+    }
+
+    const effectiveIncFields = isUnc
+      ? { balanceUNC: effectiveAmount, uncBalance: effectiveAmount }
+      : {
+          balance: effectiveAmount,
+          balanceINR: effectiveAmount,
+          ...(accountType === 'MAIN' ? { mainBalance: effectiveAmount } : {}),
+          ...(accountType === 'ROI' ? { roiBalance: effectiveAmount } : {}),
+          ...(accountType === 'REFERRAL' ? { referralBalance: effectiveAmount } : {})
+        };
+
+    const updatedAccount = await Wallet.findOneAndUpdate(
+      { _id: baseAccount._id },
+      { $inc: effectiveIncFields },
+      { new: true, session }
+    );
+
+    const balanceAfter = roundCurrency(isUnc ? (updatedAccount.balanceUNC || 0) : updatedAccount.balance);
+    const balanceBefore = roundCurrency(balanceAfter - effectiveAmount);
+
+    const [createdTx] = await Transaction.create(
+      [
+        {
+          walletId: updatedAccount._id,
+          userId,
+          walletType: accountType,
+          type,
+          amount: effectiveAmount,
+          amountINR: effectiveAmount,
+          requestedAmount: isPartialCap ? numAmount : null,
+          amountUNC: isUnc ? effectiveAmount : 0,
+          amountFormatted: `+₹${effectiveAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+          direction: 'CREDIT',
+          entryType: 'credit',
+          balanceBefore,
+          balanceAfter,
+          referenceId,
+          description,
+          subtitle: effectiveSubtitle,
+          status: 'completed',
+          txHash,
+          idempotencyKey: idempotencyKey || undefined
+        }
+      ],
+      { session }
+    );
+
+    if (isIncomeCredit && nextIncomeStatus) {
+      const statusUpdate = {
+        incomeStatus: nextIncomeStatus,
+        incomeStoppedAt: nextIncomeStatus === 'MAX_LIMIT_REACHED' ? new Date() : null
+      };
+      await User.findByIdAndUpdate(userId, { $set: statusUpdate }, { session });
+    }
+
+    return {
+      wallet: updatedAccount,
+      transaction: createdTx,
+      amountCredited: effectiveAmount,
+      requestedAmount: numAmount,
+      isPartialCap,
+      incomeStatus: nextIncomeStatus
+    };
+  };
+
+  let session = null;
+  try {
+    session = await mongoose.startSession();
+    let result = null;
+    await session.withTransaction(async () => {
+      result = await executeAtomicCredit(session);
+    });
+    return result;
+  } catch (err) {
+    if (err && (err.code === 11000 || String(err.message || '').includes('E11000')) && idempotencyKey) {
+      const existing = await Transaction.findOne({ idempotencyKey });
+      if (existing) {
+        return { transaction: existing, duplicate: true };
+      }
+    }
+    // Fallback for standalone MongoDB without replica set support
+    if (err && (err.code === 20 || String(err.message || '').includes('replica set'))) {
+      if (idempotencyKey) {
+        try {
+          const preBalance = roundCurrency(isUnc ? (baseAccount.balanceUNC || 0) : baseAccount.balance);
+          const createdTx = await Transaction.create({
+            walletId: baseAccount._id,
+            userId,
+            walletType: accountType,
+            type,
+            amount: numAmount,
+            amountINR: numAmount,
+            amountUNC: isUnc ? numAmount : 0,
+            amountFormatted: `+₹${numAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
+            direction: 'CREDIT',
+            entryType: 'credit',
+            balanceBefore: preBalance,
+            balanceAfter: roundCurrency(preBalance + numAmount),
+            referenceId,
+            description,
+            subtitle,
+            status: 'completed',
+            txHash,
+            idempotencyKey
+          });
+          const updatedAccount = await Wallet.findOneAndUpdate(
+            { _id: baseAccount._id },
+            { $inc: incFields },
+            { new: true }
+          );
+          return { wallet: updatedAccount, transaction: createdTx };
+        } catch (fallbackErr) {
+          if (fallbackErr && fallbackErr.code === 11000) {
+            const existing = await Transaction.findOne({ idempotencyKey });
+            if (existing) return { transaction: existing, duplicate: true };
+          }
+          throw fallbackErr;
+        }
+      }
+      return executeAtomicCredit(null);
+    }
+    throw err;
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
-
-  await account.save();
-
-  // Create immutable double-entry transaction record
-  const transaction = await Transaction.create({
-    walletId: account._id,
-    userId,
-    walletType: accountType,
-    type,
-    amount: numAmount,
-    amountINR: numAmount,
-    amountUNC: String(walletType).toLowerCase() === 'unc' ? numAmount : 0,
-    amountFormatted: `+₹${numAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
-    direction: 'CREDIT',
-    entryType: 'credit',
-    balanceBefore,
-    balanceAfter,
-    referenceId,
-    description,
-    subtitle,
-    status: 'completed',
-    txHash,
-    idempotencyKey: idempotencyKey || undefined
-  });
-
-  return { wallet: account, transaction };
 };
 
 /**
@@ -274,6 +413,75 @@ exports.finalizeWithdrawal = async (userId, walletType, amount) => {
   await account.save();
 
   return account;
+};
+
+exports.reverseIncomeTransaction = async (transactionId, adminId, reason = 'Reversed by administrator') => {
+  const AuditLog = require('../models/AuditLog');
+  const { ELIGIBLE_INCOME_TYPES } = require('./incomeCapService');
+
+  const session = await mongoose.startSession();
+  try {
+    let result = null;
+    await session.withTransaction(async () => {
+      const tx = await Transaction.findOneAndUpdate(
+        {
+          _id: transactionId,
+          entryType: 'credit',
+          status: 'completed',
+          type: { $in: ELIGIBLE_INCOME_TYPES }
+        },
+        { $set: { status: 'reversed' } },
+        { new: true, session }
+      );
+
+      if (!tx) {
+        throw new ApiError(404, 'Completed eligible income transaction not found or already reversed.');
+      }
+
+      const accountType = normalizeType(tx.walletType);
+      const decAmt = -roundCurrency(tx.amount);
+      const decFields = {
+        balance: decAmt,
+        balanceINR: decAmt,
+        ...(accountType === 'MAIN' ? { mainBalance: decAmt } : {}),
+        ...(accountType === 'ROI' ? { roiBalance: decAmt } : {}),
+        ...(accountType === 'REFERRAL' ? { referralBalance: decAmt } : {})
+      };
+
+      const wallet = await Wallet.findOneAndUpdate(
+        { userId: tx.userId, type: accountType },
+        { $inc: decFields },
+        { new: true, session }
+      );
+
+      const summary = await syncUserIncomeStatus(tx.userId, session);
+
+      await AuditLog.create(
+        [
+          {
+            performedBy: adminId || tx.userId,
+            action: 'REVERSE_INCOME_TRANSACTION',
+            entityType: 'Transaction',
+            entityId: tx._id,
+            details: {
+              userId: tx.userId,
+              amount: tx.amount,
+              type: tx.type,
+              reason,
+              recalculatedIncomeStatus: summary.incomeStatus,
+              recalculatedRemainingIncome: summary.remainingIncome
+            }
+          }
+        ],
+        { session }
+      );
+
+      result = { transaction: tx, wallet, incomeCapSummary: summary };
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
 };
 
 exports.getAvailableBalance = getAvailableBalance;

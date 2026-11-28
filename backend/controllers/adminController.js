@@ -9,7 +9,14 @@ const AchieverBonus = require('../models/AchieverBonus');
 const ReferralIncome = require('../models/ReferralIncome');
 const PlatformSettings = require('../models/PlatformSettings');
 const AuditLog = require('../models/AuditLog');
+const Transaction = require('../models/Transaction');
 const { runDailyRoiJob } = require('../jobs/roiJob');
+const {
+  RANK_TARGETS,
+  ACTIVE_INVESTMENT_STATUSES,
+  getHighestEligibleRank,
+  getUserBusinessVolumes
+} = require('../services/rewardService');
 const ApiError = require('../utils/ApiError');
 const ledgerService = require('../services/ledgerService');
 
@@ -91,24 +98,51 @@ exports.getAllUsers = async (req, res, next) => {
 
 exports.updateUserStatus = async (req, res, next) => {
   try {
-    const { status, kycStatus, rank, role } = req.body;
+    const { status, kycStatus, rank, role, reason } = req.body;
     const user = await User.findById(req.params.id);
 
     if (!user) return next(new ApiError(404, 'User not found.'));
 
+    const allowedRanks = ['Starter UC Fincorp', ...RANK_TARGETS.map(r => r.rankName)];
+    let rankOverrideDetails = null;
+    if (rank !== undefined && rank !== null && rank !== '') {
+      if (!allowedRanks.includes(rank)) {
+        return next(new ApiError(400, `Invalid rank "${rank}". Allowed ranks: ${allowedRanks.join(', ')}.`));
+      }
+      if (user.rank !== rank) {
+        rankOverrideDetails = {
+          previousRank: user.rank || 'Starter UC Fincorp',
+          newRank: rank,
+          adminId: req.user._id,
+          reason: String(reason || 'Manual rank update by administrator').trim(),
+          timestamp: new Date()
+        };
+        user.rank = rank;
+      }
+    }
+
     if (status) user.status = status;
     if (kycStatus) user.kycStatus = kycStatus;
-    if (rank) user.rank = rank;
     if (role) user.role = role;
 
     await user.save();
+
+    if (rankOverrideDetails) {
+      await AuditLog.create({
+        performedBy: req.user._id,
+        action: 'MANUAL_RANK_OVERRIDE',
+        entityType: 'User',
+        entityId: user._id,
+        details: rankOverrideDetails
+      });
+    }
 
     await AuditLog.create({
       performedBy: req.user._id,
       action: 'UPDATE_USER_STATUS',
       entityType: 'User',
       entityId: user._id,
-      details: { status, kycStatus, rank, role }
+      details: { status, kycStatus, rank, role, reason: reason || null }
     });
 
     res.json({
@@ -389,6 +423,248 @@ exports.updateReferralReward = async (req, res, next) => {
       success: true,
       message: 'Referral reward updated successfully.',
       referralReward: income
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 7. Rank Rewards & Traceability Management
+exports.getAllRankRewards = async (req, res, next) => {
+  try {
+    const rankRewards = await Reward.find({ type: 'rank_bonus' })
+      .populate('userId', 'name email referralCode rank')
+      .sort({ achievedAt: -1, createdAt: -1 })
+      .lean();
+
+    const userIds = rankRewards.map(r => r.userId?._id || r.userId).filter(Boolean);
+    const rankTxns = userIds.length > 0
+      ? await Transaction.find({ userId: { $in: userIds }, type: 'rank_reward' }).lean()
+      : [];
+
+    const txByKey = new Map();
+    for (const tx of rankTxns) {
+      if (tx.idempotencyKey) txByKey.set(tx.idempotencyKey, tx);
+    }
+
+    const enriched = rankRewards.map(r => {
+      const uid = String(r.userId?._id || r.userId);
+      const target = Number(r.targetVolume || r.targetINR || 0);
+      const tx = txByKey.get(`rank_reward_${uid}_${target}`) || null;
+      return {
+        ...r,
+        transactionId: tx?._id || null,
+        idempotencyKey: tx?.idempotencyKey || null,
+        balanceBefore: tx?.balanceBefore ?? null,
+        balanceAfter: tx?.balanceAfter ?? null
+      };
+    });
+
+    res.json({
+      success: true,
+      rankRewards: enriched
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getUserRankTrace = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.params.id).select('-password').lean();
+    if (!user) return next(new ApiError(404, 'User not found.'));
+
+    const volumes = await getUserBusinessVolumes(user._id, user.referralCode);
+    const highestAchieved = getHighestEligibleRank(volumes.totalBusiness);
+    const nextRank = RANK_TARGETS.find(r => volumes.totalBusiness < r.target) || null;
+
+    // Build complete referral hierarchy (BFS unlimited depth, cycle-safe)
+    const visitedIds = new Set([String(user._id)]);
+    const hierarchy = [];
+    const memberLevelMap = new Map([[String(user._id), { level: 0, member: user }]]);
+
+    let frontierIds = [user._id];
+    let frontierCodes = user.referralCode ? [user.referralCode] : [];
+    let level = 1;
+
+    while (frontierIds.length > 0 || frontierCodes.length > 0) {
+      const orClauses = [];
+      if (frontierCodes.length > 0) orClauses.push({ referredBy: { $in: frontierCodes } });
+      if (frontierIds.length > 0) orClauses.push({ sponsorId: { $in: frontierIds } });
+      if (orClauses.length === 0) break;
+
+      const members = await User.find({ $or: orClauses })
+        .select('name email phone referralCode referredBy activeInvestedAmount status rank createdAt')
+        .lean();
+
+      const nextIds = [];
+      const nextCodes = [];
+      for (const m of members) {
+        const mId = String(m._id);
+        if (visitedIds.has(mId)) continue;
+        visitedIds.add(mId);
+        const entry = {
+          level,
+          userId: m._id,
+          name: m.name,
+          email: m.email,
+          referralCode: m.referralCode,
+          referredBy: m.referredBy,
+          status: m.status
+        };
+        hierarchy.push(entry);
+        memberLevelMap.set(mId, { level, member: m });
+        nextIds.push(m._id);
+        if (m.referralCode) nextCodes.push(m.referralCode);
+      }
+
+      frontierIds = nextIds;
+      frontierCodes = nextCodes;
+      level += 1;
+    }
+
+    const allUserIds = [user._id, ...hierarchy.map(h => h.userId)];
+    const contributingInvsRaw = await Investment.find({
+      userId: { $in: allUserIds },
+      status: { $in: ACTIVE_INVESTMENT_STATUSES }
+    }).sort({ createdAt: -1 }).lean();
+
+    const contributingInvestments = contributingInvsRaw.map(inv => {
+      const meta = memberLevelMap.get(String(inv.userId));
+      return {
+        investmentId: inv._id,
+        investorId: inv.userId,
+        investorName: meta?.member?.name || 'Unknown',
+        investorEmail: meta?.member?.email || '',
+        level: meta?.level ?? 0,
+        packageName: inv.packageName,
+        amount: Number(inv.amount || 0),
+        status: inv.status,
+        confirmedAt: inv.startDate || inv.createdAt
+      };
+    });
+
+    const [history, rankTransactions, incomeCap] = await Promise.all([
+      Reward.find({ userId: user._id, type: 'rank_bonus' }).sort({ targetVolume: 1 }).lean(),
+      Transaction.find({ userId: user._id, type: 'rank_reward' }).sort({ createdAt: -1 }).lean(),
+      require('../services/incomeCapService').getIncomeCapSummary(user._id)
+    ]);
+
+    const totalRankRewardsEarned = history.reduce(
+      (sum, r) => sum + Number(r.bonusAmount || r.bonusINR || 0),
+      0
+    );
+
+    res.json({
+      success: true,
+      trace: {
+        user: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          referralCode: user.referralCode,
+          rank: user.rank
+        },
+        personalBusiness: volumes.personalVolume,
+        networkBusiness: volumes.networkVolume,
+        totalBusiness: volumes.totalBusiness,
+        currentRank: highestAchieved ? highestAchieved.rankName : (user.rank || 'Starter UC Fincorp'),
+        nextRankTarget: nextRank ? nextRank.target : null,
+        nextRankName: nextRank ? nextRank.rankName : null,
+        remainingBusiness: nextRank ? Math.max(0, nextRank.target - volumes.totalBusiness) : 0,
+        totalRankRewardsEarned,
+        hierarchy,
+        contributingInvestments,
+        history,
+        rankTransactions,
+        incomeCap
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 7b. Admin 3X Income Cap Management & Audit
+exports.getIncomeCapOverview = async (req, res, next) => {
+  try {
+    const { getIncomeCapSummary } = require('../services/incomeCapService');
+    const users = await User.find({ role: 'user' }).select('name email referralCode incomeStatus incomeStoppedAt incomeStopReason').lean();
+    const summaries = await Promise.all(
+      users.map(async (u) => {
+        const cap = await getIncomeCapSummary(u._id);
+        return {
+          userId: u._id,
+          name: u.name,
+          email: u.email,
+          referralCode: u.referralCode,
+          ...cap
+        };
+      })
+    );
+    res.json({
+      success: true,
+      users: summaries,
+      limitReachedUsers: summaries.filter(s => ['MAX_LIMIT_REACHED', 'STOPPED'].includes(s.incomeStatus))
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateUserIncomeStatus = async (req, res, next) => {
+  try {
+    const { incomeStatus, reason } = req.body || {};
+    if (!['ACTIVE', 'STOPPED'].includes(incomeStatus)) {
+      return next(new ApiError(400, 'Manual override status must be ACTIVE or STOPPED.'));
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) return next(new ApiError(404, 'User not found.'));
+
+    const previousStatus = user.incomeStatus || 'ACTIVE';
+    user.incomeStatus = incomeStatus;
+    user.incomeStoppedAt = incomeStatus === 'STOPPED' ? new Date() : null;
+    user.incomeStopReason = incomeStatus === 'STOPPED' ? String(reason || 'Stopped by administrator').trim() : null;
+    await user.save();
+
+    let finalSummary = null;
+    if (incomeStatus === 'ACTIVE') {
+      const { syncUserIncomeStatus } = require('../services/incomeCapService');
+      finalSummary = await syncUserIncomeStatus(user._id);
+    }
+
+    await AuditLog.create({
+      performedBy: req.user._id,
+      action: 'MANUAL_INCOME_STATUS_OVERRIDE',
+      entityType: 'User',
+      entityId: user._id,
+      details: {
+        previousStatus,
+        newStatus: finalSummary ? finalSummary.incomeStatus : incomeStatus,
+        reason: reason || null,
+        timestamp: new Date()
+      }
+    });
+
+    res.json({
+      success: true,
+      message: `Income status updated to ${finalSummary ? finalSummary.incomeStatus : incomeStatus}.`,
+      incomeStatus: finalSummary ? finalSummary.incomeStatus : incomeStatus
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.reverseIncomeTx = async (req, res, next) => {
+  try {
+    const reason = String(req.body?.reason || 'Reversed by administrator').trim();
+    const result = await ledgerService.reverseIncomeTransaction(req.params.id, req.user._id, reason);
+    res.json({
+      success: true,
+      message: 'Income transaction reversed and 3X eligibility recalculated.',
+      ...result
     });
   } catch (error) {
     next(error);

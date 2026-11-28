@@ -61,5 +61,7 @@ const rewardSchema = new mongoose.Schema({
   timestamps: true
 });
 
+rewardSchema.index({ userId: 1, type: 1, targetVolume: 1 }, { unique: true });
+
 module.exports = mongoose.models.Reward || mongoose.model('Reward', rewardSchema);
 

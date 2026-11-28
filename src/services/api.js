@@ -114,13 +114,21 @@ export const userAPI = {
     method: 'POST',
     body: JSON.stringify({ newEmail, otp })
   }),
-  submitKyc: (body) => request('/user/kyc', { method: 'POST', body: JSON.stringify(body) })
+  submitKyc: (body) => request('/user/kyc', { method: 'POST', body: JSON.stringify(body) }),
+  getIncomeCap: () => request('/user/income-cap')
 };
 
 // 6. Admin Console Management
 export const adminAPI = {
   getMetrics: () => request('/admin/metrics'),
   getUsers: () => request('/admin/users'),
+  getUserRankTrace: (userId) => request(`/admin/users/${userId}/rank-trace`),
+  getIncomeCapOverview: () => request('/admin/income-cap'),
+  updateUserIncomeStatus: (userId, body) => request(`/admin/users/${userId}/income-status`, {
+    method: 'POST',
+    body: JSON.stringify(body)
+  }),
+  getRankRewards: () => request('/admin/rank-rewards'),
   approveKyc: (userId) => request(`/admin/users/${userId}/kyc/approve`, { method: 'POST' }),
   rejectKyc: (userId, body) => request(`/admin/users/${userId}/kyc/reject`, { method: 'POST', body: JSON.stringify(body) }),
   getDeposits: () => request('/admin/deposits'),
@@ -151,6 +159,10 @@ export const adminAPI = {
     body: body ? JSON.stringify(body) : undefined
   }),
   rejectInvestment: (id, body) => request(`/admin/investments/${id}/reject`, {
+    method: 'POST',
+    body: body ? JSON.stringify(body) : undefined
+  }),
+  reverseInvestment: (id, body) => request(`/admin/investments/${id}/reverse`, {
     method: 'POST',
     body: body ? JSON.stringify(body) : undefined
   }),

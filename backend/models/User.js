@@ -153,6 +153,19 @@ const userSchema = new mongoose.Schema({
   twoFactorVerifiedAt: {
     type: Date,
     default: null
+  },
+  incomeStatus: {
+    type: String,
+    enum: ['ACTIVE', 'NEAR_LIMIT', 'MAX_LIMIT_REACHED', 'STOPPED'],
+    default: 'ACTIVE'
+  },
+  incomeStoppedAt: {
+    type: Date,
+    default: null
+  },
+  incomeStopReason: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: true

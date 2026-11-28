@@ -34,6 +34,18 @@ export function AdminPage() {
   const [dbUsers, setDbUsers] = useState([]);
   const [usersSearch, setUsersSearch] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(false);
+  const [rankTraceModal, setRankTraceModal] = useState({ open: false, loading: false, data: null });
+
+  const openRankTrace = async (userId) => {
+    setRankTraceModal({ open: true, loading: true, data: null });
+    try {
+      const res = await adminAPI.getUserRankTrace(userId);
+      setRankTraceModal({ open: true, loading: false, data: res?.trace || null });
+    } catch (err) {
+      showToast(err?.message || 'Failed to load rank trace', 'error');
+      setRankTraceModal({ open: false, loading: false, data: null });
+    }
+  };
 
   const fetchUsers = async () => {
     setLoadingUsers(true);
@@ -942,17 +954,27 @@ export function AdminPage() {
                         </td>
 
                         <td style={{ padding: '16px 20px', textAlign: 'center' }}>
-                          <span style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                            background: u.role === 'admin' ? 'rgba(181, 92, 169, 0.2)' : 'var(--surface2)',
-                            color: u.role === 'admin' ? 'var(--accent-text)' : 'var(--text)',
-                            textTransform: 'uppercase'
-                          }}>
-                            {u.role || 'user'}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                            <span style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              background: u.role === 'admin' ? 'rgba(181, 92, 169, 0.2)' : 'var(--surface2)',
+                              color: u.role === 'admin' ? 'var(--accent-text)' : 'var(--text)',
+                              textTransform: 'uppercase'
+                            }}>
+                              {u.role || 'user'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openRankTrace(u._id)}
+                              className="chip"
+                              style={{ fontSize: '11px', padding: '3px 8px', cursor: 'pointer' }}
+                            >
+                              Rank Trace
+                            </button>
+                          </div>
                         </td>
 
                         <td style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--muted)' }}>
@@ -1229,6 +1251,150 @@ export function AdminPage() {
             </button>
           </form>
         </section>
+      )}
+
+      {/* Admin Rank Traceability Modal */}
+      {rankTraceModal.open && (
+        <div
+          onClick={() => setRankTraceModal({ open: false, loading: false, data: null })}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.72)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="card"
+            style={{
+              width: '100%',
+              maxWidth: '760px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>
+                Rank &amp; Network Business Traceability {rankTraceModal.data?.user?.name ? `· ${rankTraceModal.data.user.name}` : ''}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRankTraceModal({ open: false, loading: false, data: null })}
+                className="chip"
+                style={{ cursor: 'pointer' }}
+              >
+                Close
+              </button>
+            </div>
+
+            {rankTraceModal.loading ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--muted)' }}>Loading rank trace...</div>
+            ) : rankTraceModal.data ? (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Personal Business</div>
+                    <div className="num" style={{ fontSize: '16px', fontWeight: 700 }}>₹{Number(rankTraceModal.data.personalBusiness || 0).toLocaleString('en-IN')}</div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Referral Team Business</div>
+                    <div className="num" style={{ fontSize: '16px', fontWeight: 700 }}>₹{Number(rankTraceModal.data.networkBusiness || 0).toLocaleString('en-IN')}</div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Combined Business</div>
+                    <div className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>₹{Number(rankTraceModal.data.totalBusiness || 0).toLocaleString('en-IN')}</div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Total Bonuses Earned</div>
+                    <div className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>₹{Number(rankTraceModal.data.totalRankRewardsEarned || 0).toLocaleString('en-IN')}</div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '13px', color: 'var(--muted)', display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                  <span>Current Rank: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.currentRank}</strong></span>
+                  <span>Next Target: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.nextRankTarget ? `₹${Number(rankTraceModal.data.nextRankTarget).toLocaleString('en-IN')}` : 'Max Achieved'}</strong></span>
+                  <span>Remaining: <strong style={{ color: 'var(--accent-text)' }}>₹{Number(rankTraceModal.data.remainingBusiness || 0).toLocaleString('en-IN')}</strong></span>
+                </div>
+
+                {rankTraceModal.data.incomeCap && (
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <strong style={{ fontSize: '13px' }}>3X Income Cap · Status: {rankTraceModal.data.incomeCap.incomeStatus}</strong>
+                      <button
+                        type="button"
+                        className="chip"
+                        style={{ fontSize: '11px', cursor: 'pointer' }}
+                        onClick={async () => {
+                          const nextStatus = rankTraceModal.data.incomeCap.incomeStatus === 'STOPPED' ? 'ACTIVE' : 'STOPPED';
+                          await adminAPI.updateUserIncomeStatus(rankTraceModal.data.user._id, { incomeStatus: nextStatus, reason: 'Admin Console override' });
+                          await openRankTrace(rankTraceModal.data.user._id);
+                        }}
+                      >
+                        {rankTraceModal.data.incomeCap.incomeStatus === 'STOPPED' ? 'Resume Income' : 'Stop Income'}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '12px', color: 'var(--muted)' }}>
+                      <span>3X Limit: <strong className="num" style={{ color: 'var(--text)' }}>₹{Number(rankTraceModal.data.incomeCap.maxIncomeLimit || 0).toLocaleString('en-IN')}</strong></span>
+                      <span>Credited: <strong className="num" style={{ color: 'var(--pos)' }}>₹{Number(rankTraceModal.data.incomeCap.totalIncomeReceived || 0).toLocaleString('en-IN')}</strong></span>
+                      <span>Remaining: <strong className="num" style={{ color: 'var(--accent-text)' }}>₹{Number(rankTraceModal.data.incomeCap.remainingIncome || 0).toLocaleString('en-IN')}</strong></span>
+                      <span>ROI: ₹{Number(rankTraceModal.data.incomeCap.breakdown?.dailyRoi || 0).toLocaleString('en-IN')} · Ref: ₹{Number(rankTraceModal.data.incomeCap.breakdown?.referralIncome || 0).toLocaleString('en-IN')} · Rank: ₹{Number(rankTraceModal.data.incomeCap.breakdown?.rankReward || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                    {rankTraceModal.data.incomeCap.incomeStoppedAt && (
+                      <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                        Stopped At: {new Date(rankTraceModal.data.incomeCap.incomeStoppedAt).toLocaleString('en-IN')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <strong style={{ fontSize: '13px' }}>Contributing Confirmed Investments ({rankTraceModal.data.contributingInvestments?.length || 0})</strong>
+                  <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '160px', overflowY: 'auto' }}>
+                    {(rankTraceModal.data.contributingInvestments || []).map((inv) => (
+                      <div key={inv.investmentId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '8px 10px', borderRadius: '8px', background: 'var(--surface2)' }}>
+                        <span>L{inv.level} · {inv.investorName} ({inv.packageName}) · ID: {String(inv.investmentId).slice(-6)}</span>
+                        <strong className="num" style={{ color: 'var(--pos)' }}>₹{Number(inv.amount || 0).toLocaleString('en-IN')}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <strong style={{ fontSize: '13px' }}>Rank Wallet Transactions ({rankTraceModal.data.rankTransactions?.length || 0})</strong>
+                  <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
+                    {(rankTraceModal.data.rankTransactions || []).map((tx) => (
+                      <div key={tx._id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '8px 10px', borderRadius: '8px', background: 'var(--surface2)' }}>
+                        <span>{tx.description} · Ref: {tx._id}</span>
+                        <strong className="num" style={{ color: 'var(--pos)' }}>+₹{Number(tx.amount || 0).toLocaleString('en-IN')}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <strong style={{ fontSize: '13px' }}>Complete Referral Hierarchy ({rankTraceModal.data.hierarchy?.length || 0} members)</strong>
+                  <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '140px', overflowY: 'auto' }}>
+                    {(rankTraceModal.data.hierarchy || []).map((m) => (
+                      <div key={m.userId} style={{ fontSize: '12px', padding: '6px 10px', borderRadius: '8px', background: 'var(--surface2)' }}>
+                        Level {m.level} · {m.name} ({m.email}) · Code: {m.referralCode}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
       )}
     </div>
   );

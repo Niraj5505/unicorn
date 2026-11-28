@@ -221,18 +221,47 @@ async function evaluateRankForUser(userDoc, { referenceId = '', triggeredByUserI
         continue;
       }
 
-      const rewardRecord = await Reward.create({
-        userId: userDoc._id,
-        type: 'rank_bonus',
-        rewardName: rank.rankName,
-        rankName: rank.rankName,
-        targetVolume: rank.target,
-        targetINR: rank.target,
-        bonusAmount,
-        bonusINR: bonusAmount,
-        status: 'claimed',
-        disbursedAt: new Date()
-      });
+      if (creditRes?.cappedOut || Number(creditRes?.amountCredited ?? 0) <= 0) {
+        await AuditLog.create({
+          performedBy: triggeredByUserId || userDoc._id,
+          action: 'RANK_REWARD_BLOCKED_3X_CAP',
+          entityType: 'User',
+          entityId: userDoc._id,
+          details: {
+            userId: userDoc._id,
+            rankName: rank.rankName,
+            targetBusiness: rank.target,
+            blockedBonusAmount: bonusAmount,
+            incomeStatus: creditRes?.incomeStatus || 'MAX_LIMIT_REACHED',
+            reason: creditRes?.capReason || '3X_LIMIT'
+          }
+        });
+        continue;
+      }
+
+      const actualBonus = Number(creditRes?.amountCredited ?? bonusAmount);
+
+      let rewardRecord = null;
+      try {
+        rewardRecord = await Reward.create({
+          userId: userDoc._id,
+          type: 'rank_bonus',
+          rewardName: rank.rankName,
+          rankName: rank.rankName,
+          targetVolume: rank.target,
+          targetINR: rank.target,
+          bonusAmount: actualBonus,
+          bonusINR: actualBonus,
+          status: 'claimed',
+          disbursedAt: new Date()
+        });
+      } catch (rwErr) {
+        if (rwErr && rwErr.code === 11000) {
+          awardedTargets.add(rank.target);
+          continue;
+        }
+        throw rwErr;
+      }
 
       await AuditLog.create({
         performedBy: triggeredByUserId || userDoc._id,
@@ -243,7 +272,8 @@ async function evaluateRankForUser(userDoc, { referenceId = '', triggeredByUserI
           userId: userDoc._id,
           rankName: rank.rankName,
           targetBusiness: rank.target,
-          bonusAmount,
+          bonusAmount: actualBonus,
+          requestedBonusAmount: bonusAmount,
           wallet: 'INCOME_REFERRAL',
           personalVolume,
           networkVolume,
@@ -252,20 +282,29 @@ async function evaluateRankForUser(userDoc, { referenceId = '', triggeredByUserI
       });
 
       awardedTargets.add(rank.target);
-      newlyAwarded.push({ ...rank, bonusAmount, rewardId: rewardRecord._id });
+      newlyAwarded.push({ ...rank, bonusAmount: actualBonus, rewardId: rewardRecord._id });
     } else if (rank.pendingCalculationBase) {
-      const rewardRecord = await Reward.create({
-        userId: userDoc._id,
-        type: 'rank_bonus',
-        rewardName: rank.rankName,
-        rankName: rank.rankName,
-        targetVolume: rank.target,
-        targetINR: rank.target,
-        bonusAmount: 0,
-        bonusINR: 0,
-        bonusPercentage: 3,
-        status: 'unlocked'
-      });
+      let rewardRecord = null;
+      try {
+        rewardRecord = await Reward.create({
+          userId: userDoc._id,
+          type: 'rank_bonus',
+          rewardName: rank.rankName,
+          rankName: rank.rankName,
+          targetVolume: rank.target,
+          targetINR: rank.target,
+          bonusAmount: 0,
+          bonusINR: 0,
+          bonusPercentage: 3,
+          status: 'unlocked'
+        });
+      } catch (rwErr) {
+        if (rwErr && rwErr.code === 11000) {
+          awardedTargets.add(rank.target);
+          continue;
+        }
+        throw rwErr;
+      }
 
       await AuditLog.create({
         performedBy: triggeredByUserId || userDoc._id,

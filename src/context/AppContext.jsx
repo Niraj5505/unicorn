@@ -161,6 +161,7 @@ export function AppProvider({ children }) {
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
   const [resetPasswordToken, setResetPasswordToken] = useState('');
   const [rankSummary, setRankSummary] = useState(null);
+  const [incomeCapSummary, setIncomeCapSummary] = useState(null);
 
   const openLoginModal = () => {
     setAuthMode('login');
@@ -938,6 +939,14 @@ export function AppProvider({ children }) {
         .then(rRes => {
           if (rRes && rRes.data) {
             setRankSummary(rRes.data);
+          }
+        })
+        .catch(() => { });
+
+      userAPI.getIncomeCap()
+        .then(cRes => {
+          if (cRes && cRes.data) {
+            setIncomeCapSummary(cRes.data);
           }
         })
         .catch(() => { });
@@ -2419,7 +2428,8 @@ export function AppProvider({ children }) {
         register,
         referralTiers: REFERRAL_LEVEL_TIERS,
         achieverBonuses: ACHIEVER_BONUSES,
-        rankSummary
+        rankSummary,
+        incomeCapSummary
       }}
     >
       {children}

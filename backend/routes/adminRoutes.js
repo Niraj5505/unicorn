@@ -18,6 +18,10 @@ router.get('/audit-logs', adminController.getAuditLogs);
 
 // 1. Users Management
 router.get('/users', adminController.getAllUsers);
+router.get('/users/:id/rank-trace', adminController.getUserRankTrace);
+router.post('/users/:id/income-status', adminController.updateUserIncomeStatus);
+router.get('/income-cap', adminController.getIncomeCapOverview);
+router.post('/transactions/:id/reverse', adminController.reverseIncomeTx);
 router.patch('/users/:id', adminController.updateUserStatus);
 router.patch('/users/:id/status', adminController.updateUserStatus);
 router.post('/users/:id/kyc/approve', adminController.approveKyc);
@@ -57,7 +61,8 @@ router.patch('/withdrawals/:id/mark-paid', withdrawalController.markPaid);
 router.get('/referral-rewards', adminController.getAllReferralRewards);
 router.patch('/referral-rewards/:id', adminController.updateReferralReward);
 
-// 6. Achiever Bonuses Management
+// 6. Rank Rewards & Achiever Bonuses Management
+router.get('/rank-rewards', adminController.getAllRankRewards);
 router.get('/achiever-bonuses', adminController.getAllAchieverBonuses);
 router.patch('/achiever-bonuses/:id', adminController.updateAchieverBonus);
 
@@ -76,6 +81,8 @@ router.post('/investments/:id/approve', investmentController.approveInvestment);
 router.patch('/investments/:id/approve', investmentController.approveInvestment);
 router.post('/investments/:id/reject', investmentController.rejectInvestment);
 router.patch('/investments/:id/reject', investmentController.rejectInvestment);
+router.post('/investments/:id/reverse', investmentController.reverseInvestment);
+router.patch('/investments/:id/reverse', investmentController.reverseInvestment);
 
 // 11. Trigger Manual 0.45% Daily ROI Cycle
 router.post('/roi/trigger', adminController.triggerDailyRoiCycle);

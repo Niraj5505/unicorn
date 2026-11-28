@@ -177,7 +177,8 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
             idempotencyKey
           });
 
-          if (!creditRes?.duplicate) {
+          if (!creditRes?.duplicate && !creditRes?.cappedOut && Number(creditRes?.amountCredited ?? commissionAmount) > 0) {
+            const actualComm = Number(creditRes?.amountCredited ?? commissionAmount);
             try {
               await ReferralIncome.create({
                 sponsorId: upline._id,
@@ -186,7 +187,7 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
                 level,
                 roiBaseAmount: dailyRoiAmount,
                 commissionRate: rule.rate,
-                amountINR: commissionAmount,
+                amountINR: actualComm,
                 status: 'CREDITED'
               });
             } catch (riErr) {
@@ -197,7 +198,7 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
               uplineId: upline._id,
               level,
               rate: rule.rate,
-              amount: commissionAmount
+              amount: actualComm
             });
           }
         }

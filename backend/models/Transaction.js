@@ -75,8 +75,12 @@ const transactionSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'completed', 'rejected', 'failed'],
+    enum: ['pending', 'completed', 'rejected', 'failed', 'reversed'],
     default: 'completed'
+  },
+  requestedAmount: {
+    type: Number,
+    default: null
   },
   txHash: {
     type: String,

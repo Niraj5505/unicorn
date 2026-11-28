@@ -15,6 +15,7 @@ router.get('/dashboard', userController.getDashboard);
 router.get('/referrals', userController.getReferrals);
 router.get('/referral-tree', userController.getReferralTree);
 router.get('/earnings', userController.getEarnings);
+router.get('/income-cap', userController.getIncomeCap);
 
 router.post(
   '/change-password',
