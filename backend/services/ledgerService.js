@@ -20,23 +20,31 @@ function normalizeType(walletType) {
  * Gets or creates the individual ledger account document for a user
  * Strictly enforces 3 Wallets per User: MAIN, REFERRAL, ROI
  */
-async function getOrCreateAccount(userId, walletType) {
+async function getOrCreateAccount(userId, walletType, session = null) {
   const type = normalizeType(walletType);
-  let account = await Wallet.findOne({ userId, type });
+  const query = Wallet.findOne({ userId, type });
+  if (session) query.session(session);
+  let account = await query;
 
   if (!account) {
-    account = await Wallet.create({
-      userId,
-      type,
-      balance: 0,
-      reservedWithdrawal: 0,
-      balanceUNC: type === 'MAIN' ? 100 : 0, // 100 welcome UNC tokens on MAIN
-      balanceINR: 0,
-      mainBalance: 0,
-      roiBalance: 0,
-      referralBalance: 0,
-      uncBalance: type === 'MAIN' ? 100 : 0
-    });
+    const [created] = await Wallet.create(
+      [
+        {
+          userId,
+          type,
+          balance: 0,
+          reservedWithdrawal: 0,
+          balanceUNC: type === 'MAIN' ? 100 : 0, // 100 welcome UNC tokens on MAIN
+          balanceINR: 0,
+          mainBalance: 0,
+          roiBalance: 0,
+          referralBalance: 0,
+          uncBalance: type === 'MAIN' ? 100 : 0
+        }
+      ],
+      session ? { session } : {}
+    );
+    account = created;
   }
 
   return account;
@@ -96,7 +104,8 @@ exports.credit = async ({
   description,
   subtitle = '',
   txHash = '',
-  idempotencyKey = null
+  idempotencyKey = null,
+  session: externalSession = null
 }) => {
   const numAmount = roundCurrency(amount);
   if (isNaN(numAmount) || numAmount <= 0) {
@@ -112,7 +121,7 @@ exports.credit = async ({
   }
 
   const accountType = normalizeType(walletType);
-  const baseAccount = await getOrCreateAccount(userId, accountType);
+  const baseAccount = await getOrCreateAccount(userId, accountType, externalSession);
   const isUnc = String(walletType).toLowerCase() === 'unc';
 
   const incFields = isUnc
@@ -228,6 +237,10 @@ exports.credit = async ({
     };
   };
 
+  if (externalSession) {
+    return await executeAtomicCredit(externalSession);
+  }
+
   let session = null;
   try {
     session = await mongoose.startSession();
@@ -304,7 +317,8 @@ exports.debit = async ({
   description,
   subtitle = '',
   txHash = '',
-  idempotencyKey = null
+  idempotencyKey = null,
+  session: externalSession = null
 }) => {
   const numAmount = roundCurrency(amount);
   if (isNaN(numAmount) || numAmount <= 0) {

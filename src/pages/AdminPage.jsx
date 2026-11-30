@@ -1321,10 +1321,36 @@ export function AdminPage() {
                 </div>
 
                 <div style={{ fontSize: '13px', color: 'var(--muted)', display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                  <span>Current Rank: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.currentRank}</strong></span>
-                  <span>Next Target: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.nextRankTarget ? `₹${Number(rankTraceModal.data.nextRankTarget).toLocaleString('en-IN')}` : 'Max Achieved'}</strong></span>
+                  <span>Active Cycle #{rankTraceModal.data.milestoneCycle || 1}: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.activePlan?.rankName || rankTraceModal.data.nextRankName}</strong></span>
+                  <span>Fresh Accumulated: <strong style={{ color: 'var(--pos)' }}>₹{Number(rankTraceModal.data.cycleAccumulated || 0).toLocaleString('en-IN')}</strong></span>
+                  <span>Target: <strong style={{ color: 'var(--text)' }}>{rankTraceModal.data.nextRankTarget ? `₹${Number(rankTraceModal.data.nextRankTarget).toLocaleString('en-IN')}` : 'Max Achieved'}</strong></span>
                   <span>Remaining: <strong style={{ color: 'var(--accent-text)' }}>₹{Number(rankTraceModal.data.remainingBusiness || 0).toLocaleString('en-IN')}</strong></span>
                 </div>
+
+                {(rankTraceModal.data.history?.length > 0 || rankTraceModal.data.pendingMilestones?.length > 0) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <strong style={{ fontSize: '13px' }}>Completed &amp; Pending Milestone Cycles</strong>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto' }}>
+                      {(rankTraceModal.data.history || []).map((rw) => (
+                        <div key={rw._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', padding: '8px 10px', borderRadius: '8px', background: 'var(--surface2)', gap: '8px', flexWrap: 'wrap' }}>
+                          <div>
+                            <strong>Cycle #{rw.cycleNumber || 1} · {rw.rankName || rw.rewardName}</strong>
+                            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                              Sources: {(rw.sourceInvestmentIds || []).map(s => String(s?._id || s).slice(-6)).join(', ') || '—'} · Bonus Tx: {rw.bonusTransactionId ? String(rw.bonusTransactionId._id || rw.bonusTransactionId).slice(-6) : '—'}
+                            </div>
+                          </div>
+                          <strong className="num" style={{ color: 'var(--pos)' }}>+₹{Number(rw.bonusAmount || 0).toLocaleString('en-IN')} (Completed)</strong>
+                        </div>
+                      ))}
+                      {(rankTraceModal.data.pendingMilestones || []).map((pm) => (
+                        <div key={pm.planKey} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '6px 10px', borderRadius: '8px', background: 'var(--surface2)', opacity: 0.85 }}>
+                          <span>Cycle #{pm.cycle} · {pm.rankName} (Target: ₹{Number(pm.target).toLocaleString('en-IN')})</span>
+                          <span style={{ color: 'var(--accent-text)' }}>{pm.cycle === (rankTraceModal.data.milestoneCycle || 1) ? 'Active' : 'Pending'} · {pm.bonusLabel}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {rankTraceModal.data.incomeCap && (
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--surface2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>

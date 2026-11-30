@@ -170,6 +170,30 @@ const userSchema = new mongoose.Schema({
   incomeStopReason: {
     type: String,
     default: null
+  },
+  milestoneCycle: {
+    type: Number,
+    default: 1
+  },
+  milestoneAccumulated: {
+    type: Number,
+    default: 0
+  },
+  milestoneSourceInvestmentIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Investment'
+  }],
+  lastAchievedMilestone: {
+    type: String,
+    default: null
+  },
+  lastMilestoneCompletedAt: {
+    type: Date,
+    default: null
+  },
+  totalRankBonusEarned: {
+    type: Number,
+    default: 0
   }
 }, {
   timestamps: true

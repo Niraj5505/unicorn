@@ -3,9 +3,9 @@ const AchieverBonus = require('../models/AchieverBonus');
 const ReferralIncome = require('../models/ReferralIncome');
 const User = require('../models/User');
 const {
-  RANK_TARGETS,
+  MILESTONE_PLANS,
   ACHIEVER_TRIPS,
-  getHighestEligibleRank,
+  getMilestonePlanForCycle,
   getUserBusinessVolumes
 } = require('../services/rewardService');
 
@@ -21,30 +21,46 @@ async function buildRankSummary(user) {
   const rankRewards = await Reward.find({
     userId: user._id,
     type: 'rank_bonus'
-  }).sort({ achievedAt: -1, createdAt: -1 }).lean();
+  })
+    .populate('sourceInvestmentIds', 'amount packageName userId createdAt')
+    .populate('bonusTransactionId', '_id amount balanceBefore balanceAfter createdAt')
+    .sort({ cycleNumber: -1, achievedAt: -1, createdAt: -1 })
+    .lean();
 
-  const claimedTargets = new Set(
-    rankRewards.map(r => Number(r.targetVolume || r.targetINR || 0))
-  );
+  const milestoneCycle = Math.max(1, Number(user.milestoneCycle || 1));
+  const cycleAccumulated = Number(user.milestoneAccumulated || 0);
+  const activePlan = getMilestonePlanForCycle(milestoneCycle);
 
-  const highestAchieved = getHighestEligibleRank(totalBusiness);
-  const nextRank = RANK_TARGETS.find(r => totalBusiness < r.target) || null;
+  const completedPlanKeys = new Set(rankRewards.map(r => r.planKey || r.rewardName));
   const totalRankRewardsEarned = rankRewards.reduce(
     (sum, r) => sum + Number(r.bonusAmount || r.bonusINR || 0),
     0
   );
 
-  const ranks = RANK_TARGETS.map(r => ({
-    target: r.target,
-    rankName: r.rankName,
-    label: r.label,
-    bonus: r.bonus,
-    bonusLabel: r.bonusLabel,
-    pendingCalculationBase: Boolean(r.pendingCalculationBase),
-    achieved: totalBusiness >= r.target,
-    claimed: claimedTargets.has(r.target),
-    progressPercent: Math.min(100, Math.round((totalBusiness / r.target) * 100))
-  }));
+  const ranks = MILESTONE_PLANS.map(p => {
+    const isCompleted = completedPlanKeys.has(p.planKey) || completedPlanKeys.has(p.rankName) || p.cycle < milestoneCycle;
+    const isActive = p.cycle === milestoneCycle;
+    const progressPercent = isCompleted
+      ? 100
+      : isActive
+      ? Math.min(100, Math.round((cycleAccumulated / p.target) * 100))
+      : 0;
+
+    return {
+      cycle: p.cycle,
+      planKey: p.planKey,
+      target: p.target,
+      rankName: p.rankName,
+      label: p.label,
+      bonus: p.bonus,
+      bonusLabel: p.bonusLabel,
+      pendingCalculationBase: Boolean(p.pendingCalculationBase),
+      achieved: isCompleted,
+      claimed: isCompleted,
+      isActive,
+      progressPercent
+    };
+  });
 
   return {
     personalBusiness: personalVolume,
@@ -52,19 +68,24 @@ async function buildRankSummary(user) {
     networkBusiness: networkVolume,
     totalBusiness,
     networkMemberCount,
-    currentRank: highestAchieved ? highestAchieved.rankName : (user.rank || 'Starter UC Fincorp'),
-    hasAchievedRank: Boolean(highestAchieved),
-    nextRankTarget: nextRank ? nextRank.target : null,
-    nextRankName: nextRank ? nextRank.rankName : null,
-    nextRankBonusLabel: nextRank ? nextRank.bonusLabel : null,
-    remainingBusiness: nextRank ? Math.max(0, nextRank.target - totalBusiness) : 0,
+    milestoneCycle,
+    activePlan,
+    cycleAccumulated,
+    lastAchievedMilestone: user.lastAchievedMilestone || null,
+    lastMilestoneCompletedAt: user.lastMilestoneCompletedAt || null,
+    currentRank: user.lastAchievedMilestone || user.rank || 'Starter UC Fincorp',
+    hasAchievedRank: rankRewards.length > 0,
+    nextRankTarget: activePlan ? activePlan.target : null,
+    nextRankName: activePlan ? activePlan.rankName : null,
+    nextRankBonusLabel: activePlan ? activePlan.bonusLabel : null,
+    remainingBusiness: activePlan ? Math.max(0, activePlan.target - cycleAccumulated) : 0,
     totalRankRewardsEarned,
     ranks,
     history: rankRewards
   };
 }
 
-// 1. Get Rewards Status & Progress (Rank + Achiever Trips)
+// 1. Get Rewards Status & Progress (Independent Milestone Cycles + Achiever Trips)
 exports.getMyRewards = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);

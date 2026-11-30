@@ -12,8 +12,10 @@ const AuditLog = require('../models/AuditLog');
 const Transaction = require('../models/Transaction');
 const { runDailyRoiJob } = require('../jobs/roiJob');
 const {
+  MILESTONE_PLANS,
   RANK_TARGETS,
   ACTIVE_INVESTMENT_STATUSES,
+  getMilestonePlanForCycle,
   getHighestEligibleRank,
   getUserBusinessVolumes
 } = require('../services/rewardService');
@@ -429,11 +431,27 @@ exports.updateReferralReward = async (req, res, next) => {
   }
 };
 
-// 7. Rank Rewards & Traceability Management
+// 7. Rank Rewards & Traceability Management (supports filters: userId, milestone, from, to)
 exports.getAllRankRewards = async (req, res, next) => {
   try {
-    const rankRewards = await Reward.find({ type: 'rank_bonus' })
-      .populate('userId', 'name email referralCode rank')
+    const { userId, milestone, from, to } = req.query || {};
+    const query = { type: 'rank_bonus' };
+    if (userId && require('mongoose').Types.ObjectId.isValid(userId)) {
+      query.userId = userId;
+    }
+    if (milestone) {
+      query.$or = [{ planKey: String(milestone) }, { rankName: new RegExp(String(milestone), 'i') }];
+    }
+    if (from || to) {
+      query.achievedAt = {};
+      if (from) query.achievedAt.$gte = new Date(from);
+      if (to) query.achievedAt.$lte = new Date(to);
+    }
+
+    const rankRewards = await Reward.find(query)
+      .populate('userId', 'name email referralCode rank milestoneCycle milestoneAccumulated')
+      .populate('sourceInvestmentIds', 'amount packageName userId createdAt')
+      .populate('bonusTransactionId', '_id amount balanceBefore balanceAfter createdAt')
       .sort({ achievedAt: -1, createdAt: -1 })
       .lean();
 
@@ -450,7 +468,8 @@ exports.getAllRankRewards = async (req, res, next) => {
     const enriched = rankRewards.map(r => {
       const uid = String(r.userId?._id || r.userId);
       const target = Number(r.targetVolume || r.targetINR || 0);
-      const tx = txByKey.get(`rank_reward_${uid}_${target}`) || null;
+      const cycle = Number(r.cycleNumber || 1);
+      const tx = r.bonusTransactionId || txByKey.get(`rank_milestone_${uid}_C${cycle}_${r.planKey}`) || txByKey.get(`rank_reward_${uid}_${target}`) || null;
       return {
         ...r,
         transactionId: tx?._id || null,
@@ -475,8 +494,9 @@ exports.getUserRankTrace = async (req, res, next) => {
     if (!user) return next(new ApiError(404, 'User not found.'));
 
     const volumes = await getUserBusinessVolumes(user._id, user.referralCode);
-    const highestAchieved = getHighestEligibleRank(volumes.totalBusiness);
-    const nextRank = RANK_TARGETS.find(r => volumes.totalBusiness < r.target) || null;
+    const milestoneCycle = Math.max(1, Number(user.milestoneCycle || 1));
+    const cycleAccumulated = Number(user.milestoneAccumulated || 0);
+    const activePlan = getMilestonePlanForCycle(milestoneCycle);
 
     // Build complete referral hierarchy (BFS unlimited depth, cycle-safe)
     const visitedIds = new Set([String(user._id)]);
@@ -545,7 +565,11 @@ exports.getUserRankTrace = async (req, res, next) => {
     });
 
     const [history, rankTransactions, incomeCap] = await Promise.all([
-      Reward.find({ userId: user._id, type: 'rank_bonus' }).sort({ targetVolume: 1 }).lean(),
+      Reward.find({ userId: user._id, type: 'rank_bonus' })
+        .populate('sourceInvestmentIds', 'amount packageName userId createdAt')
+        .populate('bonusTransactionId', '_id amount balanceBefore balanceAfter createdAt')
+        .sort({ cycleNumber: 1, targetVolume: 1 })
+        .lean(),
       Transaction.find({ userId: user._id, type: 'rank_reward' }).sort({ createdAt: -1 }).lean(),
       require('../services/incomeCapService').getIncomeCapSummary(user._id)
     ]);
@@ -568,10 +592,16 @@ exports.getUserRankTrace = async (req, res, next) => {
         personalBusiness: volumes.personalVolume,
         networkBusiness: volumes.networkVolume,
         totalBusiness: volumes.totalBusiness,
-        currentRank: highestAchieved ? highestAchieved.rankName : (user.rank || 'Starter UC Fincorp'),
-        nextRankTarget: nextRank ? nextRank.target : null,
-        nextRankName: nextRank ? nextRank.rankName : null,
-        remainingBusiness: nextRank ? Math.max(0, nextRank.target - volumes.totalBusiness) : 0,
+        milestoneCycle,
+        activePlan,
+        cycleAccumulated,
+        lastAchievedMilestone: user.lastAchievedMilestone || null,
+        lastMilestoneCompletedAt: user.lastMilestoneCompletedAt || null,
+        currentRank: user.lastAchievedMilestone || user.rank || 'Starter UC Fincorp',
+        nextRankTarget: activePlan ? activePlan.target : null,
+        nextRankName: activePlan ? activePlan.rankName : null,
+        remainingBusiness: activePlan ? Math.max(0, activePlan.target - cycleAccumulated) : 0,
+        pendingMilestones: MILESTONE_PLANS.filter(p => p.cycle >= milestoneCycle),
         totalRankRewardsEarned,
         hierarchy,
         contributingInvestments,

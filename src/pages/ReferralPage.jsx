@@ -406,9 +406,12 @@ export function ReferralPage() {
         const personalBiz = rankSummary?.personalBusiness ?? Number(user?.activeInvestedAmount || 0);
         const networkBiz = rankSummary?.networkBusiness ?? Number(user?.teamBusiness || 0);
         const totalBiz = rankSummary?.totalBusiness ?? (personalBiz + networkBiz);
-        const currentRank = rankSummary?.currentRank || user?.rank || 'Starter UC Fincorp';
+        const milestoneCycle = rankSummary?.milestoneCycle ?? 1;
+        const cycleAccumulated = rankSummary?.cycleAccumulated ?? 0;
+        const activePlanName = rankSummary?.activePlan?.rankName || rankSummary?.nextRankName || 'Plan A · Bronze Leader';
+        const currentRank = rankSummary?.lastAchievedMilestone || rankSummary?.currentRank || user?.rank || 'Starter UC Fincorp';
         const nextTarget = rankSummary?.nextRankTarget ?? 250000;
-        const remainingBiz = rankSummary?.remainingBusiness ?? (nextTarget ? Math.max(0, nextTarget - totalBiz) : 0);
+        const remainingBiz = rankSummary?.remainingBusiness ?? (nextTarget ? Math.max(0, nextTarget - cycleAccumulated) : 0);
         const totalEarned = rankSummary?.totalRankRewardsEarned ?? 0;
         const history = rankSummary?.history || [];
 
@@ -456,11 +459,19 @@ export function ReferralPage() {
               </div>
             </div>
 
-            {/* Next Rank Progress */}
+            {/* Active Independent Milestone Cycle Progress */}
             <div style={{ padding: '14px 16px', borderRadius: '14px', background: 'var(--surface2)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
+                <span style={{ fontWeight: 700, color: 'var(--accent-text)' }}>
+                  Active Cycle #{milestoneCycle}: {activePlanName}
+                </span>
+                <span style={{ color: 'var(--muted)' }}>
+                  Fresh Cycle Progress: <strong className="num" style={{ color: 'var(--text)' }}>{formatCurrency(cycleAccumulated)}</strong>
+                </span>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px' }}>
                 <span style={{ color: 'var(--muted)' }}>
-                  Next Rank Target: <strong className="num" style={{ color: 'var(--text)' }}>{nextTarget ? `${formatCurrency(nextTarget)}${rankSummary?.nextRankName ? ` (${rankSummary.nextRankName})` : ''}` : 'Max Rank Achieved'}</strong>
+                  Next Milestone Target: <strong className="num" style={{ color: 'var(--text)' }}>{nextTarget ? `${formatCurrency(nextTarget)}${rankSummary?.activePlan?.bonusLabel ? ` (Bonus: ${rankSummary.activePlan.bonusLabel})` : ''}` : 'Max Rank Achieved'}</strong>
                 </span>
                 <span style={{ color: 'var(--muted)' }}>
                   Remaining Required: <strong className="num" style={{ color: 'var(--accent-text)' }}>{formatCurrency(remainingBiz)}</strong>
@@ -471,7 +482,7 @@ export function ReferralPage() {
                   <div
                     style={{
                       height: '100%',
-                      width: `${Math.min(100, Math.round((totalBiz / nextTarget) * 100))}%`,
+                      width: `${Math.min(100, Math.round((cycleAccumulated / nextTarget) * 100))}%`,
                       background: 'var(--grad)',
                       borderRadius: '999px',
                       transition: 'width 0.3s ease'
