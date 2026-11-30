@@ -6,19 +6,20 @@ const { isEligibleIncomeType, calculateAllowedIncomeCredit, syncUserIncomeStatus
 const ApiError = require('../utils/ApiError');
 
 /**
- * Normalizes wallet type string to standard uppercase enum: MAIN | REFERRAL | ROI
+ * Normalizes wallet type string to the 2 canonical wallets: MAIN | INCOME
  */
 function normalizeType(walletType) {
   const clean = String(walletType || 'MAIN').toUpperCase();
-  if (clean.includes('ROI')) return 'ROI';
-  if (clean.includes('REF')) return 'REFERRAL';
-  if (clean.includes('UNC')) return 'MAIN'; // UNC tokens reside alongside MAIN account
+  if (clean.includes('INC') || clean.includes('ROI') || clean.includes('REF') || clean.includes('BON')) {
+    return 'INCOME';
+  }
   return 'MAIN';
 }
 
 /**
- * Gets or creates the individual ledger account document for a user
- * Strictly enforces 3 Wallets per User: MAIN, REFERRAL, ROI
+ * Gets or creates the individual ledger account document for a user.
+ * Strictly enforces 2 Wallets per User: MAIN and INCOME.
+ * Auto-consolidates any legacy ROI/REFERRAL wallet balances into INCOME once.
  */
 async function getOrCreateAccount(userId, walletType, session = null) {
   const type = normalizeType(walletType);
@@ -37,6 +38,7 @@ async function getOrCreateAccount(userId, walletType, session = null) {
           balanceUNC: type === 'MAIN' ? 100 : 0, // 100 welcome UNC tokens on MAIN
           balanceINR: 0,
           mainBalance: 0,
+          incomeBalance: 0,
           roiBalance: 0,
           referralBalance: 0,
           uncBalance: type === 'MAIN' ? 100 : 0
@@ -45,6 +47,41 @@ async function getOrCreateAccount(userId, walletType, session = null) {
       session ? { session } : {}
     );
     account = created;
+  }
+
+  // One-time consolidation of any legacy ROI / REFERRAL wallets into the single INCOME wallet
+  if (type === 'INCOME') {
+    const legacyQuery = Wallet.find({
+      userId,
+      type: { $in: ['ROI', 'roi', 'REFERRAL', 'referral'] },
+      $or: [{ balance: { $gt: 0 } }, { reservedWithdrawal: { $gt: 0 } }]
+    });
+    if (session) legacyQuery.session(session);
+    const legacyWallets = await legacyQuery;
+
+    if (legacyWallets.length > 0) {
+      let addBalance = 0;
+      let addReserved = 0;
+      for (const lw of legacyWallets) {
+        addBalance = roundCurrency(addBalance + Number(lw.balance || 0));
+        addReserved = roundCurrency(addReserved + Number(lw.reservedWithdrawal || 0));
+        lw.balance = 0;
+        lw.balanceINR = 0;
+        lw.roiBalance = 0;
+        lw.referralBalance = 0;
+        lw.reservedWithdrawal = 0;
+        lw.lockedBalance = 0;
+        await lw.save(session ? { session } : {});
+      }
+      if (addBalance > 0 || addReserved > 0) {
+        account.balance = roundCurrency(Number(account.balance || 0) + addBalance);
+        account.balanceINR = account.balance;
+        account.incomeBalance = account.balance;
+        account.reservedWithdrawal = roundCurrency(Number(account.reservedWithdrawal || 0) + addReserved);
+        account.lockedBalance = account.reservedWithdrawal;
+        await account.save(session ? { session } : {});
+      }
+    }
   }
 
   return account;
@@ -63,27 +100,29 @@ function getAvailableBalance(account) {
  * and returns a unified state object compatible with existing frontend queries
  */
 async function getOrCreateWallet(userId) {
-  const [main, roi, referral] = await Promise.all([
+  const [main, income] = await Promise.all([
     getOrCreateAccount(userId, 'MAIN'),
-    getOrCreateAccount(userId, 'ROI'),
-    getOrCreateAccount(userId, 'REFERRAL')
+    getOrCreateAccount(userId, 'INCOME')
   ]);
+
+  const mainAvail = getAvailableBalance(main);
+  const incomeAvail = getAvailableBalance(income);
 
   return {
     _id: main._id,
     userId,
     main,
-    roi,
-    referral,
-    mainBalance: getAvailableBalance(main),
-    roiBalance: getAvailableBalance(roi),
-    referralBalance: getAvailableBalance(referral),
+    income,
+    mainBalance: mainAvail,
+    incomeBalance: incomeAvail,
+    roiBalance: incomeAvail,
+    referralBalance: 0,
     uncBalance: main.balanceUNC || 0,
-    reservedWithdrawal: (main.reservedWithdrawal || 0) + (roi.reservedWithdrawal || 0) + (referral.reservedWithdrawal || 0),
-    balanceINR: getAvailableBalance(main),
+    reservedWithdrawal: (main.reservedWithdrawal || 0) + (income.reservedWithdrawal || 0),
+    balanceINR: mainAvail,
     balanceUNC: main.balanceUNC || 0,
     async save() {
-      await Promise.all([main.save(), roi.save(), referral.save()]);
+      await Promise.all([main.save(), income.save()]);
     }
   };
 }
@@ -179,8 +218,7 @@ exports.credit = async ({
           balance: effectiveAmount,
           balanceINR: effectiveAmount,
           ...(accountType === 'MAIN' ? { mainBalance: effectiveAmount } : {}),
-          ...(accountType === 'ROI' ? { roiBalance: effectiveAmount } : {}),
-          ...(accountType === 'REFERRAL' ? { referralBalance: effectiveAmount } : {})
+          ...(accountType === 'INCOME' ? { incomeBalance: effectiveAmount } : {})
         };
 
     const updatedAccount = await Wallet.findOneAndUpdate(
@@ -342,6 +380,7 @@ exports.debit = async ({
   account.balance = balanceAfter;
   account.balanceINR = balanceAfter;
   if (accountType === 'MAIN') account.mainBalance = balanceAfter;
+  if (accountType === 'INCOME') account.incomeBalance = balanceAfter;
   if (accountType === 'ROI') account.roiBalance = balanceAfter;
   if (accountType === 'REFERRAL') account.referralBalance = balanceAfter;
 
@@ -422,6 +461,7 @@ exports.finalizeWithdrawal = async (userId, walletType, amount) => {
   account.balanceINR = account.balance;
   account.lockedBalance = account.reservedWithdrawal;
   if (accountType === 'MAIN') account.mainBalance = account.balance;
+  if (accountType === 'INCOME') account.incomeBalance = account.balance;
   if (accountType === 'ROI') account.roiBalance = account.balance;
   if (accountType === 'REFERRAL') account.referralBalance = account.balance;
   await account.save();
@@ -458,6 +498,7 @@ exports.reverseIncomeTransaction = async (transactionId, adminId, reason = 'Reve
         balance: decAmt,
         balanceINR: decAmt,
         ...(accountType === 'MAIN' ? { mainBalance: decAmt } : {}),
+        ...(accountType === 'INCOME' ? { incomeBalance: decAmt } : {}),
         ...(accountType === 'ROI' ? { roiBalance: decAmt } : {}),
         ...(accountType === 'REFERRAL' ? { referralBalance: decAmt } : {})
       };

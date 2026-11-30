@@ -58,26 +58,26 @@ async function runTests() {
     await evaluateAndAwardRewards(u3, inv2);
 
     const u1AfterA = await User.findById(u1._id);
-    const wAfterA = await Wallet.findOne({ userId: u1._id, type: 'REFERRAL' });
+    const wAfterA = await Wallet.findOne({ userId: u1._id, type: 'INCOME' });
     record('1 & 2. Plan A (₹1L + ₹1.5L) credits ₹5,000 and resets cycle balance to ₹0', wAfterA?.balance === 5000 && u1AfterA.milestoneAccumulated === 0 && u1AfterA.milestoneCycle === 2, `balance=${wAfterA?.balance}, acc=${u1AfterA.milestoneAccumulated}, cycle=${u1AfterA.milestoneCycle}`);
 
     // 5. Repeated processing of same investment must not generate duplicate bonuses
     await evaluateAndAwardRewards(u3, inv2);
-    const wAfterRepeat = await Wallet.findOne({ userId: u1._id, type: 'REFERRAL' });
+    const wAfterRepeat = await Wallet.findOne({ userId: u1._id, type: 'INCOME' });
     record('5. Repeated processing of same investment does not duplicate bonus', wAfterRepeat?.balance === 5000);
 
     // 4. Plan A investments not included in Plan B: adding ₹2,50,000 in Cycle 2 does NOT complete Plan B (needs ₹5,00,000 fresh)
     const inv3 = await Investment.create({ userId: u2._id, packageId: 'pro', packageName: 'Pro', tier: 3, amount: 250000, dailyRoiRate: 0.0045, dailyRoiAmount: 1125, status: 'confirmed' });
     await evaluateAndAwardRewards(u2, inv3);
     const u1MidB = await User.findById(u1._id);
-    const wMidB = await Wallet.findOne({ userId: u1._id, type: 'REFERRAL' });
+    const wMidB = await Wallet.findOne({ userId: u1._id, type: 'INCOME' });
     record('4. Plan A investments not carried into Plan B (₹2.5L fresh stays in Cycle 2)', u1MidB.milestoneCycle === 2 && u1MidB.milestoneAccumulated === 250000 && wMidB?.balance === 5000, `acc=${u1MidB.milestoneAccumulated}`);
 
     // 3. Second investment completes Plan B: +₹2,50,000 = ₹5,00,000 fresh -> ₹11,000 bonus (Total ₹16,000)
     const inv4 = await Investment.create({ userId: u3._id, packageId: 'pro', packageName: 'Pro', tier: 3, amount: 250000, dailyRoiRate: 0.0045, dailyRoiAmount: 1125, status: 'confirmed' });
     await evaluateAndAwardRewards(u3, inv4);
     const u1AfterB = await User.findById(u1._id);
-    const wAfterB = await Wallet.findOne({ userId: u1._id, type: 'REFERRAL' });
+    const wAfterB = await Wallet.findOne({ userId: u1._id, type: 'INCOME' });
     record('3. Plan B (₹2.5L + ₹2.5L fresh) credits ₹11,000 -> total ₹16,000 & resets to ₹0', wAfterB?.balance === 16000 && u1AfterB.milestoneCycle === 3 && u1AfterB.milestoneAccumulated === 0, `balance=${wAfterB?.balance}, cycle=${u1AfterB.milestoneCycle}`);
 
     // 7. Concurrent confirmations + excess handling
@@ -92,14 +92,14 @@ async function runTests() {
       applyInvestmentToUplineMilestone(cu1._id, cinv2, cu2._id)
     ]);
     const cu1After = await User.findById(cu1._id);
-    const cu1W = await Wallet.findOne({ userId: cu1._id, type: 'REFERRAL' });
+    const cu1W = await Wallet.findOne({ userId: cu1._id, type: 'INCOME' });
     // 150k + 150k = 300k -> Plan A (250k) completes with ₹5,000 bonus, ₹50k excess carried into Cycle 2!
     record('7. Concurrent confirmations & excess carry (₹3L -> Plan A ₹5k + ₹50k excess in Cycle 2)', cu1W?.balance === 5000 && cu1After.milestoneCycle === 2 && cu1After.milestoneAccumulated === 50000, `balance=${cu1W?.balance}, acc=${cu1After.milestoneAccumulated}`);
 
     // 8. Verify Income Wallet transactions (RANK_BONUS_PLAN_A & RANK_BONUS_PLAN_B), Main Wallet untouched, 3X cap & Admin Panel
     const txnsU1 = await Transaction.find({ userId: u1._id, type: { $in: ['RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B'] } }).sort({ createdAt: 1 });
     const mainWalletU1 = await Wallet.findOne({ userId: u1._id, type: 'MAIN' });
-    const extraWallets = await Wallet.countDocuments({ userId: u1._id, type: { $nin: ['MAIN', 'ROI', 'REFERRAL'] } });
+    const extraWallets = await Wallet.countDocuments({ userId: u1._id, type: { $nin: ['MAIN', 'INCOME'] } });
     const { getIncomeCapSummary } = require('../services/incomeCapService');
     const capU1 = await getIncomeCapSummary(u1._id);
 

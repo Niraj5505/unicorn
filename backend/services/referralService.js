@@ -168,7 +168,7 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
 
           const creditRes = await ledgerService.credit({
             userId: upline._id,
-            walletType: 'referral',
+            walletType: 'income',
             amount: commissionAmount,
             type: 'referral_bonus',
             referenceId: String(investmentId),

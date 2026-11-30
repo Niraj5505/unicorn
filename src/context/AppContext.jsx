@@ -509,6 +509,7 @@ export function AppProvider({ children }) {
 
       // Balances strictly 0 for new user
       mainWalletBalance: 0,
+      incomeWalletBalance: 0,
       roiWalletBalance: 0,
       referralWalletBalance: 0,
 
@@ -921,6 +922,11 @@ export function AppProvider({ children }) {
                 status: res.user.status || prev.status,
                 role: res.user.role || prev.role,
                 mainWalletBalance: res.user.mainWalletBalance !== undefined ? res.user.mainWalletBalance : prev.mainWalletBalance,
+                incomeWalletBalance: res.user.incomeWalletBalance !== undefined
+                  ? res.user.incomeWalletBalance
+                  : (res.user.roiWalletBalance !== undefined || res.user.referralWalletBalance !== undefined)
+                    ? (Number(res.user.roiWalletBalance ?? prev.roiWalletBalance ?? 0) + Number(res.user.referralWalletBalance ?? prev.referralWalletBalance ?? 0))
+                    : (prev.incomeWalletBalance ?? ((prev.roiWalletBalance || 0) + (prev.referralWalletBalance || 0))),
                 roiWalletBalance: res.user.roiWalletBalance !== undefined ? res.user.roiWalletBalance : prev.roiWalletBalance,
                 referralWalletBalance: res.user.referralWalletBalance !== undefined ? res.user.referralWalletBalance : prev.referralWalletBalance,
                 // Preserve activation status once activated
@@ -987,6 +993,7 @@ export function AppProvider({ children }) {
               return {
                 ...prev,
                 mainWalletBalance: wRes.balances.main ?? wRes.balances.mainBalance ?? prev.mainWalletBalance,
+                incomeWalletBalance: wRes.balances.income ?? wRes.balances.incomeBalance ?? ((wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance ?? 0) + (wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance ?? 0)),
                 roiWalletBalance: wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance,
                 referralWalletBalance: wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance,
               };
@@ -1545,9 +1552,11 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    const isRoi = walletSource === 'roi';
-    const availableBalance = isRoi ? (user?.roiWalletBalance || 0) : (user?.mainWalletBalance || 0);
-    const walletLabel = isRoi ? 'ROI Wallet' : 'Main Deposit Wallet';
+    const isRoi = walletSource === 'income' || walletSource === 'roi';
+    const availableBalance = isRoi
+      ? (user?.incomeWalletBalance ?? user?.roiWalletBalance ?? 0)
+      : (user?.mainWalletBalance || 0);
+    const walletLabel = isRoi ? 'Income Wallet' : 'Main Deposit Wallet';
 
     if (availableBalance < investAmount) {
       showToast(`Insufficient balance in ${walletLabel}! Available: ₹${availableBalance.toLocaleString('en-IN')}`, 'error');
@@ -1576,6 +1585,7 @@ export function AppProvider({ children }) {
     setUser(prev => ({
       ...prev,
       mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : Math.max(0, (prev.mainWalletBalance || 0) - investAmount),
+      incomeWalletBalance: isRoi ? Math.max(0, (prev.incomeWalletBalance ?? prev.roiWalletBalance ?? 0) - investAmount) : (prev.incomeWalletBalance ?? 0),
       roiWalletBalance: isRoi ? Math.max(0, (prev.roiWalletBalance || 0) - investAmount) : (prev.roiWalletBalance || 0)
     }));
 
@@ -1663,8 +1673,16 @@ export function AppProvider({ children }) {
       return;
     }
 
-    const available = walletType === 'roi' ? user.roiWalletBalance : user.referralWalletBalance;
-    const walletLabel = walletType === 'roi' ? 'ROI Wallet' : 'Referral Wallet';
+    const available = walletType === 'income'
+      ? (user.incomeWalletBalance ?? ((user.roiWalletBalance || 0) + (user.referralWalletBalance || 0)))
+      : walletType === 'roi'
+        ? user.roiWalletBalance
+        : user.referralWalletBalance;
+    const walletLabel = walletType === 'income'
+      ? 'Income Wallet'
+      : walletType === 'roi'
+        ? 'ROI Wallet'
+        : 'Referral Wallet';
 
     if (amtNum > available) {
       showToast(`Requested amount exceeds available balance in ${walletLabel}! Available: ₹${available.toLocaleString('en-IN')}`, 'error');
@@ -1705,6 +1723,9 @@ export function AppProvider({ children }) {
     // Deduct from wallet
     setUser(prev => ({
       ...prev,
+      incomeWalletBalance: walletType === 'income'
+        ? Math.max(0, (prev.incomeWalletBalance ?? 0) - amount)
+        : prev.incomeWalletBalance,
       roiWalletBalance: walletType === 'roi' ? prev.roiWalletBalance - amount : prev.roiWalletBalance,
       referralWalletBalance: (walletType === 'ref' || walletType === 'referral') ? prev.referralWalletBalance - amount : prev.referralWalletBalance
     }));
@@ -1924,23 +1945,22 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    const cleanFrom = String(fromWallet || '').toLowerCase();
-    const source = (cleanFrom === 'ref' || cleanFrom.includes('ref')) ? 'referral' : 'roi';
-    const cleanTo = String(toWallet || 'main').toLowerCase();
-    const target = cleanTo.includes('roi') ? 'roi' : 'main';
+    const cleanFrom = String(fromWallet || 'income').toLowerCase();
+    const source = (cleanFrom === 'income' || cleanFrom === 'roi' || cleanFrom.includes('ref')) ? 'income' : 'income';
+    const target = 'main';
 
     if (source === target) {
       showToast('Source and destination wallets must be different.', 'error');
       return false;
     }
 
-    const available = source === 'roi'
-      ? Number(user?.roiWalletBalance || 0)
-      : Number(user?.referralWalletBalance || 0);
+    const available = Number(
+      user?.incomeWalletBalance ?? ((user?.roiWalletBalance || 0) + (user?.referralWalletBalance || 0))
+    );
 
     if (available < amtNum || available <= 0) {
       showToast(
-        `Insufficient ${source === 'roi' ? 'ROI' : 'Referral'} Wallet balance! Available: ₹${available.toLocaleString('en-IN')}`,
+        `Insufficient Income Wallet balance! Available: ₹${available.toLocaleString('en-IN')}`,
         'error'
       );
       return false;
@@ -1959,40 +1979,29 @@ export function AppProvider({ children }) {
         if (res && res.message) {
           showToast(res.message);
         } else {
-          showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to ${target === 'roi' ? 'ROI' : 'Main'} Wallet!`);
+          showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to Main Wallet!`);
         }
       } catch (err) {
         showToast(err.message || 'Transfer failed on server. Overdraft blocked.', 'error');
         return false;
       }
     } else {
-      showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to ${target === 'roi' ? 'ROI' : 'Main'} Wallet!`);
+      showToast(`Transferred ₹${amtNum.toLocaleString('en-IN')} to Main Wallet!`);
     }
 
     // Safely debit source and credit destination in state with non-negative guard
     setUser(prev => {
-      const curRoi = Number(prev?.roiWalletBalance || 0);
-      const curRef = Number(prev?.referralWalletBalance || 0);
+      const curIncome = Number(prev?.incomeWalletBalance ?? ((prev?.roiWalletBalance || 0) + (prev?.referralWalletBalance || 0)));
       const curMain = Number(prev?.mainWalletBalance || 0);
 
-      const newRoi = source === 'roi'
-        ? Math.max(0, curRoi - amtNum)
-        : target === 'roi'
-          ? curRoi + amtNum
-          : curRoi;
-
-      const newRef = source === 'referral'
-        ? Math.max(0, curRef - amtNum)
-        : curRef;
-
-      const newMain = target === 'main'
-        ? curMain + amtNum
-        : curMain;
+      const newIncome = Math.max(0, curIncome - amtNum);
+      const newMain = curMain + amtNum;
 
       return {
         ...prev,
-        roiWalletBalance: newRoi,
-        referralWalletBalance: newRef,
+        incomeWalletBalance: newIncome,
+        roiWalletBalance: newIncome,
+        referralWalletBalance: 0,
         mainWalletBalance: newMain
       };
     });
@@ -2001,8 +2010,8 @@ export function AppProvider({ children }) {
     const newTx = {
       id: `TX-TRF-${Date.now()}`,
       type: 'transfer',
-      title: `Transfer to ${target === 'roi' ? 'ROI' : 'Main'} Wallet`,
-      subtitle: `From ${source === 'roi' ? 'ROI' : 'Referral'} Wallet (0% Gas Fee)`,
+      title: 'Transfer to Main Wallet',
+      subtitle: 'From Income Wallet (0% Gas Fee)',
       amount: amtNum,
       amountFormatted: `+₹${amtNum.toLocaleString('en-IN')}`,
       status: 'completed',
@@ -2225,6 +2234,7 @@ export function AppProvider({ children }) {
             return {
               ...prev,
               mainWalletBalance: wRes.balances.main ?? wRes.balances.mainBalance ?? prev.mainWalletBalance,
+              incomeWalletBalance: wRes.balances.income ?? wRes.balances.incomeBalance ?? ((wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance ?? 0) + (wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance ?? 0)),
               roiWalletBalance: wRes.balances.roi ?? wRes.balances.roiBalance ?? prev.roiWalletBalance,
               referralWalletBalance: wRes.balances.referral ?? wRes.balances.referralBalance ?? prev.referralWalletBalance,
             };
@@ -2298,9 +2308,10 @@ export function AppProvider({ children }) {
           if (!prev) return prev;
           const isTargetUser = !targetReq.userId || prev.id === targetReq.userId || prev._id === targetReq.userId;
           if (isTargetUser) {
-            const isRoi = targetReq.walletSource === 'roi' || targetReq.method?.includes('ROI');
+            const isRoi = targetReq.walletSource === 'income' || targetReq.walletSource === 'roi' || targetReq.method?.includes('ROI') || targetReq.method?.includes('Income');
             return {
               ...prev,
+              incomeWalletBalance: isRoi ? (prev.incomeWalletBalance ?? prev.roiWalletBalance ?? 0) + Number(targetReq.amount || 0) : (prev.incomeWalletBalance ?? 0),
               roiWalletBalance: isRoi ? (prev.roiWalletBalance || 0) + Number(targetReq.amount || 0) : (prev.roiWalletBalance || 0),
               mainWalletBalance: isRoi ? (prev.mainWalletBalance || 0) : (prev.mainWalletBalance || 0) + Number(targetReq.amount || 0)
             };

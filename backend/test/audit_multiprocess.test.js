@@ -89,7 +89,7 @@ async function main() {
       runWorker(['approve_inv', String(pInv._id), String(adm._id)]),
       runWorker(['approve_inv', String(pInv._id), String(adm._id)])
     ]);
-    const w3 = await Wallet.findOne({ userId: up3._id, type: 'REFERRAL' });
+    const w3 = await Wallet.findOne({ userId: up3._id, type: 'INCOME' });
     console.log('MP Test 3 (Simultaneous approveInvestment across 2 OS processes):', { uplineBonusBalance: w3?.balance, workers: r3.map(x => x.out) });
 
     // Test 4: Simultaneous reversal + new credit across 2 OS processes

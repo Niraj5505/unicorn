@@ -108,7 +108,7 @@ async function runAuditTests() {
     // PHASE 5: INCOME WALLET, MAIN WALLET, TRANSACTION & REWARD HISTORY
     // =========================================================================
     const [refWalletA, mainWalletA, txnsA, rewardsA, auditsA] = await Promise.all([
-      Wallet.findOne({ userId: A._id, type: 'REFERRAL' }),
+      Wallet.findOne({ userId: A._id, type: 'INCOME' }),
       Wallet.findOne({ userId: A._id, type: 'MAIN' }),
       Transaction.find({ userId: A._id, type: 'rank_reward' }),
       Reward.find({ userId: A._id, type: 'rank_bonus' }),
@@ -122,7 +122,7 @@ async function runAuditTests() {
 
     // Duplicate prevention
     await evaluateAndAwardRewards(F, invF);
-    const refWalletA_dup = await Wallet.findOne({ userId: A._id, type: 'REFERRAL' });
+    const refWalletA_dup = await Wallet.findOne({ userId: A._id, type: 'INCOME' });
     record('Phase 5', 'Duplicate evaluation does not double-credit', refWalletA_dup?.balance === 16000, `balance=${refWalletA_dup?.balance}`);
 
     // =========================================================================
@@ -139,14 +139,14 @@ async function runAuditTests() {
     // +₹1 -> exact 2,50,000
     const bnd2 = await Investment.create({ userId: BND._id, packageId: 'starter', packageName: 'Custom', tier: 1, amount: 1, dailyRoiRate: 0.0045, dailyRoiAmount: 0, status: 'confirmed' });
     await evaluateAndAwardRewards(BND, bnd2);
-    const bndW2 = await Wallet.findOne({ userId: BND._id, type: 'REFERRAL' });
+    const bndW2 = await Wallet.findOne({ userId: BND._id, type: 'INCOME' });
     record('Phase 4', '₹2,50,000 (exact) awards ₹5,000', bndW2?.balance === 5000, `balance=${bndW2?.balance}`);
 
     // Test 1Cr tier (₹1,00,00,000) -> 3% pendingCalculationBase
     const bnd3 = await Investment.create({ userId: BND._id, packageId: 'crown', packageName: 'Crown', tier: 7, amount: 9750000, dailyRoiRate: 0.0045, dailyRoiAmount: 43875, status: 'confirmed' });
     await evaluateAndAwardRewards(BND, bnd3);
     const bndRewardsAll = await Reward.find({ userId: BND._id, type: 'rank_bonus' }).sort({ targetVolume: 1 });
-    const bndW3 = await Wallet.findOne({ userId: BND._id, type: 'REFERRAL' });
+    const bndW3 = await Wallet.findOne({ userId: BND._id, type: 'INCOME' });
     record('Phase 4', '₹1,00,00,000 unlocks all 6 milestones (₹1,81,000 cash + 3% pending)', bndRewardsAll.length === 6 && bndW3?.balance === 181000 && bndRewardsAll[5].bonusPercentage === 3, `milestones=${bndRewardsAll.length}, cash=${bndW3?.balance}, pct=${bndRewardsAll[5]?.bonusPercentage}`);
 
     // =========================================================================
@@ -176,7 +176,7 @@ async function runAuditTests() {
       evaluateAndAwardRewards(CONC_D1, ci1),
       evaluateAndAwardRewards(CONC_D2, ci2)
     ]);
-    const concW = await Wallet.findOne({ userId: CONC_U._id, type: 'REFERRAL' });
+    const concW = await Wallet.findOne({ userId: CONC_U._id, type: 'INCOME' });
     const concTxns = await Transaction.find({ userId: CONC_U._id, type: 'rank_reward' });
     record('Phase 6', 'Concurrent confirmations do not double-credit Income Wallet (expected ₹16,000)', concW?.balance === 16000 && concTxns.length === 2, `walletBalance=${concW?.balance}, txns=${concTxns.length}`);
 
@@ -195,7 +195,7 @@ async function runAuditTests() {
       ledgerService.credit({ userId: IDEM_U._id, walletType: 'referral', amount: 5000, type: 'rank_reward', description: 'Race 1', idempotencyKey: sameKey }),
       ledgerService.credit({ userId: IDEM_U._id, walletType: 'referral', amount: 5000, type: 'rank_reward', description: 'Race 2', idempotencyKey: sameKey })
     ]);
-    const idemW = await Wallet.findOne({ userId: IDEM_U._id, type: 'REFERRAL' });
+    const idemW = await Wallet.findOne({ userId: IDEM_U._id, type: 'INCOME' });
     const idemTxns = await Transaction.find({ userId: IDEM_U._id, idempotencyKey: sameKey });
     record('Phase 8', 'Simultaneous ledgerService.credit with same idempotencyKey credits once', idemW?.balance === 5000 && idemTxns.length === 1, `balance=${idemW?.balance}, txns=${idemTxns.length}`);
 
@@ -217,7 +217,7 @@ async function runAuditTests() {
       investmentController.approveInvestment(req2, res2, (e) => { err2 = e; })
     ]);
     const oneSucceeded = (res1.body?.success && !err1 && err2) || (res2.body?.success && !err2 && err1);
-    const apprW = await Wallet.findOne({ userId: APPR_U._id, type: 'REFERRAL' });
+    const apprW = await Wallet.findOne({ userId: APPR_U._id, type: 'INCOME' });
     record('Phase 8', 'Simultaneous approveInvestment allows only 1 approval & 1 bonus', Boolean(oneSucceeded) && apprW?.balance === 5000, `err1=${err1?.message || 'none'}, err2=${err2?.message || 'none'}, balance=${apprW?.balance}`);
 
     // 8.3 Duplicate Reward insertion blocked by unique compound index

@@ -114,7 +114,7 @@ async function runDailyRoiJob(options = {}) {
     // 1. Auditable ledger credit to ROI Wallet (subject to centralized 3X Income Cap)
     const roiCreditRes = await ledgerService.credit({
       userId: user._id,
-      walletType: 'roi',
+      walletType: 'income',
       amount: calculatedAmount,
       type: 'roi_credit',
       referenceId: String(inv._id),

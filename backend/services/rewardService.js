@@ -244,7 +244,7 @@ async function applyInvestmentToUplineMilestone(uplineUserId, investment, invest
           const rankTxType = `RANK_BONUS_${plan.planKey}`;
           const creditRes = await ledgerService.credit({
             userId: upline._id,
-            walletType: 'referral',
+            walletType: 'income',
             amount: bonusAmount,
             type: rankTxType,
             referenceId: String(investment._id),

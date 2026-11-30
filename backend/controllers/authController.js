@@ -15,21 +15,19 @@ function generateReferralCode(name) {
   return `${clean}${rand}`;
 }
 
-const { getAvailableBalance } = require('../services/ledgerService');
+const { getAvailableBalance, getOrCreateWallet } = require('../services/ledgerService');
 
 async function getUserBalances(userId) {
   try {
-    const wallets = await Wallet.find({ userId });
-    const mainWallet = wallets.find(w => w.type === 'MAIN' || w.type === 'main');
-    const roiWallet = wallets.find(w => w.type === 'ROI' || w.type === 'roi');
-    const referralWallet = wallets.find(w => w.type === 'REFERRAL' || w.type === 'referral');
+    const wallet = await getOrCreateWallet(userId);
     return {
-      mainWalletBalance: getAvailableBalance(mainWallet),
-      roiWalletBalance: getAvailableBalance(roiWallet),
-      referralWalletBalance: getAvailableBalance(referralWallet)
+      mainWalletBalance: wallet.mainBalance,
+      incomeWalletBalance: wallet.incomeBalance,
+      roiWalletBalance: wallet.incomeBalance,
+      referralWalletBalance: 0
     };
   } catch (e) {
-    return { mainWalletBalance: 0, roiWalletBalance: 0, referralWalletBalance: 0 };
+    return { mainWalletBalance: 0, incomeWalletBalance: 0, roiWalletBalance: 0, referralWalletBalance: 0 };
   }
 }
 
@@ -276,7 +274,7 @@ exports.register = async (req, res, next) => {
       lastLoginAt: new Date()
     });
 
-    // Create 3 isolated wallets atomically: MAIN, REFERRAL, ROI
+    // Create 2 isolated wallets atomically: MAIN and INCOME
     await Wallet.create([
       {
         userId: user._id,
@@ -291,22 +289,13 @@ exports.register = async (req, res, next) => {
       },
       {
         userId: user._id,
-        type: 'REFERRAL',
+        type: 'INCOME',
         balance: 0,
         balanceINR: 0,
         balanceUNC: 0,
         lockedBalance: 0,
         reservedWithdrawal: 0,
-        referralBalance: 0
-      },
-      {
-        userId: user._id,
-        type: 'ROI',
-        balance: 0,
-        balanceINR: 0,
-        balanceUNC: 0,
-        lockedBalance: 0,
-        reservedWithdrawal: 0
+        incomeBalance: 0
       }
     ]);
 
@@ -563,10 +552,10 @@ exports.verifyWalletSignature = async (req, res, next) => {
         lastLoginAt: new Date()
       });
 
-      // Initialize wallets
+      // Initialize 2 wallets: MAIN and INCOME
       await Wallet.create([
         { userId: user._id, type: 'MAIN', balanceINR: 0, balanceUNC: 100, lockedBalance: 0, mainBalance: 0, uncBalance: 100 },
-        { userId: user._id, type: 'REFERRAL', balanceINR: 0, balanceUNC: 0, lockedBalance: 0, referralBalance: 0 }
+        { userId: user._id, type: 'INCOME', balanceINR: 0, balanceUNC: 0, lockedBalance: 0, incomeBalance: 0 }
       ]);
     } else {
       user.web3Connected = true;

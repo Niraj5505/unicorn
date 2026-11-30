@@ -19,13 +19,15 @@ exports.getWalletBalances = async (req, res, next) => {
       success: true,
       balances: {
         main: wallet.mainBalance,
-        roi: wallet.roiBalance,
-        referral: wallet.referralBalance,
+        income: wallet.incomeBalance,
+        roi: wallet.incomeBalance,
+        referral: 0,
         unc: wallet.uncBalance,
         reserved: wallet.reservedWithdrawal,
         mainBalance: wallet.mainBalance,
-        roiBalance: wallet.roiBalance,
-        referralBalance: wallet.referralBalance,
+        incomeBalance: wallet.incomeBalance,
+        roiBalance: wallet.incomeBalance,
+        referralBalance: 0,
         uncBalance: wallet.uncBalance
       },
       wallets
@@ -115,15 +117,15 @@ exports.transferToMainWallet = async (req, res, next) => {
       return next(new ApiError(400, 'Please enter a valid transfer amount greater than 0.'));
     }
 
-    const rawFrom = String(fromWallet || sourceWallet || '').toLowerCase();
-    const source = rawFrom.includes('ref') ? 'referral' : rawFrom.includes('roi') ? 'roi' : '';
+    const rawFrom = String(fromWallet || sourceWallet || 'income').toLowerCase();
+    const isIncomeSource = rawFrom.includes('inc') || rawFrom.includes('ref') || rawFrom.includes('roi');
+    const source = isIncomeSource ? 'income' : '';
 
     if (!source) {
-      return next(new ApiError(400, 'Source wallet must be ROI or Referral wallet.'));
+      return next(new ApiError(400, 'Source wallet must be Income Wallet.'));
     }
 
-    const rawTo = String(toWallet || 'main').toLowerCase();
-    const target = rawTo.includes('roi') ? 'roi' : 'main';
+    const target = 'main';
 
     if (source === target) {
       return next(new ApiError(400, 'Source and destination wallets must be different.'));

@@ -27,8 +27,8 @@ export function DashboardPage() {
   const isWalletConnected = Boolean(user?.web3Connected || web3Connected);
   const currentWalletAddress = user?.web3Address || web3Address || '';
   const [showTransferModal, setShowTransferModal] = useState(false);
-  const [transferMode, setTransferMode] = useState('p2p'); // 'p2p' (Main -> User) | 'internal' (ROI/Ref -> Main)
-  const [transferFrom, setTransferFrom] = useState('roi');
+  const [transferMode, setTransferMode] = useState('p2p'); // 'p2p' (Main -> User) | 'internal' (Income -> Main)
+  const [transferFrom, setTransferFrom] = useState('income');
   const [transferAmount, setTransferAmount] = useState('');
   const [recipientId, setRecipientId] = useState('');
   const [recipientInfo, setRecipientInfo] = useState(null);
@@ -37,8 +37,7 @@ export function DashboardPage() {
   const [p2pLoading, setP2pLoading] = useState(false);
 
   const mainWalletBalance = user?.mainWalletBalance ?? 0;
-  const roiWalletBalance = user?.roiWalletBalance ?? 0;
-  const referralWalletBalance = user?.referralWalletBalance ?? 0;
+  const incomeWalletBalance = user?.incomeWalletBalance ?? ((user?.roiWalletBalance ?? 0) + (user?.referralWalletBalance ?? 0));
 
   const isP2pEligible = !(
     p2pLoading ||
@@ -49,7 +48,7 @@ export function DashboardPage() {
     Number(transferAmount) > mainWalletBalance
   );
 
-  const internalAvailableBalance = transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance;
+  const internalAvailableBalance = incomeWalletBalance;
   const isInternalEligible = !(
     internalAvailableBalance <= 0 ||
     Number(transferAmount) > internalAvailableBalance ||
@@ -271,12 +270,12 @@ export function DashboardPage() {
           <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: 'var(--text)' }}>Income</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '14px' }}>
-              {/* ROI Income Card */}
+              {/* Unified Income Wallet Card */}
               <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-text)' }}>
                     <Icon d={ICONS.invest} size={20} />
-                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>ROI income</span>
+                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>Income Wallet</span>
                   </div>
                   <span style={{
                     fontSize: '11px',
@@ -290,92 +289,28 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency(roiWalletBalance)}
+                  {formatCurrency(incomeWalletBalance)}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
-                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayRoiIncome)} (0.45%)
+                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayRoiIncome + todayReferralIncome)} (ROI +{formatCurrency(todayRoiIncome)} · Ref +{formatCurrency(todayReferralIncome)})
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                    Next Cycle: {(() => {
+                    Includes Daily ROI, Referral & Rank Bonuses · Next ROI Cycle: {(() => {
                       const d = new Date();
                       d.setDate(d.getDate() + 1);
-                      // Advance through weekends (Saturday/Sunday -> Monday)
                       if (d.getDay() === 6) d.setDate(d.getDate() + 2);
                       else if (d.getDay() === 0) d.setDate(d.getDate() + 1);
                       return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-                    })()} at 12:00 AM (Midnight) (Mon–Fri)
+                    })()} at 12:00 AM (Mon–Fri)
                   </span>
                 </div>
-                {roiWalletBalance > 0 && (
+                {incomeWalletBalance > 0 && (
                   <button
                     type="button"
                     onClick={() => {
                       setTransferMode('internal');
-                      setTransferFrom('roi');
-                      setTransferAmount('');
-                      setShowTransferModal(true);
-                    }}
-                    style={{
-                      alignSelf: 'flex-start',
-                      background: 'rgba(181, 92, 169, 0.12)',
-                      border: '1px solid rgba(181, 92, 169, 0.35)',
-                      borderRadius: '8px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: 'var(--accent-text)',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px'
-                    }}
-                  >
-                    <span>🔄</span> Convert to Main
-                  </button>
-                )}
-              </div>
-
-              {/* Referral Income Card */}
-              <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-text)' }}>
-                    <Icon d={ICONS.referral} size={20} />
-                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>Referral income</span>
-                  </div>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: 'var(--accent-text)',
-                    background: 'var(--icon-bg)',
-                    padding: '3px 8px',
-                    borderRadius: '6px'
-                  }}>
-                    {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </span>
-                </div>
-                <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency(referralWalletBalance)}
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
-                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayReferralIncome)}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {user?.totalDirects > 0 ? (
-                      <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>
-                        👥 {user.totalDirects} Direct Member{user.totalDirects > 1 ? 's' : ''} ·
-                      </span>
-                    ) : null}
-                    Level 1–25+ Multi-Level ROI Sharing
-                  </span>
-                </div>
-                {referralWalletBalance > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTransferMode('internal');
-                      setTransferFrom('ref');
+                      setTransferFrom('income');
                       setTransferAmount('');
                       setShowTransferModal(true);
                     }}
@@ -989,37 +924,26 @@ export function DashboardPage() {
             {transferMode === 'internal' && (
               <>
                 <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
-                  Transfer your earned ROI or Referral income directly to your Main Deposit wallet to reinvest in packages.
+                  Transfer your earned Income Wallet balance directly to your Main Deposit wallet to reinvest in packages.
                 </p>
 
                 {/* Wallet Selection */}
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button
                     type="button"
-                    onClick={() => setTransferFrom('roi')}
-                    className={`wal ${transferFrom === 'roi' ? 'on' : ''}`}
+                    onClick={() => setTransferFrom('income')}
+                    className="wal on"
                     style={{ padding: '14px', flex: 1 }}
                   >
-                    <span style={{ fontSize: '12px' }}>From ROI Wallet</span>
+                    <span style={{ fontSize: '12px' }}>From Income Wallet</span>
                     <span className="num" style={{ fontSize: '16px', fontWeight: 700 }}>
-                      {formatCurrency(roiWalletBalance)}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTransferFrom('ref')}
-                    className={`wal ${transferFrom === 'ref' ? 'on' : ''}`}
-                    style={{ padding: '14px', flex: 1 }}
-                  >
-                    <span style={{ fontSize: '12px' }}>From Referral Wallet</span>
-                    <span className="num" style={{ fontSize: '16px', fontWeight: 700 }}>
-                      {formatCurrency(referralWalletBalance)}
+                      {formatCurrency(incomeWalletBalance)}
                     </span>
                   </button>
                 </div>
 
                 {/* Zero Balance Alert */}
-                {((transferFrom === 'roi' && roiWalletBalance <= 0) || (transferFrom === 'ref' && referralWalletBalance <= 0)) && (
+                {incomeWalletBalance <= 0 && (
                   <div style={{
                     background: 'rgba(239, 68, 68, 0.1)',
                     border: '1px solid rgba(239, 68, 68, 0.35)',
@@ -1032,7 +956,7 @@ export function DashboardPage() {
                     gap: '8px'
                   }}>
                     <span>⚠️</span>
-                    <span>No funds available in {transferFrom === 'roi' ? 'ROI' : 'Referral'} Wallet (₹0). You cannot transfer funds until earnings are received.</span>
+                    <span>No funds available in Income Wallet (₹0). You cannot transfer funds until earnings are received.</span>
                   </div>
                 )}
 
@@ -1043,15 +967,15 @@ export function DashboardPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{
                           fontSize: '12px',
-                          color: (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) > 0 ? 'var(--pos)' : '#EF4444',
+                          color: incomeWalletBalance > 0 ? 'var(--pos)' : '#EF4444',
                           fontWeight: 600
                         }}>
-                          Available: {formatCurrency(transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance)}
+                          Available: {formatCurrency(incomeWalletBalance)}
                         </span>
-                        {(transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) > 0 && (
+                        {incomeWalletBalance > 0 && (
                           <button
                             type="button"
-                            onClick={() => setTransferAmount(String(transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance))}
+                            onClick={() => setTransferAmount(String(incomeWalletBalance))}
                             style={{
                               background: 'rgba(181,92,169,0.15)',
                               border: '1px solid rgba(181,92,169,0.35)',

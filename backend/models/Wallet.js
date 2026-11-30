@@ -7,10 +7,10 @@ const walletSchema = new mongoose.Schema({
     required: true,
     index: true
   },
-  // 3 Wallets per User: MAIN, REFERRAL, ROI
+  // 2 Wallets per User: MAIN, INCOME (legacy ROI/REFERRAL kept in enum for seamless migration)
   type: {
     type: String,
-    enum: ['MAIN', 'REFERRAL', 'ROI', 'main', 'referral', 'roi'],
+    enum: ['MAIN', 'INCOME', 'REFERRAL', 'ROI', 'main', 'income', 'referral', 'roi'],
     required: true
   },
   // Available ledger balance
@@ -41,6 +41,10 @@ const walletSchema = new mongoose.Schema({
     default: 0
   },
   mainBalance: {
+    type: Number,
+    default: 0
+  },
+  incomeBalance: {
     type: Number,
     default: 0
   },
