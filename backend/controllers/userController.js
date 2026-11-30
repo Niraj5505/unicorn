@@ -435,7 +435,18 @@ exports.getEarnings = async (req, res, next) => {
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
     const rankTx = await Transaction.aggregate([
-      { $match: { userId: req.user._id, type: { $in: ['rank_reward', 'RANK_REWARD'] } } },
+      {
+        $match: {
+          userId: req.user._id,
+          type: {
+            $in: [
+              'rank_reward', 'RANK_REWARD',
+              'RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B', 'RANK_BONUS_PLAN_C',
+              'RANK_BONUS_PLAN_D', 'RANK_BONUS_PLAN_E', 'RANK_BONUS_PLAN_F'
+            ]
+          }
+        }
+      },
       { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
 

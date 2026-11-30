@@ -825,11 +825,13 @@ export function AppProvider({ children }) {
             return;
           }
 
-          const normalizedType = rawType.includes('roi')
-            ? 'roi'
-            : rawType.includes('referral')
-              ? 'referral'
-              : rawType;
+          const normalizedType = rawType.includes('rank')
+            ? 'rank_bonus'
+            : rawType.includes('roi')
+              ? 'roi'
+              : rawType.includes('referral')
+                ? 'referral'
+                : rawType;
           const isDebit = t.amount < 0 || t.entryType === 'debit' || rawType.includes('invest') || rawType.includes('debit');
           const amtAbs = Math.abs(Number(t.amount || 0));
           backendTxns.push({

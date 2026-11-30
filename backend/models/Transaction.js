@@ -21,7 +21,8 @@ const transactionSchema = new mongoose.Schema({
     type: String,
     enum: [
       'deposit', 'withdrawal', 'invest', 'roi_credit', 'referral_bonus', 'rank_reward', 'transfer', 'refund',
-      'DEPOSIT', 'WITHDRAWAL', 'INVEST', 'ROI', 'REFERRAL', 'RANK_REWARD', 'TRANSFER', 'REFUND'
+      'DEPOSIT', 'WITHDRAWAL', 'INVEST', 'ROI', 'REFERRAL', 'RANK_REWARD', 'TRANSFER', 'REFUND',
+      'RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B', 'RANK_BONUS_PLAN_C', 'RANK_BONUS_PLAN_D', 'RANK_BONUS_PLAN_E', 'RANK_BONUS_PLAN_F'
     ],
     required: true,
     index: true

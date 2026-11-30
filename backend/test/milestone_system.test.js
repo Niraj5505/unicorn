@@ -96,20 +96,32 @@ async function runTests() {
     // 150k + 150k = 300k -> Plan A (250k) completes with ₹5,000 bonus, ₹50k excess carried into Cycle 2!
     record('7. Concurrent confirmations & excess carry (₹3L -> Plan A ₹5k + ₹50k excess in Cycle 2)', cu1W?.balance === 5000 && cu1After.milestoneCycle === 2 && cu1After.milestoneAccumulated === 50000, `balance=${cu1W?.balance}, acc=${cu1After.milestoneAccumulated}`);
 
-    // 8. Verify Income Wallet transactions & Admin Panel endpoints (getAllRankRewards + getUserRankTrace)
-    const txnsU1 = await Transaction.find({ userId: u1._id, type: 'rank_reward' });
+    // 8. Verify Income Wallet transactions (RANK_BONUS_PLAN_A & RANK_BONUS_PLAN_B), Main Wallet untouched, 3X cap & Admin Panel
+    const txnsU1 = await Transaction.find({ userId: u1._id, type: { $in: ['RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B'] } }).sort({ createdAt: 1 });
+    const mainWalletU1 = await Wallet.findOne({ userId: u1._id, type: 'MAIN' });
+    const extraWallets = await Wallet.countDocuments({ userId: u1._id, type: { $nin: ['MAIN', 'ROI', 'REFERRAL'] } });
+    const { getIncomeCapSummary } = require('../services/incomeCapService');
+    const capU1 = await getIncomeCapSummary(u1._id);
+
     const admListRes = mockRes();
     await adminController.getAllRankRewards({ query: { userId: String(u1._id), milestone: 'PLAN_B' }, user: adm }, admListRes, () => {});
     const traceRes = mockRes();
     await adminController.getUserRankTrace({ params: { id: String(u1._id) }, user: adm }, traceRes, () => {});
     record(
-      '8. Income Wallet txns & Admin Panel milestone records/filters/trace verified',
+      '8. RANK_BONUS_PLAN_A & RANK_BONUS_PLAN_B in Income Wallet, Main Wallet untouched, 3X cap & Admin Panel verified',
       txnsU1.length === 2 &&
+        txnsU1[0].type === 'RANK_BONUS_PLAN_A' &&
+        txnsU1[0].amount === 5000 &&
+        txnsU1[1].type === 'RANK_BONUS_PLAN_B' &&
+        txnsU1[1].amount === 11000 &&
+        (!mainWalletU1 || mainWalletU1.balance === 0) &&
+        extraWallets === 0 &&
+        capU1.breakdown.rankReward === 16000 &&
         admListRes.body?.rankRewards?.length === 1 &&
         admListRes.body.rankRewards[0].sourceInvestmentIds?.length === 2 &&
         Boolean(admListRes.body.rankRewards[0].bonusTransactionId) &&
         traceRes.body?.trace?.history?.length === 2,
-      `txns=${txnsU1.length}, filtered=${admListRes.body?.rankRewards?.length}`
+      `txns=${txnsU1.map(t => t.type).join(',')}, rankCap=${capU1.breakdown.rankReward}, extraWallets=${extraWallets}`
     );
 
     const passed = results.filter(r => r.passed).length;

@@ -456,8 +456,13 @@ exports.getAllRankRewards = async (req, res, next) => {
       .lean();
 
     const userIds = rankRewards.map(r => r.userId?._id || r.userId).filter(Boolean);
+    const rankTypes = [
+      'rank_reward', 'RANK_REWARD',
+      'RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B', 'RANK_BONUS_PLAN_C',
+      'RANK_BONUS_PLAN_D', 'RANK_BONUS_PLAN_E', 'RANK_BONUS_PLAN_F'
+    ];
     const rankTxns = userIds.length > 0
-      ? await Transaction.find({ userId: { $in: userIds }, type: 'rank_reward' }).lean()
+      ? await Transaction.find({ userId: { $in: userIds }, type: { $in: rankTypes } }).lean()
       : [];
 
     const txByKey = new Map();
@@ -570,7 +575,16 @@ exports.getUserRankTrace = async (req, res, next) => {
         .populate('bonusTransactionId', '_id amount balanceBefore balanceAfter createdAt')
         .sort({ cycleNumber: 1, targetVolume: 1 })
         .lean(),
-      Transaction.find({ userId: user._id, type: 'rank_reward' }).sort({ createdAt: -1 }).lean(),
+      Transaction.find({
+        userId: user._id,
+        type: {
+          $in: [
+            'rank_reward', 'RANK_REWARD',
+            'RANK_BONUS_PLAN_A', 'RANK_BONUS_PLAN_B', 'RANK_BONUS_PLAN_C',
+            'RANK_BONUS_PLAN_D', 'RANK_BONUS_PLAN_E', 'RANK_BONUS_PLAN_F'
+          ]
+        }
+      }).sort({ createdAt: -1 }).lean(),
       require('../services/incomeCapService').getIncomeCapSummary(user._id)
     ]);
 

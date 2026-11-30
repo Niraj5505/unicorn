@@ -48,7 +48,8 @@ export function TransactionsPage() {
     { id: 'deposit', label: 'Deposits' },
     { id: 'withdraw', label: 'Withdrawals' },
     { id: 'roi', label: 'ROI' },
-    { id: 'referral', label: 'Referral' }
+    { id: 'referral', label: 'Referral' },
+    { id: 'rank_bonus', label: 'Rank Bonus' }
   ];
 
   const filteredTxns = transactions.filter(t => {
@@ -61,7 +62,8 @@ export function TransactionsPage() {
     if (filter === 'withdraw') return tType.includes('withdraw') || tType.includes('payout');
     if (filter === 'deposit') return tType.includes('deposit');
     if (filter === 'roi') return tType.includes('roi');
-    if (filter === 'referral') return tType.includes('referral') || tType.includes('rank');
+    if (filter === 'referral') return tType.includes('referral');
+    if (filter === 'rank_bonus') return tType.includes('rank');
     return tType === filter;
   });
 

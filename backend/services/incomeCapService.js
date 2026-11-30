@@ -9,7 +9,13 @@ const ELIGIBLE_INCOME_TYPES = [
   'referral_bonus',
   'REFERRAL',
   'rank_reward',
-  'RANK_REWARD'
+  'RANK_REWARD',
+  'RANK_BONUS_PLAN_A',
+  'RANK_BONUS_PLAN_B',
+  'RANK_BONUS_PLAN_C',
+  'RANK_BONUS_PLAN_D',
+  'RANK_BONUS_PLAN_E',
+  'RANK_BONUS_PLAN_F'
 ];
 
 function roundCurrency(val) {
@@ -59,7 +65,7 @@ async function getIncomeCapSummary(userId, session = null) {
     const t = String(tx.type || '').toLowerCase();
     if (t === 'roi_credit' || t === 'roi') dailyRoi += amt;
     else if (t === 'referral_bonus' || t === 'referral') referralIncome += amt;
-    else if (t === 'rank_reward') rankReward += amt;
+    else if (t === 'rank_reward' || t.startsWith('rank_bonus')) rankReward += amt;
   }
 
   dailyRoi = roundCurrency(dailyRoi);
