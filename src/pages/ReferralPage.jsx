@@ -276,50 +276,6 @@ export function ReferralPage() {
             </button>
           )}
 
-          {/* Card 3: Referral & Level Income Structure */}
-          <section className="card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '15px', fontWeight: 600 }}>Referral &amp; Level Income</span>
-              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                Your Directs: <strong className="num" style={{ color: 'var(--text)' }}>{directReferralsCount}</strong>
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', fontSize: '13px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 1.2fr', padding: '8px 0', color: 'var(--muted)', fontSize: '12px', borderBottom: '1px solid var(--divider)' }}>
-                <span>Referral level</span>
-                <span>Rate</span>
-                <span style={{ textAlign: 'right' }}>Min directs</span>
-              </div>
-              {[
-                { label: 'Level 1', rate: '5%', minDirects: 2 },
-                { label: 'Levels 2–5', rate: '2%', minDirects: 4 },
-                { label: 'Levels 6–10', rate: '1%', minDirects: 7 },
-                { label: 'Levels 11–25', rate: '0.25%', minDirects: 12 },
-                { label: 'Level 26+', rate: '0.125%', minDirects: 15 }
-              ].map((row) => {
-                const unlocked = directReferralsCount >= row.minDirects;
-                return (
-                  <div
-                    key={row.label}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.2fr 0.8fr 1.2fr',
-                      padding: '9px 0',
-                      borderBottom: '1px solid var(--divider)',
-                      alignItems: 'center'
-                    }}
-                  >
-                    <span style={{ fontWeight: 500 }}>{row.label}</span>
-                    <span className="num" style={{ fontWeight: 600, color: 'var(--accent-text)' }}>{row.rate}</span>
-                    <span className="num" style={{ textAlign: 'right', color: unlocked ? 'var(--pos)' : 'var(--muted)', fontWeight: 500 }}>
-                      {row.minDirects} {unlocked ? '✓' : '🔒'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
         </div>
 
         {/* Right Column: My Team */}
