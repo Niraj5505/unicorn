@@ -266,16 +266,21 @@ export function DashboardPage() {
             </button>
           </div>
 
-          {/* Income Section */}
+          {/* Income Wallet Section */}
           <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: 'var(--text)' }}>Income</h2>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: 'var(--text)' }}>Income Wallet</h2>
+              <span className="num" style={{ fontSize: '15px', fontWeight: 600, color: 'var(--accent-text)' }}>
+                Balance: {formatCurrency(incomeWalletBalance)}
+              </span>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '14px' }}>
-              {/* Unified Income Wallet Card */}
+              {/* ROI Income Card */}
               <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-text)' }}>
                     <Icon d={ICONS.invest} size={20} />
-                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>Income Wallet</span>
+                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>ROI income</span>
                   </div>
                   <span style={{
                     fontSize: '11px',
@@ -289,20 +294,83 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency(incomeWalletBalance)}
+                  {formatCurrency(incomeCapSummary?.breakdown?.roi ?? 0)}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
-                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayRoiIncome + todayReferralIncome)} (ROI +{formatCurrency(todayRoiIncome)} · Ref +{formatCurrency(todayReferralIncome)})
+                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayRoiIncome)} (0.45%)
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                    Includes Daily ROI, Referral & Rank Bonuses · Next ROI Cycle: {(() => {
+                    Next Cycle: {(() => {
                       const d = new Date();
                       d.setDate(d.getDate() + 1);
                       if (d.getDay() === 6) d.setDate(d.getDate() + 2);
                       else if (d.getDay() === 0) d.setDate(d.getDate() + 1);
                       return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-                    })()} at 12:00 AM (Mon–Fri)
+                    })()} at 12:00 AM (Midnight) (Mon–Fri)
+                  </span>
+                </div>
+                {incomeWalletBalance > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTransferMode('internal');
+                      setTransferFrom('income');
+                      setTransferAmount('');
+                      setShowTransferModal(true);
+                    }}
+                    style={{
+                      alignSelf: 'flex-start',
+                      background: 'rgba(181, 92, 169, 0.12)',
+                      border: '1px solid rgba(181, 92, 169, 0.35)',
+                      borderRadius: '8px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: 'var(--accent-text)',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    <span>🔄</span> Convert to Main
+                  </button>
+                )}
+              </div>
+
+              {/* Referral Income Card */}
+              <div className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-text)' }}>
+                    <Icon d={ICONS.referral} size={20} />
+                    <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--muted)' }}>Referral income</span>
+                  </div>
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: 'var(--accent-text)',
+                    background: 'var(--icon-bg)',
+                    padding: '3px 8px',
+                    borderRadius: '6px'
+                  }}>
+                    {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
+                <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
+                  {formatCurrency((incomeCapSummary?.breakdown?.referral ?? 0) + (incomeCapSummary?.breakdown?.rankReward ?? 0))}
+                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
+                    Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}) +{formatCurrency(todayReferralIncome)}
+                  </span>
+                  <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {user?.totalDirects > 0 ? (
+                      <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>
+                        👥 {user.totalDirects} Direct Member{user.totalDirects > 1 ? 's' : ''} ·
+                      </span>
+                    ) : null}
+                    Level 1–25+ Multi-Level ROI Sharing
                   </span>
                 </div>
                 {incomeWalletBalance > 0 && (
