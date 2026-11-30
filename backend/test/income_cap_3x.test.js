@@ -8,7 +8,15 @@ const Transaction = require('../models/Transaction');
 const Reward = require('../models/Reward');
 const AuditLog = require('../models/AuditLog');
 const ledgerService = require('../services/ledgerService');
+const adminController = require('../controllers/adminController');
 const { getIncomeCapSummary } = require('../services/incomeCapService');
+
+function mockRes() {
+  const r = { statusCode: 200, body: null };
+  r.status = (c) => { r.statusCode = c; return r; };
+  r.json = (b) => { r.body = b; return r; };
+  return r;
+}
 
 const results = [];
 function record(name, passed, detail = '') {
@@ -117,6 +125,50 @@ async function runTests() {
     const sConc = await getIncomeCapSummary(concUser._id);
     record('8. Simultaneous ROI + Referral + Rank credits never exceed 3X (₹3,00,000)', sConc.totalIncomeReceived === 300000 && sConc.remainingIncome === 0 && sConc.incomeStatus === 'MAX_LIMIT_REACHED', `received=${sConc.totalIncomeReceived}, status=${sConc.incomeStatus}`);
 
+    // 11. Admin Income Status Resume Validation (below 80%, 80-99.99%, 100%, >100%, STOPPED, no audit on reject)
+    const admUser = await User.create({ name: 'Cap3X Admin', email: `${tag}_adm@test.local`, password: 'TestPassword123!', referralCode: `${tag}_ADM`, role: 'admin', status: 'active' });
+    const ovUser = await User.create({ name: 'Cap3X Override User', email: `${tag}_ov@test.local`, password: 'TestPassword123!', referralCode: `${tag}_OV`, status: 'active', activeInvestedAmount: 100000 });
+    userIds.push(admUser._id, ovUser._id);
+    await Investment.create({ userId: ovUser._id, packageId: 'basic', packageName: 'Basic', tier: 2, amount: 100000, dailyRoiRate: 0.0045, dailyRoiAmount: 450, status: 'confirmed' });
+
+    // 11a. STOPPED override works
+    const stopRes = mockRes();
+    let stopErr = null;
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'STOPPED', reason: 'Manual hold' }, user: admUser }, stopRes, (e) => { stopErr = e; });
+    record('11a. STOPPED override works correctly', !stopErr && stopRes.body?.incomeStatus === 'STOPPED');
+
+    // 11b. ACTIVE resume below 80% allowed -> ACTIVE
+    await ledgerService.credit({ userId: ovUser._id, walletType: 'roi', amount: 100000, type: 'roi_credit', description: 'Under 80%' }); // blocked while STOPPED!
+    const resBelow = mockRes();
+    let errBelow = null;
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'ACTIVE', reason: 'Resume under 80%' }, user: admUser }, resBelow, (e) => { errBelow = e; });
+    record('11b. ACTIVE resume below 80% allowed', !errBelow && resBelow.body?.incomeStatus === 'ACTIVE', `status=${resBelow.body?.incomeStatus}`);
+
+    // 11c. ACTIVE resume at 80-99.99% allowed -> NEAR_LIMIT
+    await ledgerService.credit({ userId: ovUser._id, walletType: 'roi', amount: 250000, type: 'roi_credit', description: '83.3%' });
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'STOPPED', reason: 'Hold at 83%' }, user: admUser }, mockRes(), () => {});
+    const resNear = mockRes();
+    let errNear = null;
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'ACTIVE', reason: 'Resume at 83%' }, user: admUser }, resNear, (e) => { errNear = e; });
+    record('11c. ACTIVE resume at 80-99.99% allowed and returns NEAR_LIMIT', !errNear && resNear.body?.incomeStatus === 'NEAR_LIMIT', `status=${resNear.body?.incomeStatus}`);
+
+    // 11d. ACTIVE resume at 100% rejected with 400 and NO audit event
+    await ledgerService.credit({ userId: ovUser._id, walletType: 'roi', amount: 50000, type: 'roi_credit', description: 'Reach 100%' });
+    const auditBefore100 = await AuditLog.countDocuments({ entityId: ovUser._id, action: 'MANUAL_INCOME_STATUS_OVERRIDE' });
+    const res100 = mockRes();
+    let err100 = null;
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'ACTIVE', reason: 'Try resume at 100%' }, user: admUser }, res100, (e) => { err100 = e; });
+    const auditAfter100 = await AuditLog.countDocuments({ entityId: ovUser._id, action: 'MANUAL_INCOME_STATUS_OVERRIDE' });
+    record('11d. ACTIVE resume at 100% rejected with HTTP 400 & no audit event', err100?.statusCode === 400 && err100?.message === 'Cannot resume income: user has already reached their 3X maximum income limit.' && auditAfter100 === auditBefore100, `err=${err100?.message}`);
+
+    // 11e. ACTIVE resume above 100% (e.g. historical > 3X) rejected with 400 & no audit event
+    await Transaction.create({ userId: ovUser._id, walletType: 'ROI', type: 'roi_credit', amount: 10000, entryType: 'credit', description: 'Historical >100%' });
+    const resOver = mockRes();
+    let errOver = null;
+    await adminController.updateUserIncomeStatus({ params: { id: String(ovUser._id) }, body: { incomeStatus: 'ACTIVE', reason: 'Try resume >100%' }, user: admUser }, resOver, (e) => { errOver = e; });
+    const auditAfterOver = await AuditLog.countDocuments({ entityId: ovUser._id, action: 'MANUAL_INCOME_STATUS_OVERRIDE' });
+    record('11e. ACTIVE resume above 100% rejected with HTTP 400 & no audit event', errOver?.statusCode === 400 && auditAfterOver === auditBefore100, `err=${errOver?.message}`);
+
     const passedCount = results.filter(r => r.passed).length;
     const failedCount = results.filter(r => !r.passed).length;
     console.log(`\nSUMMARY: Total=${results.length}, Passed=${passedCount}, Failed=${failedCount}`);
@@ -128,7 +180,7 @@ async function runTests() {
         Wallet.deleteMany({ userId: { $in: userIds } }),
         Reward.deleteMany({ userId: { $in: userIds } }),
         Transaction.deleteMany({ userId: { $in: userIds } }),
-        AuditLog.deleteMany({ $or: [{ 'details.userId': { $in: userIds } }, { performedBy: { $in: userIds } }] }),
+        AuditLog.deleteMany({ $or: [{ 'details.userId': { $in: userIds } }, { performedBy: { $in: userIds } }, { entityId: { $in: userIds } }] }),
         User.deleteMany({ _id: { $in: userIds } })
       ]);
     }

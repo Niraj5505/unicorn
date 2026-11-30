@@ -622,16 +622,32 @@ exports.updateUserIncomeStatus = async (req, res, next) => {
     const user = await User.findById(req.params.id);
     if (!user) return next(new ApiError(404, 'User not found.'));
 
+    const { getIncomeCapSummary, syncUserIncomeStatus } = require('../services/incomeCapService');
     const previousStatus = user.incomeStatus || 'ACTIVE';
-    user.incomeStatus = incomeStatus;
-    user.incomeStoppedAt = incomeStatus === 'STOPPED' ? new Date() : null;
-    user.incomeStopReason = incomeStatus === 'STOPPED' ? String(reason || 'Stopped by administrator').trim() : null;
-    await user.save();
+    let finalStatus = incomeStatus;
 
-    let finalSummary = null;
     if (incomeStatus === 'ACTIVE') {
-      const { syncUserIncomeStatus } = require('../services/incomeCapService');
-      finalSummary = await syncUserIncomeStatus(user._id);
+      const capSummary = await getIncomeCapSummary(user._id);
+      if (
+        capSummary.maxIncomeLimit <= 0 ||
+        capSummary.remainingIncome <= 0 ||
+        capSummary.totalIncomeReceived >= capSummary.maxIncomeLimit
+      ) {
+        return next(new ApiError(400, 'Cannot resume income: user has already reached their 3X maximum income limit.'));
+      }
+
+      user.incomeStatus = 'ACTIVE';
+      user.incomeStoppedAt = null;
+      user.incomeStopReason = null;
+      await user.save();
+
+      const synced = await syncUserIncomeStatus(user._id);
+      finalStatus = synced.incomeStatus;
+    } else {
+      user.incomeStatus = 'STOPPED';
+      user.incomeStoppedAt = new Date();
+      user.incomeStopReason = String(reason || 'Stopped by administrator').trim();
+      await user.save();
     }
 
     await AuditLog.create({
@@ -641,7 +657,7 @@ exports.updateUserIncomeStatus = async (req, res, next) => {
       entityId: user._id,
       details: {
         previousStatus,
-        newStatus: finalSummary ? finalSummary.incomeStatus : incomeStatus,
+        newStatus: finalStatus,
         reason: reason || null,
         timestamp: new Date()
       }
@@ -649,8 +665,8 @@ exports.updateUserIncomeStatus = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Income status updated to ${finalSummary ? finalSummary.incomeStatus : incomeStatus}.`,
-      incomeStatus: finalSummary ? finalSummary.incomeStatus : incomeStatus
+      message: `Income status updated to ${finalStatus}.`,
+      incomeStatus: finalStatus
     });
   } catch (error) {
     next(error);

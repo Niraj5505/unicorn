@@ -167,6 +167,7 @@ async function runAuditTests() {
     const CONC_D1 = await createTestUser(tag, 'CONC_D1', CONC_U);
     const CONC_D2 = await createTestUser(tag, 'CONC_D2', CONC_U);
     userIds.push(CONC_U._id, CONC_D1._id, CONC_D2._id);
+    await Investment.create({ userId: CONC_U._id, packageId: 'starter', packageName: 'Starter', tier: 1, amount: 10000, dailyRoiRate: 0.0045, dailyRoiAmount: 45, status: 'confirmed' });
 
     const ci1 = await Investment.create({ userId: CONC_D1._id, packageId: 'pro', packageName: 'Pro', tier: 3, amount: 250000, dailyRoiRate: 0.0045, dailyRoiAmount: 1125, status: 'confirmed' });
     const ci2 = await Investment.create({ userId: CONC_D2._id, packageId: 'pro', packageName: 'Pro', tier: 3, amount: 250000, dailyRoiRate: 0.0045, dailyRoiAmount: 1125, status: 'confirmed' });
@@ -188,6 +189,7 @@ async function runAuditTests() {
     // 8.1 Two simultaneous wallet credits with same idempotencyKey
     const IDEM_U = await createTestUser(tag, 'IDEM_U');
     userIds.push(IDEM_U._id);
+    await Investment.create({ userId: IDEM_U._id, packageId: 'starter', packageName: 'Starter', tier: 1, amount: 10000, dailyRoiRate: 0.0045, dailyRoiAmount: 45, status: 'confirmed' });
     const sameKey = `idem_race_${tag}`;
     await Promise.allSettled([
       ledgerService.credit({ userId: IDEM_U._id, walletType: 'referral', amount: 5000, type: 'rank_reward', description: 'Race 1', idempotencyKey: sameKey }),
@@ -202,6 +204,7 @@ async function runAuditTests() {
     const APPR_U = await createTestUser(tag, 'APPR_U');
     const APPR_D = await createTestUser(tag, 'APPR_D', APPR_U);
     userIds.push(ADM._id, APPR_U._id, APPR_D._id);
+    await Investment.create({ userId: APPR_U._id, packageId: 'starter', packageName: 'Starter', tier: 1, amount: 10000, dailyRoiRate: 0.0045, dailyRoiAmount: 45, status: 'confirmed' });
     const pendingInv = await Investment.create({ userId: APPR_D._id, packageId: 'pro', packageName: 'Pro Trader', tier: 3, amount: 250000, dailyRoiRate: 0.0045, dailyRoiAmount: 1125, status: 'pending' });
     const req1 = { params: { id: String(pendingInv._id) }, body: {}, user: ADM };
     const req2 = { params: { id: String(pendingInv._id) }, body: {}, user: ADM };
