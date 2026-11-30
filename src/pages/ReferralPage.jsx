@@ -437,7 +437,7 @@ export function ReferralPage() {
         const totalBiz = rankSummary?.totalBusiness ?? (personalBiz + networkBiz);
         const milestoneCycle = rankSummary?.milestoneCycle ?? 1;
         const cycleAccumulated = rankSummary?.cycleAccumulated ?? 0;
-        const activePlanName = rankSummary?.activePlan?.rankName || rankSummary?.nextRankName || 'Plan A · Bronze Leader';
+        const activePlanName = rankSummary?.activePlan?.rankName || rankSummary?.nextRankName || 'Bronze Leader';
         const currentRank = rankSummary?.lastAchievedMilestone || rankSummary?.currentRank || user?.rank || 'Starter UC Fincorp';
         const nextTarget = rankSummary?.nextRankTarget ?? 250000;
         const remainingBiz = rankSummary?.remainingBusiness ?? (nextTarget ? Math.max(0, nextTarget - cycleAccumulated) : 0);

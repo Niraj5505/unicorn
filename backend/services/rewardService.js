@@ -7,17 +7,17 @@ const MilestoneEvent = require('../models/MilestoneEvent');
 const ledgerService = require('./ledgerService');
 
 const MILESTONE_PLANS = [
-  { cycle: 1, planKey: 'PLAN_A', target: 250000, bonus: 5000, rankName: 'Plan A · Bronze Leader', label: '₹2,50,000', bonusLabel: '₹5,000' },
-  { cycle: 2, planKey: 'PLAN_B', target: 500000, bonus: 11000, rankName: 'Plan B · Silver Star', label: '₹5,00,000', bonusLabel: '₹11,000' },
-  { cycle: 3, planKey: 'PLAN_C', target: 1000000, bonus: 20000, rankName: 'Plan C · Gold Executive', label: '₹10,00,000', bonusLabel: '₹20,000' },
-  { cycle: 4, planKey: 'PLAN_D', target: 2500000, bonus: 45000, rankName: 'Plan D · Diamond Director', label: '₹25,00,000', bonusLabel: '₹45,000' },
-  { cycle: 5, planKey: 'PLAN_E', target: 5000000, bonus: 100000, rankName: 'Plan E · Crown Ambassador', label: '₹50,00,000', bonusLabel: '₹1,00,000' },
+  { cycle: 1, planKey: 'PLAN_A', target: 250000, bonus: 5000, rankName: 'Bronze Leader', label: '₹2,50,000', bonusLabel: '₹5,000' },
+  { cycle: 2, planKey: 'PLAN_B', target: 500000, bonus: 11000, rankName: 'Silver Star', label: '₹5,00,000', bonusLabel: '₹11,000' },
+  { cycle: 3, planKey: 'PLAN_C', target: 1000000, bonus: 20000, rankName: 'Gold Executive', label: '₹10,00,000', bonusLabel: '₹20,000' },
+  { cycle: 4, planKey: 'PLAN_D', target: 2500000, bonus: 45000, rankName: 'Diamond Director', label: '₹25,00,000', bonusLabel: '₹45,000' },
+  { cycle: 5, planKey: 'PLAN_E', target: 5000000, bonus: 100000, rankName: 'Crown Ambassador', label: '₹50,00,000', bonusLabel: '₹1,00,000' },
   {
     cycle: 6,
     planKey: 'PLAN_F',
     target: 10000000,
     bonus: 0,
-    rankName: 'Plan F · Royal Legend',
+    rankName: 'Royal Legend',
     label: '₹1,00,00,000',
     bonusLabel: '3% (calculation base to confirm)',
     pendingCalculationBase: true
@@ -198,8 +198,25 @@ async function applyInvestmentToUplineMilestone(uplineUserId, investment, invest
         return;
       }
 
+      const priorRewards = await Reward.find({
+        userId: upline._id,
+        type: 'rank_bonus'
+      }).select('cycleNumber targetVolume rankName').session(session).lean();
+      const completedTargets = new Set(priorRewards.map(r => Number(r.targetVolume || 0)).filter(Boolean));
+      const completedCycles = new Set(priorRewards.map(r => Number(r.cycleNumber || 0)).filter(Boolean));
+
       let cycleNumber = Math.max(1, Number(upline.milestoneCycle || 1));
       let plan = getMilestonePlanForCycle(cycleNumber);
+
+      // Ensure legacy or already-achieved milestones are never awarded a second time
+      while (
+        plan &&
+        cycleNumber <= MILESTONE_PLANS.length &&
+        (completedTargets.has(plan.target) || completedCycles.has(cycleNumber))
+      ) {
+        cycleNumber += 1;
+        plan = getMilestonePlanForCycle(cycleNumber);
+      }
 
       const existingEvent = await MilestoneEvent.findOne({
         userId: upline._id,
