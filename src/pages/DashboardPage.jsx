@@ -95,10 +95,10 @@ export function DashboardPage() {
       showToast('Enter a valid transfer amount greater than ₹0.', 'error');
       return;
     }
-    const currentSource = (transferFrom === 'ref' || transferFrom === 'referral') ? 'referral' : 'roi';
-    const available = currentSource === 'roi' ? roiWalletBalance : referralWalletBalance;
+    const currentSource = 'income';
+    const available = incomeWalletBalance;
     if (amt > available || available <= 0) {
-      showToast(`Insufficient funds in ${currentSource === 'roi' ? 'ROI' : 'Referral'} Wallet. Available: ${formatCurrency(available)}`, 'error');
+      showToast(`Insufficient funds in Income Wallet. Available: ${formatCurrency(available)}`, 'error');
       return;
     }
     const success = await transferFunds(currentSource, 'main', amt);
@@ -449,7 +449,7 @@ export function DashboardPage() {
               { rank: 2, name: 'Kabir Nair', initials: 'KN', tier: 'Diamond Whale · Tier 6', totalEarned: 1240000, dailyYieldVal: 11250 },
               { rank: 3, name: 'Aarav Sharma', initials: 'AS', tier: 'Elite Portfolio · Tier 5', totalEarned: 780000, dailyYieldVal: 4500 },
               { rank: 4, name: 'Meera Iyer', initials: 'MI', tier: 'Premium Wealth · Tier 4', totalEarned: 510000, dailyYieldVal: 2250 },
-              { rank: 5, name: user?.name || 'Top Investor', initials: user?.initials || 'TI', tier: formatRank(user?.activePackage?.name || 'Gold UC Fincorp · Pro Trader'), totalEarned: (Number(user?.roiWalletBalance || 0)) + (Number(user?.referralWalletBalance || 0)) + 250000, dailyYieldVal: 2250, isUser: true },
+              { rank: 5, name: user?.name || 'Top Investor', initials: user?.initials || 'TI', tier: formatRank(user?.activePackage?.name || 'Gold UC Fincorp · Pro Trader'), totalEarned: Number(user?.incomeWalletBalance ?? ((user?.roiWalletBalance || 0) + (user?.referralWalletBalance || 0))) + 250000, dailyYieldVal: 2250, isUser: true },
               { rank: 6, name: 'Rohan Mehta', initials: 'RM', tier: 'Apex Growth · Tier 4', totalEarned: 445000, dailyYieldVal: 1800 },
               { rank: 7, name: 'Ananya Sen', initials: 'AS', tier: 'Alpha Venture · Tier 3', totalEarned: 390000, dailyYieldVal: 1500 },
               { rank: 8, name: 'Devendra Rao', initials: 'DR', tier: 'Capital Club · Tier 3', totalEarned: 320000, dailyYieldVal: 1350 },
@@ -1009,7 +1009,7 @@ export function DashboardPage() {
                         placeholder="Enter amount"
                         className="num"
                         min="1"
-                        max={transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance}
+                        max={incomeWalletBalance}
                         required
                         style={{
                           width: '100%',
@@ -1024,9 +1024,9 @@ export function DashboardPage() {
                     </div>
 
                     {/* Overdraft Warning */}
-                    {Number(transferAmount) > (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) && (transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance) > 0 && (
+                    {Number(transferAmount) > incomeWalletBalance && incomeWalletBalance > 0 && (
                       <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: 500 }}>
-                        Transfer amount exceeds available balance ({formatCurrency(transferFrom === 'roi' ? roiWalletBalance : referralWalletBalance)})
+                        Transfer amount exceeds available balance ({formatCurrency(incomeWalletBalance)})
                       </span>
                     )}
                   </div>

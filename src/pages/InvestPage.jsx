@@ -26,7 +26,9 @@ export function InvestPage() {
   const currentModalAmount = modalAmount || activeAmount;
   const { dailyRoi, monthlyRoi } = calculateRoi(currentModalAmount);
 
-  const selectedWalletBalance = investWallet === 'roi' ? (user?.roiWalletBalance || 0) : (user?.mainWalletBalance || 0);
+  const selectedWalletBalance = (investWallet === 'roi' || investWallet === 'income')
+    ? (user?.incomeWalletBalance ?? user?.roiWalletBalance ?? 0)
+    : (user?.mainWalletBalance || 0);
   const remainingBalance = selectedWalletBalance - currentModalAmount;
   const canAffordSelectedWallet = selectedWalletBalance >= currentModalAmount;
 
@@ -61,7 +63,7 @@ export function InvestPage() {
           const currentAmount = Number(userVal) || 0;
           const isAboveMin = currentAmount >= pkgMin;
           const mainBal = user?.mainWalletBalance || 0;
-          const roiBal = user?.roiWalletBalance || 0;
+          const roiBal = user?.incomeWalletBalance ?? user?.roiWalletBalance ?? 0;
           const pkgCanAfford = (mainBal >= currentAmount || roiBal >= currentAmount) && isAboveMin;
           const calcAmount = currentAmount > 0 ? currentAmount : pkgMin;
           const { dailyRoi: pkgDailyRoi, monthlyRoi: pkgMonthlyRoi } = calculateRoi(calcAmount);
