@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Investment = require('../models/Investment');
 const ReferralIncome = require('../models/ReferralIncome');
+const PlatformSettings = require('../models/PlatformSettings');
 const ledgerService = require('./ledgerService');
 
 const ACTIVE_INVESTMENT_STATUSES = ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'];
@@ -80,10 +81,20 @@ function calculateCommissionPaise(dailyRoiAmount, rule) {
 /**
  * Returns applicable commission rate and eligibility rule for a given level
  */
-function getTierRuleForLevel(level) {
+function getTierRuleForLevel(level, customTiers = null) {
   const lvl = Number(level);
   if (!lvl || lvl < 1) return null;
-  for (const t of REFERRAL_CONFIG.tiers) {
+  const tiers = (Array.isArray(customTiers) && customTiers.length > 0)
+    ? customTiers.map(t => ({
+        level: t.level,
+        levelRange: t.levelRange || (t.startLevel ? [t.startLevel, t.endLevel ?? null] : null),
+        rate: Number(t.rate),
+        ratePpm: t.ratePpm || Math.round(Number(t.rate) * 1_000_000),
+        minDirects: Number(t.minDirects || 0),
+        label: t.label || t.description || ''
+      }))
+    : REFERRAL_CONFIG.tiers;
+  for (const t of tiers) {
     if (t.level === lvl) return t;
     if (t.levelRange) {
       const [start, end] = t.levelRange;
@@ -137,6 +148,16 @@ async function isUserReferralEligible(upline) {
 async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cycleDate = null) {
   if (!downlineUser?.referredBy || dailyRoiAmount <= 0) return [];
 
+  let configuredTiers = null;
+  try {
+    const settings = await PlatformSettings.findOne({ isCurrent: true }).select('referralLevelConfig').lean();
+    if (settings?.referralLevelConfig?.length > 0) {
+      configuredTiers = settings.referralLevelConfig;
+    }
+  } catch (e) {
+    // Fallback to REFERRAL_CONFIG.tiers
+  }
+
   const distributed = [];
   const visitedUserIds = new Set([String(downlineUser._id)]);
   let currentSponsorCode = downlineUser.referredBy;
@@ -150,7 +171,7 @@ async function distributeRoiOnRoi(downlineUser, dailyRoiAmount, investmentId, cy
     if (visitedUserIds.has(uplineIdStr)) break; // Prevent cycles
     visitedUserIds.add(uplineIdStr);
 
-    const rule = getTierRuleForLevel(level);
+    const rule = getTierRuleForLevel(level, configuredTiers);
     if (rule && (await isUserReferralEligible(upline))) {
       const directsCount = await getDirectsCount(upline.referralCode);
 

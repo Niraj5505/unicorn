@@ -12,9 +12,10 @@ const { distributeRoiOnRoi } = require('../services/referralService');
  * Saturday: No ROI
  * Sunday: No ROI
  */
-function calculateDailyRoi(principal) {
+function calculateDailyRoi(principal, dailyRate = 0.0045) {
   const base = Math.round(Number(principal) || 0);
-  return Math.floor((base * 45) / 10000);
+  const rateBps = Math.round(Number(dailyRate || 0.0045) * 10000);
+  return Math.floor((base * rateBps) / 10000);
 }
 
 function calculateMonthlyRoi(principal, earningDays = 22) {
@@ -36,8 +37,18 @@ async function runDailyRoiJob(options = {}) {
 
   console.log(`[ROI Job] Running daily ROI cycle for ${today.toISOString().split('T')[0]} (Day ${dayOfWeek})...`);
 
-  // 1. Strict Weekend Pause Rule (No ROI on Saturday or Sunday)
-  if (isWeekend && !options.forceRun) {
+  // 1. Load Centralized PlatformSettings
+  let settings = null;
+  try {
+    settings = await PlatformSettings.findOne({ isCurrent: true }).lean();
+  } catch (e) {
+    // PlatformSettings fallback
+  }
+
+  const weekendPauseEnabled = settings?.weekendPauseEnabled !== false;
+
+  // 2. Strict Weekend Pause Rule (No ROI on Saturday or Sunday)
+  if (isWeekend && weekendPauseEnabled && !options.forceRun) {
     const dayName = dayOfWeek === 0 ? 'Sunday' : 'Saturday';
     console.log(`[ROI Job] Weekend pause active: ${dayName} - No ROI generated. Trading resumes Monday.`);
     return {
@@ -48,16 +59,9 @@ async function runDailyRoiJob(options = {}) {
     };
   }
 
-  // 2. Configurable Public Holidays Check
+  // 3. Configurable Public Holidays Check
   const dateStr = today.toISOString().split('T')[0];
   const envHolidays = (process.env.PUBLIC_HOLIDAYS || '').split(',').map(s => s.trim()).filter(Boolean);
-  
-  let settings = null;
-  try {
-    settings = await PlatformSettings.findOne({ isCurrent: true }).lean();
-  } catch (e) {
-    // PlatformSettings fallback
-  }
 
   const configuredHolidays = (settings && Array.isArray(settings.publicHolidays))
     ? settings.publicHolidays
@@ -73,9 +77,9 @@ async function runDailyRoiJob(options = {}) {
     };
   }
 
-  // 3. Find all confirmed active and eligible investments
+  // 4. Find all confirmed active and eligible investments
   const activeInvestments = await Investment.find({
-    status: { $in: ['confirmed', 'ACTIVE', 'confirmed'] },
+    status: { $in: ['confirmed', 'ACTIVE', 'CONFIRMED', 'active'] },
     eligibilityStatus: { $ne: 'PAUSED' }
   });
 
@@ -84,6 +88,15 @@ async function runDailyRoiJob(options = {}) {
   const processedInvestments = [];
 
   for (const inv of activeInvestments) {
+    // Respect configured investment startDate
+    if (inv.startDate) {
+      const start = new Date(inv.startDate);
+      start.setHours(0, 0, 0, 0);
+      if (start.getTime() > today.getTime() && !options.forceRun) {
+        continue;
+      }
+    }
+
     // Eligibility & Duration validation
     const maxDuration = inv.durationDays || (settings ? settings.roiDurationDays : null);
     if (maxDuration && inv.daysCredited >= maxDuration) {
@@ -105,9 +118,10 @@ async function runDailyRoiJob(options = {}) {
     const user = await User.findById(inv.userId);
     if (!user || user.status !== 'active') continue;
 
-    // Daily ROI = Eligible Investment Principal * 0.0045 (Simple ROI, not compounding)
+    // Daily ROI = Eligible Investment Principal * configured dailyRoiRate (default 0.45%, Simple ROI)
+    const dailyRate = settings?.dailyRoiRate ?? inv.dailyRoiRate ?? 0.0045;
     const calculationBase = Math.round(Number(inv.amount));
-    const calculatedAmount = calculateDailyRoi(calculationBase);
+    const calculatedAmount = calculateDailyRoi(calculationBase, dailyRate);
 
     if (calculatedAmount <= 0) continue;
 
