@@ -27,6 +27,7 @@ export function DashboardPage() {
   const isWalletConnected = Boolean(user?.web3Connected || web3Connected);
   const currentWalletAddress = user?.web3Address || web3Address || '';
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showIncomeModal, setShowIncomeModal] = useState(false);
   const [transferMode, setTransferMode] = useState('p2p'); // 'p2p' (Main -> User) | 'internal' (Income -> Main)
   const [transferFrom, setTransferFrom] = useState('income');
   const [transferAmount, setTransferAmount] = useState('');
@@ -270,9 +271,24 @@ export function DashboardPage() {
           <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
               <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: 'var(--text)' }}>Income Wallet</h2>
-              <span className="num" style={{ fontSize: '15px', fontWeight: 600, color: 'var(--accent-text)' }}>
-                Balance: {formatCurrency(incomeWalletBalance)}
-              </span>
+              <button
+                type="button"
+                onClick={() => setShowIncomeModal(true)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  color: 'var(--accent-text)',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                See more →
+              </button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '14px' }}>
               {/* ROI Income Card */}
@@ -403,66 +419,6 @@ export function DashboardPage() {
               </div>
             </div>
           </section>
-
-          {/* 3X Maximum Income Cap Card */}
-          {(() => {
-            const totalInv = incomeCapSummary?.totalInvestment ?? Number(user?.activeInvestedAmount || 0);
-            const maxLimit = incomeCapSummary?.maxIncomeLimit ?? (totalInv * 3);
-            const received = incomeCapSummary?.totalIncomeReceived ?? 0;
-            const remaining = incomeCapSummary?.remainingIncome ?? Math.max(0, maxLimit - received);
-            const pct = incomeCapSummary?.progressPercent ?? (maxLimit > 0 ? Math.min(100, Math.round((received / maxLimit) * 10000) / 100) : 0);
-            const status = incomeCapSummary?.incomeStatus || user?.incomeStatus || 'ACTIVE';
-            const statusColors = {
-              ACTIVE: { bg: 'rgba(94, 224, 168, 0.12)', color: 'var(--pos)' },
-              NEAR_LIMIT: { bg: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' },
-              MAX_LIMIT_REACHED: { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' },
-              STOPPED: { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }
-            };
-            const badge = statusColors[status] || statusColors.ACTIVE;
-
-            return (
-              <section className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>3X Maximum Income Cap</h3>
-                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>All eligible ROI, Referral &amp; Rank earnings</span>
-                  </div>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '4px 10px', borderRadius: '999px', background: badge.bg, color: badge.color }}>
-                    {status}
-                  </span>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
-                  <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface2)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Total Investment</div>
-                    <div className="num" style={{ fontSize: '15px', fontWeight: 700 }}>{formatCurrency(totalInv)}</div>
-                  </div>
-                  <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface2)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Maximum Income (3X)</div>
-                    <div className="num" style={{ fontSize: '15px', fontWeight: 700 }}>{formatCurrency(maxLimit)}</div>
-                  </div>
-                  <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface2)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Total Income Received</div>
-                    <div className="num" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--pos)' }}>{formatCurrency(received)}</div>
-                  </div>
-                  <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface2)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Remaining Eligible</div>
-                    <div className="num" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-text)' }}>{formatCurrency(remaining)}</div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--muted)' }}>
-                    <span>Cap Progress</span>
-                    <span className="num">{pct}%</span>
-                  </div>
-                  <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${pct}%`, background: 'var(--grad)', borderRadius: '999px', transition: 'width 0.3s ease' }} />
-                  </div>
-                </div>
-              </section>
-            );
-          })()}
 
         </div>
 
@@ -1125,6 +1081,122 @@ export function DashboardPage() {
                 </form>
               </>
             )}
+          </div>
+        </div>
+      )}
+      {showIncomeModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(10, 6, 15, 0.72)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999,
+            padding: '16px'
+          }}
+          onClick={() => setShowIncomeModal(false)}
+        >
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '440px',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '18px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700 }}>Income Wallet Breakdown</h3>
+                <span style={{ fontSize: '12px', color: 'var(--muted)' }}>All earned income categories</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIncomeModal(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--muted)',
+                  fontSize: '20px',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Available Income Wallet Balance</span>
+              <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-text)' }}>
+                {formatCurrency(incomeWalletBalance)}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>ROI Income</div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Daily 0.45% package returns</div>
+                </div>
+                <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
+                  {formatCurrency(incomeCapSummary?.breakdown?.roi ?? 0)}
+                </span>
+              </div>
+
+              <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>Referral Income</div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Direct &amp; multi-level team earnings</div>
+                </div>
+                <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
+                  {formatCurrency(incomeCapSummary?.breakdown?.referral ?? 0)}
+                </span>
+              </div>
+
+              <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>Bonus</div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Rank milestones &amp; other bonuses</div>
+                </div>
+                <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
+                  {formatCurrency((incomeCapSummary?.breakdown?.rankReward ?? 0) + (incomeCapSummary?.breakdown?.otherBonus ?? 0))}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setShowIncomeModal(false)}
+                className="btns"
+                style={{ flex: 1, height: '44px' }}
+              >
+                Close
+              </button>
+              {incomeWalletBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowIncomeModal(false);
+                    setTransferMode('internal');
+                    setTransferFrom('income');
+                    setTransferAmount('');
+                    setShowTransferModal(true);
+                  }}
+                  className="btnp btnw"
+                  style={{ flex: 1, height: '44px' }}
+                >
+                  <span className="gt">Convert to Main</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
