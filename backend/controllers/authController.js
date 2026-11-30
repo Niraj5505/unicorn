@@ -103,15 +103,17 @@ exports.sendEmailOtp = async (req, res, next) => {
       return next(new ApiError(400, 'An account with this email address already exists. Please sign in instead.'));
     }
 
-    // Generate 6 digit numeric code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate cryptographically secure 6-digit numeric code & store SHA-256 hash
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     // Store in EmailOtp collection (invalidate older OTPs for this email)
     await EmailOtp.deleteMany({ email: cleanEmail });
     await EmailOtp.create({
       email: cleanEmail,
-      otp,
+      otp: hashedOtp,
+      attempts: 0,
       expiresAt
     });
 
@@ -144,11 +146,22 @@ exports.verifyEmailOtp = async (req, res, next) => {
       return next(new ApiError(400, 'No verification request found for this email. Please request a new OTP.'));
     }
 
+    if (record.isVerified) {
+      return next(new ApiError(400, 'Verification code has already been used. Please request a new OTP.'));
+    }
+
     if (new Date() > record.expiresAt) {
       return next(new ApiError(400, 'Verification code has expired. Please request a new OTP.'));
     }
 
-    if (record.otp !== cleanOtp) {
+    if ((record.attempts || 0) >= 5) {
+      return next(new ApiError(429, 'Too many invalid OTP attempts. Please request a new verification code.'));
+    }
+
+    const hashedCleanOtp = crypto.createHash('sha256').update(cleanOtp).digest('hex');
+    if (record.otp !== hashedCleanOtp) {
+      record.attempts = (record.attempts || 0) + 1;
+      await record.save();
       return next(new ApiError(400, 'Invalid verification code. Please check your email and try again.'));
     }
 
@@ -431,7 +444,7 @@ exports.refreshToken = async (req, res, next) => {
       return next(new ApiError(400, 'Refresh token is required.'));
     }
 
-    const secret = process.env.JWT_REFRESH_SECRET || (process.env.JWT_SECRET || 'unicorn_super_secret') + '_refresh';
+    const secret = generateToken.getJwtRefreshSecret();
     let decoded;
     try {
       decoded = jwt.verify(refreshToken, secret);
@@ -466,7 +479,13 @@ exports.refreshToken = async (req, res, next) => {
 // 4. Logout User (Revokes refresh token)
 exports.logout = async (req, res, next) => {
   try {
-    const userId = req.user ? req.user._id : req.body.userId;
+    let userId = req.user ? req.user._id : null;
+    if (!userId && req.body?.refreshToken) {
+      try {
+        const decoded = jwt.verify(req.body.refreshToken, generateToken.getJwtRefreshSecret());
+        userId = decoded.userId;
+      } catch (_) {}
+    }
     if (userId) {
       await User.findByIdAndUpdate(userId, { refreshToken: null });
     }
@@ -711,9 +730,8 @@ exports.forgotPassword = async (req, res, next) => {
 
       try {
         await sendPasswordResetEmail(user.email, resetToken, frontendBase);
-        console.log(`[Auth] Password reset email sent to: ${user.email} (Link: ${resetUrl})`);
       } catch (mailErr) {
-        console.warn(`[Auth] Failed to deliver reset email via SMTP (${mailErr.message}). Reset link: ${resetUrl}`);
+        console.warn(`[Auth] Failed to deliver reset email via SMTP (${mailErr.message}).`);
       }
     }
 

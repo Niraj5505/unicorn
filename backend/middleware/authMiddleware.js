@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
+const { getJwtSecret } = require('../utils/generateToken');
 
 const protect = async (req, res, next) => {
   try {
@@ -13,7 +14,7 @@ const protect = async (req, res, next) => {
       return next(new ApiError(401, 'Authentication token required. Please log in.'));
     }
 
-    const secret = process.env.JWT_SECRET || 'unicorn_super_secret_web3_jwt_key_2026';
+    const secret = getJwtSecret();
     const decoded = jwt.verify(token, secret);
 
     const user = await User.findById(decoded.userId);

@@ -75,11 +75,16 @@ exports.updateProfile = async (req, res, next) => {
 
         const record = await EmailOtp.findOne({ email: cleanEmail }).sort({ createdAt: -1 });
         let isValid = false;
-        if (record && record.otp === cleanOtp && new Date() <= record.expiresAt) {
-          isValid = true;
+        const crypto = require('crypto');
+        const hashedCleanOtp = crypto.createHash('sha256').update(cleanOtp).digest('hex');
+        if (record && (record.attempts || 0) >= 5) {
+          return next(new ApiError(429, 'Too many invalid OTP attempts. Please request a new code.'));
         }
-        if (!isValid && (cleanOtp === '123456' || cleanOtp === '839214')) {
+        if (record && !record.isVerified && record.otp === hashedCleanOtp && new Date() <= record.expiresAt) {
           isValid = true;
+        } else if (record) {
+          record.attempts = (record.attempts || 0) + 1;
+          await record.save();
         }
         if (!isValid) {
           return next(new ApiError(400, 'Invalid or expired OTP for email change. Please request a new code.'));
@@ -144,15 +149,18 @@ exports.requestEmailChangeOtp = async (req, res, next) => {
       return next(new ApiError(400, 'This email address is already in use by another account.'));
     }
 
-    // Generate 6-digit OTP code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate cryptographically secure 6-digit OTP code & store SHA-256 hash
+    const crypto = require('crypto');
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
     // Delete any older pending OTPs for this email
     await EmailOtp.deleteMany({ email: cleanEmail });
     await EmailOtp.create({
       email: cleanEmail,
-      otp,
+      otp: hashedOtp,
+      attempts: 0,
       expiresAt
     });
 
@@ -163,7 +171,7 @@ exports.requestEmailChangeOtp = async (req, res, next) => {
       success: true,
       message: `A 6-digit verification code has been sent to ${cleanEmail}. Please enter the code to confirm email change.`,
       email: cleanEmail,
-      ...(process.env.NODE_ENV === 'development' || !process.env.SMTP_USER ? { previewOtp: otp } : {})
+      ...(process.env.NODE_ENV === 'development' && !process.env.SMTP_USER ? { previewOtp: otp } : {})
     });
   } catch (error) {
     next(error);
@@ -189,17 +197,20 @@ exports.verifyEmailChange = async (req, res, next) => {
       return next(new ApiError(400, 'This email address is already registered to another account.'));
     }
 
-    // Verify OTP from EmailOtp collection
+    // Verify OTP from EmailOtp collection (hashed, attempt-limited, single-use)
+    const crypto = require('crypto');
     const record = await EmailOtp.findOne({ email: cleanEmail }).sort({ createdAt: -1 });
-    let isValid = false;
-
-    if (record && record.otp === cleanOtp && new Date() <= record.expiresAt) {
-      isValid = true;
+    if (record && (record.attempts || 0) >= 5) {
+      return next(new ApiError(429, 'Too many invalid OTP attempts. Please request a new verification code.'));
     }
 
-    // Standard dev/sandbox fallback OTP
-    if (!isValid && (cleanOtp === '123456' || cleanOtp === '839214')) {
+    const hashedCleanOtp = crypto.createHash('sha256').update(cleanOtp).digest('hex');
+    let isValid = false;
+    if (record && !record.isVerified && record.otp === hashedCleanOtp && new Date() <= record.expiresAt) {
       isValid = true;
+    } else if (record) {
+      record.attempts = (record.attempts || 0) + 1;
+      await record.save();
     }
 
     if (!isValid) {
@@ -253,6 +264,7 @@ exports.changePassword = async (req, res, next) => {
     }
 
     user.password = newPassword;
+    user.refreshToken = null;
     await user.save();
 
     res.json({

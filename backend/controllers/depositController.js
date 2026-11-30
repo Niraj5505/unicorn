@@ -194,12 +194,18 @@ exports.getMyDeposits = async (req, res, next) => {
   }
 };
 
-// 4. Get Deposit by ID
+// 4. Get Deposit by ID (Enforces ownership or admin role)
 exports.getDepositById = async (req, res, next) => {
   try {
+    if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) {
+      return next(new ApiError(400, 'Invalid deposit ID format.'));
+    }
     const deposit = await Deposit.findById(req.params.id);
     if (!deposit) {
       return next(new ApiError(404, 'Deposit record not found.'));
+    }
+    if (String(deposit.userId) !== String(req.user._id) && req.user.role !== 'admin') {
+      return next(new ApiError(403, 'Unauthorized access to this deposit record.'));
     }
     res.json({
       success: true,

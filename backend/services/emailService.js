@@ -1,8 +1,12 @@
 const nodemailer = require('nodemailer');
 
 const createTransporter = () => {
-  const user = (process.env.SMTP_USER || 'dharmikthanki5050@gmail.com').trim();
-  const pass = (process.env.SMTP_PASS || 'sujfiniuuqlucuah').replace(/\s+/g, '');
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
+
+  if (!user || !pass) {
+    return null;
+  }
 
   return nodemailer.createTransport({
     host: 'smtp.gmail.com',

@@ -5,12 +5,16 @@ try {
 
 const mongoose = require('mongoose');
 
-const TARGET_URI = 'mongodb+srv://zarwebcoders:zarwebcoders@cluster0.lqgakzj.mongodb.net/unicorn?retryWrites=true&w=majority';
+require('dotenv').config();
+const TARGET_URI = process.env.MONGODB_URI;
+if (!TARGET_URI) {
+  console.error('❌ MONGODB_URI environment variable is required.');
+  process.exit(1);
+}
 
 async function verifySpecificDatabase() {
   console.log('================================================================');
   console.log('🔍 VERIFYING TARGET MONGODB DATABASE CONNECTION');
-  console.log('Target URI: mongodb+srv://zarwebcoders:****@cluster0.lqgakzj.mongodb.net/unicorn');
   console.log('================================================================\n');
 
   try {

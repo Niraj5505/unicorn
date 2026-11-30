@@ -14,8 +14,9 @@ async function main() {
   console.log('====================================================');
   console.log(`Timestamp: ${new Date().toISOString()}`);
 
-  const mongoURI = process.env.MONGODB_URI || 'mongodb+srv://zarwebcoders:zarwebcoders@cluster0.lqgakzj.mongodb.net/unicorn?retryWrites=true&w=majority';
-  process.env.MONGODB_URI = mongoURI;
+  if (!process.env.MONGODB_URI) {
+    require('dotenv').config();
+  }
 
   try {
     console.log('[Runner] Connecting to MongoDB Atlas...');

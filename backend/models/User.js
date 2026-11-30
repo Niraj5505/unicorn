@@ -150,6 +150,10 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  twoFactorOtpAttempts: {
+    type: Number,
+    default: 0
+  },
   twoFactorVerifiedAt: {
     type: Date,
     default: null

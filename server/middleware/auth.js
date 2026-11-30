@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { DB } = require('../models');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'unicorn_super_secret_web3_key_2026';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 const authenticateUser = async (req, res, next) => {
   try {

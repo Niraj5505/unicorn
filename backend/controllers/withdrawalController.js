@@ -43,12 +43,13 @@ exports.requestWithdrawalOtp = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
 
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate cryptographically secure 6-digit OTP & store SHA-256 hash
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
 
     user.twoFactorOtp = hashedOtp;
     user.twoFactorOtpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+    user.twoFactorOtpAttempts = 0;
     await user.save();
 
     await sendWithdrawalOtpEmail(user.email, otp);
@@ -56,7 +57,7 @@ exports.requestWithdrawalOtp = async (req, res, next) => {
     res.json({
       success: true,
       message: `A 6-digit security code has been sent to your registered email (${user.email}).`,
-      ...(process.env.NODE_ENV === 'development' || !process.env.SMTP_USER ? { previewOtp: otp } : {})
+      ...(process.env.NODE_ENV === 'development' && !process.env.SMTP_USER ? { previewOtp: otp } : {})
     });
   } catch (error) {
     next(error);
@@ -85,27 +86,29 @@ exports.verifyWithdrawalOtp = async (req, res, next) => {
       }
     }
 
-    // Check email OTP fallback
+    // Check email OTP fallback (hashed, time-limited, attempt-limited, single-use)
     if (!isValid && user.twoFactorOtp) {
+      if ((user.twoFactorOtpAttempts || 0) >= 5) {
+        return next(new ApiError(429, 'Too many invalid 2FA attempts. Please request a new email code.'));
+      }
       const hashedOtp = crypto.createHash('sha256').update(tokenToVerify).digest('hex');
       if (user.twoFactorOtp === hashedOtp && user.twoFactorOtpExpires > Date.now()) {
         isValid = true;
+      } else {
+        user.twoFactorOtpAttempts = (user.twoFactorOtpAttempts || 0) + 1;
+        await user.save();
       }
-    }
-
-    // Allow standard demo OTP in development / sandbox mode
-    if (!isValid && (tokenToVerify === '123456' || tokenToVerify === '839214')) {
-      isValid = true;
     }
 
     if (!isValid) {
       return next(new ApiError(400, 'Invalid or expired 2FA verification code.'));
     }
 
-    // Mark 2FA verified for current session
+    // Mark 2FA verified and invalidate used OTP
     user.twoFactorVerifiedAt = new Date();
     user.twoFactorOtp = null;
     user.twoFactorOtpExpires = null;
+    user.twoFactorOtpAttempts = 0;
     await user.save();
 
     res.json({
@@ -203,12 +206,17 @@ exports.submitWithdrawal = async (req, res, next) => {
     // Check 2FA OTP verification: either recently verified or provided inline
     const user = await User.findById(req.user._id);
     let is2FAValid = false;
+    let usedEmailOtp = false;
     const cleanOtp = String(otp || '').trim();
 
     if (cleanOtp) {
       const hashedOtp = crypto.createHash('sha256').update(cleanOtp).digest('hex');
+      if (user.twoFactorOtp && (user.twoFactorOtpAttempts || 0) >= 5) {
+        return next(new ApiError(429, 'Too many invalid 2FA attempts. Please request a new email code.'));
+      }
       if (user.twoFactorOtp === hashedOtp && user.twoFactorOtpExpires > Date.now()) {
         is2FAValid = true;
+        usedEmailOtp = true;
       } else {
         const secretsToCheck = [user.twoFactorSecret, 'JBSWY3DPEHPK3PXP'].filter(Boolean);
         for (const secret of secretsToCheck) {
@@ -217,13 +225,24 @@ exports.submitWithdrawal = async (req, res, next) => {
             break;
           }
         }
+        if (!is2FAValid && user.twoFactorOtp) {
+          user.twoFactorOtpAttempts = (user.twoFactorOtpAttempts || 0) + 1;
+          await user.save();
+        }
       }
     } else if (user.twoFactorVerifiedAt && (Date.now() - user.twoFactorVerifiedAt.getTime()) < 10 * 60 * 1000) {
       is2FAValid = true;
     }
 
-    if (!is2FAValid && cleanOtp !== '123456') {
+    if (!is2FAValid) {
       return next(new ApiError(400, '2FA verification required before withdrawal. Please enter a valid 2FA code.'));
+    }
+
+    if (usedEmailOtp) {
+      user.twoFactorOtp = null;
+      user.twoFactorOtpExpires = null;
+      user.twoFactorOtpAttempts = 0;
+      await user.save();
     }
 
     // Duplicate withdrawal request guard (prevent accidental double-submit within 30s)

@@ -154,7 +154,7 @@ export function AppProvider({ children }) {
   // 2FA modal state for withdrawal
   const [is2FAModalOpen, setIs2FAModalOpen] = useState(false);
   const [pendingWithdrawData, setPendingWithdrawData] = useState(null);
-  const [twoFactorOtpCode, setTwoFactorOtpCode] = useState('839214');
+  const [twoFactorOtpCode, setTwoFactorOtpCode] = useState('');
 
   // Auth Modal (Login / Register / Forgot / Reset) state
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);

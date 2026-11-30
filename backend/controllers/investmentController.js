@@ -318,12 +318,18 @@ exports.getMyInvestments = async (req, res, next) => {
   }
 };
 
-// 2b. Get Investment by ID
+// 2b. Get Investment by ID (Enforces ownership or admin role)
 exports.getInvestmentById = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(new ApiError(400, 'Invalid investment ID format.'));
+    }
     const investment = await Investment.findById(req.params.id);
     if (!investment) {
       return next(new ApiError(404, 'Investment not found.'));
+    }
+    if (String(investment.userId) !== String(req.user._id) && req.user.role !== 'admin') {
+      return next(new ApiError(403, 'Unauthorized access to this investment record.'));
     }
     res.json({
       success: true,
