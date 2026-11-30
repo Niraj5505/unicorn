@@ -105,21 +105,37 @@ export function ReferralPage() {
     }
   };
 
-  const populatedDeepLevels = Object.keys(team || {})
-    .map(Number)
-    .filter(n => !isNaN(n) && n > 5 && (team[n] || []).length > 0);
-  const levelList = Array.from(new Set([1, 2, 3, 4, 5, ...populatedDeepLevels])).sort((a, b) => a - b);
+  const levelList = [1, 2, 3, 4, 5, 6, 11, 26];
 
-  const members = team[selectedLevel] || [];
+  const getMembersForSelection = (lvl) => {
+    const n = Number(lvl);
+    if (n === 6) {
+      return [6, 7, 8, 9, 10].flatMap(k => team[k] || []);
+    }
+    if (n === 11) {
+      return Array.from({ length: 15 }, (_, i) => 11 + i).flatMap(k => team[k] || []);
+    }
+    if (n === 26) {
+      return Object.keys(team || {})
+        .map(Number)
+        .filter(k => !isNaN(k) && k >= 26)
+        .flatMap(k => team[k] || []);
+    }
+    return team[n] || [];
+  };
+
+  const members = getMembersForSelection(selectedLevel);
+  const directReferralsCount = (team[1] || []).length || Number(user?.totalDirects || 0);
   const getTierForLevel = (lvl) => {
     const n = Number(lvl);
-    if (n === 1) return { level: 1, rate: '5%', minDirects: 2, label: 'Level 1' };
-    if (n >= 2 && n <= 5) return { level: n, rate: '2%', minDirects: 4, label: 'Levels 2–5' };
-    if (n >= 6 && n <= 10) return { level: n, rate: '1%', minDirects: 7, label: 'Levels 6–10' };
-    if (n >= 11 && n <= 25) return { level: n, rate: '0.25%', minDirects: 12, label: 'Levels 11–25' };
-    return { level: n, rate: '0.125%', minDirects: 15, label: 'Level 26+' };
+    if (n === 1) return { level: 1, rate: '5%', minDirects: 2, label: 'Level 1', chip: 'L1' };
+    if (n >= 2 && n <= 5) return { level: n, rate: '2%', minDirects: 4, label: `Level ${n}`, chip: `L${n}` };
+    if (n >= 6 && n <= 10) return { level: n, rate: '1%', minDirects: 7, label: 'Levels 6–10', chip: 'L6–10' };
+    if (n >= 11 && n <= 25) return { level: n, rate: '0.25%', minDirects: 12, label: 'Levels 11–25', chip: 'L11–25' };
+    return { level: n, rate: '0.125%', minDirects: 15, label: 'Level 26+', chip: 'L26+' };
   };
   const currentTier = getTierForLevel(selectedLevel);
+  const isTierUnlocked = directReferralsCount >= currentTier.minDirects;
 
   const getInitials = (name) => {
     if (!name) return 'U';
@@ -260,6 +276,50 @@ export function ReferralPage() {
             </button>
           )}
 
+          {/* Card 3: Referral & Level Income Structure */}
+          <section className="card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '15px', fontWeight: 600 }}>Referral &amp; Level Income</span>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                Your Directs: <strong className="num" style={{ color: 'var(--text)' }}>{directReferralsCount}</strong>
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', fontSize: '13px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 1.2fr', padding: '8px 0', color: 'var(--muted)', fontSize: '12px', borderBottom: '1px solid var(--divider)' }}>
+                <span>Referral level</span>
+                <span>Rate</span>
+                <span style={{ textAlign: 'right' }}>Min directs</span>
+              </div>
+              {[
+                { label: 'Level 1', rate: '5%', minDirects: 2 },
+                { label: 'Levels 2–5', rate: '2%', minDirects: 4 },
+                { label: 'Levels 6–10', rate: '1%', minDirects: 7 },
+                { label: 'Levels 11–25', rate: '0.25%', minDirects: 12 },
+                { label: 'Level 26+', rate: '0.125%', minDirects: 15 }
+              ].map((row) => {
+                const unlocked = directReferralsCount >= row.minDirects;
+                return (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1.2fr 0.8fr 1.2fr',
+                      padding: '9px 0',
+                      borderBottom: '1px solid var(--divider)',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span style={{ fontWeight: 500 }}>{row.label}</span>
+                    <span className="num" style={{ fontWeight: 600, color: 'var(--accent-text)' }}>{row.rate}</span>
+                    <span className="num" style={{ textAlign: 'right', color: unlocked ? 'var(--pos)' : 'var(--muted)', fontWeight: 500 }}>
+                      {row.minDirects} {unlocked ? '✓' : '🔒'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
         </div>
 
         {/* Right Column: My Team */}
@@ -305,36 +365,49 @@ export function ReferralPage() {
           ) : (
             <>
               {/* Level Filter Chips */}
-              <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-                {levelList.map(lvl => (
-                  <button
-                    key={lvl}
-                    onClick={() => setSelectedLevel(lvl)}
-                    className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
-                    aria-pressed={selectedLevel === lvl}
-                    style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '50%',
-                      padding: 0,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}
-                  >
-                    L{lvl === 26 ? '26+' : lvl}
-                  </button>
-                ))}
+              <div role="group" aria-label="Team level" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {levelList.map(lvl => {
+                  const tierInfo = getTierForLevel(lvl);
+                  const isWide = lvl >= 6;
+                  return (
+                    <button
+                      key={lvl}
+                      onClick={() => setSelectedLevel(lvl)}
+                      className={`chip ${selectedLevel === lvl ? 'on' : ''}`}
+                      aria-pressed={selectedLevel === lvl}
+                      style={{
+                        minWidth: isWide ? '62px' : '44px',
+                        height: '44px',
+                        borderRadius: '999px',
+                        padding: isWide ? '0 12px' : 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      {tierInfo.chip}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Level Commission Subheader */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: 'var(--muted)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '13px', color: 'var(--muted)' }}>
                 <span>
-                  Level {selectedLevel === 26 ? '26+' : selectedLevel} · {members.length} {members.length === 1 ? 'member' : 'members'}
+                  {currentTier.label} · {members.length} {members.length === 1 ? 'member' : 'members'}
                 </span>
-                <span className="num" style={{ color: 'var(--text)', fontWeight: 600 }}>
-                  {currentTier.rate} commission
+                <span className="num" style={{ color: 'var(--text)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <span>{currentTier.rate} commission</span>
+                  <span style={{
+                    fontSize: '11px',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: isTierUnlocked ? 'rgba(94, 224, 168, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                    color: isTierUnlocked ? 'var(--pos)' : '#F59E0B'
+                  }}>
+                    {isTierUnlocked ? `Unlocked (${directReferralsCount}/${currentTier.minDirects} directs)` : `Min ${currentTier.minDirects} directs (${directReferralsCount}/${currentTier.minDirects})`}
+                  </span>
                 </span>
               </div>
 
@@ -392,7 +465,7 @@ export function ReferralPage() {
                   ))
                 ) : (
                   <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: '14px', borderTop: '1px solid var(--divider)' }}>
-                    <p style={{ margin: 0 }}>No members at Level {selectedLevel} yet.</p>
+                    <p style={{ margin: 0 }}>No members at {currentTier.label} yet.</p>
                   </div>
                 )}
               </div>
