@@ -131,6 +131,7 @@ export const adminAPI = {
   getRankRewards: () => request('/admin/rank-rewards'),
   approveKyc: (userId) => request(`/admin/users/${userId}/kyc/approve`, { method: 'POST' }),
   rejectKyc: (userId, body) => request(`/admin/users/${userId}/kyc/reject`, { method: 'POST', body: JSON.stringify(body) }),
+  requestKycResubmission: (userId, body) => request(`/admin/users/${userId}/kyc/resubmission`, { method: 'POST', body: JSON.stringify(body) }),
   getDeposits: () => request('/admin/deposits'),
   approveDeposit: (id, body) => request(`/admin/deposits/${id}/approve`, {
     method: 'POST',

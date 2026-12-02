@@ -57,8 +57,23 @@ const userSchema = new mongoose.Schema({
   },
   kycStatus: {
     type: String,
-    enum: ['Verified', 'Pending', 'Unverified', 'VERIFIED', 'PENDING', 'UNVERIFIED'],
-    default: 'UNVERIFIED' // Brand new user is UNVERIFIED until Admin reviews and approves KYC!
+    enum: [
+      'not_submitted',
+      'pending',
+      'approved',
+      'rejected',
+      'resubmission_required',
+      'NOT_SUBMITTED',
+      'REJECTED',
+      'RESUBMISSION_REQUIRED',
+      'Verified',
+      'Pending',
+      'Unverified',
+      'VERIFIED',
+      'PENDING',
+      'UNVERIFIED'
+    ],
+    default: 'not_submitted'
   },
   kycVerified: {
     type: Boolean,
@@ -78,6 +93,19 @@ const userSchema = new mongoose.Schema({
   },
   kycVerifiedAt: {
     type: Date,
+    default: null
+  },
+  kycReviewedAt: {
+    type: Date,
+    default: null
+  },
+  kycReviewedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  kycRejectionReason: {
+    type: String,
     default: null
   },
   sponsorId: {

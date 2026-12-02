@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { walletAPI } from '../services/api';
+import { isKycApproved, getKycMeta } from '../utils/kycStatus';
 
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
 const MIN_WITHDRAWAL_INR = 500;
@@ -47,6 +48,10 @@ export function WithdrawPage() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [confirmStep, setConfirmStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showKycPopup, setShowKycPopup] = useState(false);
+
+  const kycApproved = isKycApproved(user);
+  const kycMeta = getKycMeta(user?.kycStatus, user?.kycVerified);
 
   const availableInr = Number(user?.mainWalletBalance || 0);
   const availableUsdt = availableInr / 100;
@@ -143,11 +148,19 @@ export function WithdrawPage() {
 
   const handleReviewClick = (e) => {
     e.preventDefault();
+    if (!kycApproved) {
+      setShowKycPopup(true);
+      return;
+    }
     if (!validateBeforeConfirm()) return;
     setConfirmStep(true);
   };
 
   const handleConfirmSubmit = async () => {
+    if (!kycApproved) {
+      setShowKycPopup(true);
+      return;
+    }
     if (!validateBeforeConfirm()) return;
     setIsSubmitting(true);
 
@@ -721,6 +734,109 @@ export function WithdrawPage() {
           </div>
         )}
       </section>
+
+      {showKycPopup && (
+        <div
+          onClick={() => setShowKycPopup(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(10, 6, 15, 0.72)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999,
+            padding: '16px'
+          }}
+        >
+          <div
+            className="card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{
+              width: '52px',
+              height: '52px',
+              borderRadius: '50%',
+              background: kycMeta.bg,
+              color: kycMeta.color,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '24px',
+              margin: '0 auto'
+            }}>
+              🛡️
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text)' }}>
+                KYC Verification Required
+              </h3>
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)', lineHeight: 1.5 }}>
+                Complete your KYC verification to unlock withdrawals.
+              </p>
+            </div>
+            <div style={{
+              padding: '10px 14px',
+              borderRadius: '10px',
+              background: 'var(--surface2)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '13px'
+            }}>
+              <span style={{ color: 'var(--muted)' }}>Current KYC Status</span>
+              <span style={{ fontWeight: 700, color: kycMeta.color }}>{kycMeta.label}</span>
+            </div>
+            {user?.kycRejectionReason && (
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                background: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                fontSize: '12px',
+                color: '#EF4444',
+                textAlign: 'left'
+              }}>
+                Note: {user.kycRejectionReason}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setShowKycPopup(false)}
+                className="btns"
+                style={{ flex: 1, height: '44px' }}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowKycPopup(false);
+                  try {
+                    sessionStorage.setItem('unicorn_open_kyc_modal', '1');
+                  } catch (e) {}
+                  navigateTo('profile');
+                }}
+                className="btnp btnw"
+                style={{ flex: 1, height: '44px', fontWeight: 600 }}
+              >
+                <span className="gt">Go to KYC Verification</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

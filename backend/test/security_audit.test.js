@@ -128,7 +128,7 @@ async function runSecurityTests() {
     const wDemo = await reqJson(baseUrl, '/api/withdrawal/verify-2fa', { method: 'POST', token: tokenA, body: { otp: '123456' } });
     const wDemo2 = await reqJson(baseUrl, '/api/withdrawal/verify-2fa', { method: 'POST', token: tokenA, body: { otp: '839214' } });
     const eDemo = await reqJson(baseUrl, '/api/user/email/verify-otp', { method: 'POST', token: tokenA, body: { newEmail: `${tag}_new@sec.local`, otp: '123456' } });
-    record('7a. Demo OTPs 123456 and 839214 rejected', wDemo.status === 400 && wDemo2.status === 400 && eDemo.status === 400);
+    record('7a. Demo OTPs 123456 and 839214 rejected', [400, 403].includes(wDemo.status) && [400, 403].includes(wDemo2.status) && eDemo.status === 400);
 
     // Real hashed OTP test: create hashed OTP, test brute-force lockout & single-use
     const realOtp = '749201';

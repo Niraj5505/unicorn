@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 import { adminAPI } from '../services/api';
+import { getKycMeta } from '../utils/kycStatus';
 
 export function AdminPage() {
   const {
@@ -9,6 +10,7 @@ export function AdminPage() {
     adminRequests,
     approveAdminRequest,
     rejectAdminRequest,
+    requestKycResubmission,
     fetchAdminRequests,
     packages,
     showToast,
@@ -611,6 +613,26 @@ export function AdminPage() {
                               >
                                 Reject
                               </button>
+                              {req.type.toLowerCase().includes('kyc') && (
+                                <button
+                                  onClick={() => {
+                                    const reason = window.prompt ? window.prompt('Resubmission reason / instructions:', 'Please upload a clearer government ID document') : 'Document resubmission required';
+                                    if (reason !== null) requestKycResubmission(req.id, reason);
+                                  }}
+                                  style={{
+                                    padding: '6px 10px',
+                                    borderRadius: '8px',
+                                    background: 'transparent',
+                                    color: '#F59E0B',
+                                    border: '1px solid #F59E0B',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Resubmit
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
@@ -884,8 +906,7 @@ export function AdminPage() {
                       (u.referredBy && u.referredBy.toLowerCase().includes(q))
                     );
                   }).map((u) => {
-                    const isKycVerified = u.kycStatus === 'Verified' || u.kycStatus === 'VERIFIED';
-                    const isKycPending = u.kycStatus === 'Pending' || u.kycStatus === 'PENDING';
+                    const uKycMeta = getKycMeta(u.kycStatus, u.kycVerified);
                     return (
                       <tr key={u._id || u.id} style={{ borderBottom: '1px solid var(--divider)' }}>
                         <td style={{ padding: '16px 20px' }}>
@@ -931,19 +952,16 @@ export function AdminPage() {
                             fontWeight: 700,
                             padding: '4px 10px',
                             borderRadius: '12px',
-                            background: isKycVerified
-                              ? 'var(--pos-bg)'
-                              : isKycPending
-                              ? 'rgba(255, 152, 0, 0.15)'
-                              : 'rgba(150, 150, 150, 0.15)',
-                            color: isKycVerified
-                              ? 'var(--pos)'
-                              : isKycPending
-                              ? '#ff9800'
-                              : 'var(--muted)'
+                            background: uKycMeta.bg,
+                            color: uKycMeta.color
                           }}>
-                            {u.kycStatus || 'UNVERIFIED'}
+                            {uKycMeta.label}
                           </span>
+                          {u.kycDocumentId && (
+                            <div className="num" style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '4px' }}>
+                              {u.kycDocumentType || 'ID'}: {u.kycDocumentId}
+                            </div>
+                          )}
                         </td>
 
                         <td style={{ padding: '16px 20px', textAlign: 'right' }}>
@@ -1016,8 +1034,7 @@ export function AdminPage() {
                   (u.referredBy && u.referredBy.toLowerCase().includes(q))
                 );
               }).map((u) => {
-                const isKycVerified = u.kycStatus === 'Verified' || u.kycStatus === 'VERIFIED';
-                const isKycPending = u.kycStatus === 'Pending' || u.kycStatus === 'PENDING';
+                const uKycMeta = getKycMeta(u.kycStatus, u.kycVerified);
                 return (
                   <div
                     key={u._id || u.id}
@@ -1051,10 +1068,10 @@ export function AdminPage() {
                         fontWeight: 700,
                         padding: '3px 8px',
                         borderRadius: '12px',
-                        background: isKycVerified ? 'var(--pos-bg)' : isKycPending ? 'rgba(255, 152, 0, 0.15)' : 'rgba(150, 150, 150, 0.15)',
-                        color: isKycVerified ? 'var(--pos)' : isKycPending ? '#ff9800' : 'var(--muted)'
+                        background: uKycMeta.bg,
+                        color: uKycMeta.color
                       }}>
-                        {u.kycStatus || 'UNVERIFIED'}
+                        {uKycMeta.label}
                       </span>
                     </div>
 

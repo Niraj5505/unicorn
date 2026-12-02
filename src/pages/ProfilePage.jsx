@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from '../components/Icons';
 import { formatMemberId, formatRank } from '../utils/format';
+import { getKycMeta, normalizeKycStatus } from '../utils/kycStatus';
 
 export function ProfilePage() {
   const {
@@ -25,6 +26,18 @@ export function ProfilePage() {
   } = useApp();
 
   const [activeModal, setActiveModal] = useState(null);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('unicorn_open_kyc_modal') === '1') {
+        sessionStorage.removeItem('unicorn_open_kyc_modal');
+        setActiveModal('kyc');
+      }
+    } catch (e) {}
+  }, []);
+
+  const kycMeta = getKycMeta(user?.kycStatus, user?.kycVerified);
+  const kycStatusNorm = kycMeta.status;
   const [showSecret, setShowSecret] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
@@ -207,8 +220,8 @@ export function ProfilePage() {
           style={{
             fontSize: '12px',
             fontWeight: 600,
-            color: user.kycStatus === 'VERIFIED' ? 'var(--pos)' : user.kycStatus === 'PENDING' ? '#F59E0B' : '#EF4444',
-            background: user.kycStatus === 'VERIFIED' ? 'rgba(94, 224, 168, 0.12)' : user.kycStatus === 'PENDING' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            color: kycMeta.color,
+            background: kycMeta.bg,
             padding: '6px 14px',
             borderRadius: '14px',
             marginTop: '2px',
@@ -219,8 +232,7 @@ export function ProfilePage() {
           }}
           title="Click to view KYC status and upload documents"
         >
-          <span>{user.kycStatus === 'VERIFIED' ? '✓' : user.kycStatus === 'PENDING' ? '⏳' : '⚠️'}</span>
-          KYC {user.kycStatus === 'VERIFIED' ? 'VERIFIED & 2FA PROTECTED' : user.kycStatus === 'PENDING' ? 'UNDER REVIEW' : 'NOT VERIFIED (Click to Verify)'}
+          {kycMeta.badgeText}
         </span>
       </section>
 
@@ -478,7 +490,7 @@ export function ProfilePage() {
               <button onClick={() => setActiveModal(null)} style={{ fontSize: '20px', color: 'var(--muted)' }}>✕</button>
             </div>
 
-            {user.kycStatus === 'VERIFIED' ? (
+            {kycStatusNorm === 'approved' ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: 'rgba(94, 224, 168, 0.12)', borderRadius: '12px' }}>
                   <span style={{ color: 'var(--pos)', fontSize: '20px' }}>✓</span>
@@ -502,7 +514,7 @@ export function ProfilePage() {
                   </div>
                 </div>
               </>
-            ) : user.kycStatus === 'PENDING' ? (
+            ) : kycStatusNorm === 'pending' ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: 'rgba(245, 158, 11, 0.12)', borderRadius: '12px' }}>
                   <span style={{ color: '#F59E0B', fontSize: '20px' }}>⏳</span>
@@ -528,11 +540,21 @@ export function ProfilePage() {
               </>
             ) : (
               <form onSubmit={handleKycSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '12px' }}>
-                  <span style={{ color: '#EF4444', fontSize: '20px' }}>⚠️</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: kycMeta.bg, borderRadius: '12px' }}>
+                  <span style={{ color: kycMeta.color, fontSize: '20px' }}>{kycStatusNorm === 'resubmission_required' ? '🔄' : '⚠️'}</span>
                   <div>
-                    <strong style={{ display: 'block', fontSize: '14px', color: '#EF4444' }}>KYC Not Verified</strong>
-                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Submit your ID details to verify your new account</span>
+                    <strong style={{ display: 'block', fontSize: '14px', color: kycMeta.color }}>
+                      {kycStatusNorm === 'resubmission_required'
+                        ? 'Document Resubmission Required'
+                        : kycStatusNorm === 'rejected'
+                        ? 'KYC Application Rejected'
+                        : 'KYC Not Submitted'}
+                    </strong>
+                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                      {user.kycRejectionReason
+                        ? `Reason: ${user.kycRejectionReason}`
+                        : 'Submit your ID details to unlock withdrawals'}
+                    </span>
                   </div>
                 </div>
 
@@ -957,8 +979,8 @@ export function ProfilePage() {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
                     <span style={{ color: 'var(--muted)', flexShrink: 0 }}>KYC Status</span>
-                    <span style={{ fontWeight: 600, color: user.kycStatus === 'VERIFIED' ? 'var(--pos)' : '#F59E0B' }}>
-                      {user.kycStatus === 'VERIFIED' ? 'Verified ✓' : 'Not Verified ⚠️'}
+                    <span style={{ fontWeight: 600, color: kycMeta.color }}>
+                      {kycMeta.label}
                     </span>
                   </div>
                 </div>

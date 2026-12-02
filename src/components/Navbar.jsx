@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { Icon, ICONS } from './Icons';
+import { getKycMeta } from '../utils/kycStatus';
 import { formatMemberId, formatRank } from '../utils/format';
 
 export function Navbar() {
@@ -422,13 +423,13 @@ export function Navbar() {
                             marginTop: '6px',
                             fontSize: '11px',
                             fontWeight: 700,
-                            color: user.kycStatus === 'VERIFIED' ? 'var(--pos)' : user.kycStatus === 'PENDING' ? '#F59E0B' : '#EF4444',
-                            background: user.kycStatus === 'VERIFIED' ? 'rgba(94, 224, 168, 0.12)' : user.kycStatus === 'PENDING' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                            color: getKycMeta(user.kycStatus, user.kycVerified).color,
+                            background: getKycMeta(user.kycStatus, user.kycVerified).bg,
                             padding: '2px 8px',
                             borderRadius: '6px',
                             width: 'fit-content'
                           }}>
-                            {user.kycStatus === 'VERIFIED' ? '✓ KYC VERIFIED' : user.kycStatus === 'PENDING' ? '⏳ KYC PENDING' : '⚠️ KYC UNVERIFIED'}
+                            {getKycMeta(user.kycStatus, user.kycVerified).badgeText}
                           </div>
                         </>
                       )}

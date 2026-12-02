@@ -13,6 +13,7 @@ import {
 } from '../data/mockData';
 import { authAPI, walletAPI, investAPI, adminAPI, userAPI, referralAPI, rewardsAPI, setStoredToken, getStoredToken, clearStoredToken } from '../services/api';
 import { formatRank } from '../utils/format';
+import { normalizeKycStatus } from '../utils/kycStatus';
 
 const AppContext = createContext();
 
@@ -40,8 +41,7 @@ export function AppProvider({ children }) {
     // Only restore user if an active authenticated session exists with a token in localStorage
     const token = getStoredToken();
     if (token && initial?.user && initial.user.id) {
-      const rawKyc = String(initial.user.kycStatus || 'UNVERIFIED').toUpperCase();
-      const normalizedKyc = rawKyc === 'VERIFIED' ? 'VERIFIED' : rawKyc === 'PENDING' ? 'PENDING' : 'UNVERIFIED';
+      const normalizedKyc = normalizeKycStatus(initial.user.kycStatus, initial.user.kycVerified);
       return {
         ...initial.user,
         kycStatus: normalizedKyc,
@@ -249,8 +249,7 @@ export function AppProvider({ children }) {
         if (res.token || res.accessToken) setStoredToken(res.token || res.accessToken);
         const backendAddr = res.user.walletAddress || res.user.web3Address || '';
         const backendConnected = Boolean(res.user.web3Connected || backendAddr);
-        const rawKyc = String(res.user.kycStatus || (res.user.kycVerified ? 'VERIFIED' : 'UNVERIFIED')).toUpperCase();
-        const normalizedKyc = rawKyc === 'VERIFIED' ? 'VERIFIED' : rawKyc === 'PENDING' ? 'PENDING' : 'UNVERIFIED';
+        const normalizedKyc = normalizeKycStatus(res.user.kycStatus, res.user.kycVerified);
 
         const displayName = res.user.name || (cleanId.includes('@') ? cleanId.split('@')[0].toUpperCase() : `User ${cleanId.slice(-4)}`);
 
@@ -636,7 +635,9 @@ export function AppProvider({ children }) {
       if (!prev) return prev;
       return {
         ...prev,
-        kycStatus: 'PENDING',
+        kycStatus: 'pending',
+        kycVerified: false,
+        kycRejectionReason: null,
         kycDocumentType: documentType,
         kycDocumentId: cleanDocId,
         kycSubmittedDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -905,8 +906,7 @@ export function AppProvider({ children }) {
       authAPI.getProfile()
         .then(res => {
           if (res && res.user) {
-            const rawKyc = String(res.user.kycStatus || (res.user.kycVerified ? 'VERIFIED' : 'UNVERIFIED')).toUpperCase();
-            const normalizedKyc = rawKyc === 'VERIFIED' ? 'VERIFIED' : rawKyc === 'PENDING' ? 'PENDING' : 'UNVERIFIED';
+            const normalizedKyc = normalizeKycStatus(res.user.kycStatus, res.user.kycVerified);
             setUser(prev => {
               if (!prev) return prev;
               const serverInvested = res.user.activeInvestedAmount !== undefined ? Number(res.user.activeInvestedAmount) : (prev.activeInvestedAmount || 0);
@@ -915,7 +915,8 @@ export function AppProvider({ children }) {
               return {
                 ...prev,
                 kycStatus: normalizedKyc,
-                kycVerified: res.user.kycVerified || normalizedKyc === 'VERIFIED',
+                kycVerified: normalizedKyc === 'approved',
+                kycRejectionReason: res.user.kycRejectionReason ?? prev.kycRejectionReason ?? null,
                 kycDocumentType: res.user.kycDocumentType || prev.kycDocumentType,
                 kycDocumentId: res.user.kycDocumentId || prev.kycDocumentId,
                 rank: formatRank(res.user.rank || prev.rank),
@@ -2119,11 +2120,11 @@ export function AppProvider({ children }) {
         setUser(prev => {
           if (!prev) return prev;
           if (targetReq.userId && (prev.id === targetReq.userId || prev._id === targetReq.userId)) {
-            return { ...prev, kycStatus: 'VERIFIED', kycVerified: true };
+            return { ...prev, kycStatus: 'approved', kycVerified: true, kycRejectionReason: null };
           }
           return prev;
         });
-        showToast(`KYC for ${targetReq.user} has been APPROVED! Account is now Verified.`);
+        showToast(`KYC for ${targetReq.user} has been APPROVED! Withdrawals are now unlocked.`);
       } else if (targetReq.type.toLowerCase().includes('deposit')) {
         await adminAPI.approveDeposit(backendId, { reviewNotes });
 
@@ -2264,7 +2265,7 @@ export function AppProvider({ children }) {
         setUser(prev => {
           if (!prev) return prev;
           if (targetReq.userId && (prev.id === targetReq.userId || prev._id === targetReq.userId)) {
-            return { ...prev, kycStatus: 'UNVERIFIED', kycVerified: false };
+            return { ...prev, kycStatus: 'rejected', kycVerified: false, kycRejectionReason: reviewNotes };
           }
           return prev;
         });
@@ -2362,6 +2363,26 @@ export function AppProvider({ children }) {
     }
   };
 
+  const requestKycResubmission = async (reqId, reason = 'Document resubmission required') => {
+    const targetReq = adminRequests.find(r => r.id === reqId);
+    if (!targetReq) return;
+    try {
+      await adminAPI.requestKycResubmission(targetReq._backendId || targetReq.userId, { reason });
+      setUser(prev => {
+        if (!prev) return prev;
+        if (targetReq.userId && (prev.id === targetReq.userId || prev._id === targetReq.userId)) {
+          return { ...prev, kycStatus: 'resubmission_required', kycVerified: false, kycRejectionReason: reason };
+        }
+        return prev;
+      });
+      setAdminRequests(prev => prev.filter(r => r.id !== reqId));
+      showToast(`KYC resubmission requested for ${targetReq.user}.`);
+      fetchAdminRequests();
+    } catch (err) {
+      showToast(err.message || 'Failed to request KYC resubmission', 'error');
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2421,6 +2442,7 @@ export function AppProvider({ children }) {
         submitKyc,
         approveAdminRequest,
         rejectAdminRequest,
+        requestKycResubmission,
         fetchAdminRequests,
         fetchUserTransactions,
         resetToDefaults,

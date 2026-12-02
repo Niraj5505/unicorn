@@ -28,6 +28,8 @@ router.post('/users/:id/kyc/approve', adminController.approveKyc);
 router.patch('/users/:id/kyc/approve', adminController.approveKyc);
 router.post('/users/:id/kyc/reject', adminController.rejectKyc);
 router.patch('/users/:id/kyc/reject', adminController.rejectKyc);
+router.post('/users/:id/kyc/resubmission', adminController.requestKycResubmission);
+router.patch('/users/:id/kyc/resubmission', adminController.requestKycResubmission);
 
 // 2. Packages Management
 router.get('/packages', adminController.getAllPackages);

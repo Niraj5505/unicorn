@@ -163,9 +163,13 @@ exports.approveKyc = async (req, res, next) => {
     const user = await User.findById(req.params.id);
     if (!user) return next(new ApiError(404, 'User not found.'));
 
-    user.kycStatus = 'VERIFIED';
+    const now = new Date();
+    user.kycStatus = 'approved';
     user.kycVerified = true;
-    user.kycVerifiedAt = new Date();
+    user.kycVerifiedAt = now;
+    user.kycReviewedAt = now;
+    user.kycReviewedBy = req.user._id;
+    user.kycRejectionReason = null;
     await user.save();
 
     try {
@@ -177,6 +181,7 @@ exports.approveKyc = async (req, res, next) => {
         details: {
           documentType: user.kycDocumentType,
           documentId: user.kycDocumentId,
+          kycStatus: 'approved',
           notes: notes || 'Approved by Admin'
         }
       });
@@ -200,8 +205,12 @@ exports.rejectKyc = async (req, res, next) => {
     const user = await User.findById(req.params.id);
     if (!user) return next(new ApiError(404, 'User not found.'));
 
-    user.kycStatus = 'UNVERIFIED';
+    const cleanReason = String(reason || 'Rejected by Admin').trim();
+    user.kycStatus = 'rejected';
     user.kycVerified = false;
+    user.kycReviewedAt = new Date();
+    user.kycReviewedBy = req.user._id;
+    user.kycRejectionReason = cleanReason;
     await user.save();
 
     try {
@@ -213,7 +222,8 @@ exports.rejectKyc = async (req, res, next) => {
         details: {
           documentType: user.kycDocumentType,
           documentId: user.kycDocumentId,
-          reason: reason || 'Rejected by Admin'
+          kycStatus: 'rejected',
+          reason: cleanReason
         }
       });
     } catch (auditErr) {
@@ -223,6 +233,47 @@ exports.rejectKyc = async (req, res, next) => {
     res.json({
       success: true,
       message: `KYC for ${user.name} rejected.`,
+      user
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.requestKycResubmission = async (req, res, next) => {
+  try {
+    const { reason } = req.body || {};
+    const user = await User.findById(req.params.id);
+    if (!user) return next(new ApiError(404, 'User not found.'));
+
+    const cleanReason = String(reason || 'Document resubmission required by Admin').trim();
+    user.kycStatus = 'resubmission_required';
+    user.kycVerified = false;
+    user.kycReviewedAt = new Date();
+    user.kycReviewedBy = req.user._id;
+    user.kycRejectionReason = cleanReason;
+    await user.save();
+
+    try {
+      await AuditLog.create({
+        performedBy: req.user._id,
+        action: 'REQUEST_KYC_RESUBMISSION',
+        entityType: 'User',
+        entityId: user._id,
+        details: {
+          documentType: user.kycDocumentType,
+          documentId: user.kycDocumentId,
+          kycStatus: 'resubmission_required',
+          reason: cleanReason
+        }
+      });
+    } catch (auditErr) {
+      console.warn('AuditLog creation notice:', auditErr.message);
+    }
+
+    res.json({
+      success: true,
+      message: `KYC resubmission requested for ${user.name}.`,
       user
     });
   } catch (error) {

@@ -4,6 +4,7 @@ const AuditLog = require('../models/AuditLog');
 const ledgerService = require('../services/ledgerService');
 const { sendWithdrawalOtpEmail } = require('../services/emailService');
 const ApiError = require('../utils/ApiError');
+const { isKycApproved } = require('../utils/kycStatus');
 const crypto = require('crypto');
 const speakeasy = require('speakeasy');
 const { ethers } = require('ethers');
@@ -42,6 +43,9 @@ exports.SUPPORTED_CRYPTO_NETWORKS = SUPPORTED_CRYPTO_NETWORKS;
 exports.requestWithdrawalOtp = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!isKycApproved(user)) {
+      return next(new ApiError(403, 'Complete your KYC verification to unlock withdrawals.'));
+    }
 
     // Generate cryptographically secure 6-digit OTP & store SHA-256 hash
     const otp = crypto.randomInt(100000, 1000000).toString();
@@ -75,6 +79,9 @@ exports.verifyWithdrawalOtp = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user._id);
+    if (!isKycApproved(user)) {
+      return next(new ApiError(403, 'Complete your KYC verification to unlock withdrawals.'));
+    }
     let isValid = false;
 
     // Check TOTP against user's secret or the default setup secret shown in ProfilePage
@@ -123,6 +130,11 @@ exports.verifyWithdrawalOtp = async (req, res, next) => {
 // 3. Submit Main Wallet Withdrawal Request (UPI or MetaMask; atomically reserves balance)
 exports.submitWithdrawal = async (req, res, next) => {
   try {
+    const withdrawingUser = await User.findById(req.user._id).select('kycStatus kycVerified');
+    if (!isKycApproved(withdrawingUser)) {
+      return next(new ApiError(403, 'Complete your KYC verification to unlock withdrawals.'));
+    }
+
     const {
       amount,
       walletSource,
@@ -350,6 +362,11 @@ exports.approveWithdrawal = async (req, res, next) => {
       return next(new ApiError(400, `Withdrawal is already ${withdrawal.status}.`));
     }
 
+    const targetUser = await User.findById(withdrawal.userId).select('kycStatus kycVerified');
+    if (!isKycApproved(targetUser)) {
+      return next(new ApiError(403, 'Cannot process withdrawal: user KYC is not approved.'));
+    }
+
     // Finalize payout deduction immediately on admin approval so balance & reservedWithdrawal update accurately
     await ledgerService.finalizeWithdrawal(withdrawal.userId, withdrawal.walletSource || 'main', withdrawal.amount);
 
@@ -442,6 +459,11 @@ exports.markProcessing = async (req, res, next) => {
       return next(new ApiError(400, `Only pending withdrawals can be marked processing (current: ${withdrawal.status}).`));
     }
 
+    const targetUser = await User.findById(withdrawal.userId).select('kycStatus kycVerified');
+    if (!isKycApproved(targetUser)) {
+      return next(new ApiError(403, 'Cannot process withdrawal: user KYC is not approved.'));
+    }
+
     withdrawal.status = 'processing';
     withdrawal.adminId = req.user._id;
     withdrawal.reviewedBy = req.user._id;
@@ -471,6 +493,11 @@ exports.markPaid = async (req, res, next) => {
     const currentStatus = String(withdrawal.status || '').toLowerCase();
     if (['paid', 'completed'].includes(currentStatus)) {
       return next(new ApiError(400, 'Withdrawal has already been marked as completed.'));
+    }
+
+    const targetUser = await User.findById(withdrawal.userId).select('kycStatus kycVerified');
+    if (!isKycApproved(targetUser)) {
+      return next(new ApiError(403, 'Cannot process withdrawal: user KYC is not approved.'));
     }
 
     // Finalize reserved funds only if not already finalized during approval

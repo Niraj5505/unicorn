@@ -491,10 +491,12 @@ exports.submitKyc = async (req, res, next) => {
     const user = await User.findById(req.user._id);
     if (!user) return next(new ApiError(404, 'User not found.'));
 
-    user.kycStatus = 'PENDING';
+    user.kycStatus = 'pending';
+    user.kycVerified = false;
     user.kycDocumentType = documentType || 'Government ID';
     user.kycDocumentId = String(documentId).trim();
     user.kycSubmittedAt = new Date();
+    user.kycRejectionReason = null;
     await user.save();
 
     try {

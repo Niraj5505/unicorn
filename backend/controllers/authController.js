@@ -269,7 +269,7 @@ exports.register = async (req, res, next) => {
       role: 'user',
       status: 'active',
       rank: 'Starter UC Fincorp',
-      kycStatus: 'UNVERIFIED',
+      kycStatus: 'not_submitted',
       kycVerified: false,
       lastLoginAt: new Date()
     });
