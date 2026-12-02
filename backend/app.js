@@ -18,6 +18,7 @@ const rewardRoutes = require('./routes/rewardRoutes');
 const transactionRoutes = require('./routes/transactionRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const cronRoutes = require('./routes/cronRoutes');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
@@ -223,6 +224,7 @@ app.use(['/api/rewards', '/rewards'], rewardRoutes);
 app.use(['/api/transactions', '/transactions'], transactionRoutes);
 app.use(['/api/dashboard', '/dashboard'], dashboardRoutes);
 app.use(['/api/admin', '/admin'], adminRoutes);
+app.use(['/api/cron', '/cron'], cronRoutes);
 
 // 7. Handle Unmatched Routes
 app.use((req, res, next) => {
