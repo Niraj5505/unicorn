@@ -22,20 +22,30 @@ function calculateMonthlyRoi(principal, earningDays = 22) {
   return calculateDailyRoi(principal) * earningDays;
 }
 
+function toIstDateString(dateInput) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date(dateInput));
+}
+
 /**
  * Idempotent Daily 0.45% ROI Engine & Multi-Level Referral Distribution
- * Runs once per eligible earning day (Monday to Friday).
+ * Runs once per eligible earning day (Monday to Friday, IST Asia/Kolkata).
  * Strictly skips Saturdays and Sundays.
  * Supports configurable public holidays, investment durations, and idempotency.
  */
 async function runDailyRoiJob(options = {}) {
-  const today = options.targetDate ? new Date(options.targetDate) : new Date();
-  today.setHours(0, 0, 0, 0);
+  const refDate = options.targetDate ? new Date(options.targetDate) : new Date();
+  const dateStr = toIstDateString(refDate);
+  const today = new Date(`${dateStr}T00:00:00.000Z`);
 
-  const dayOfWeek = today.getDay(); // 0 = Sunday, 6 = Saturday
+  const dayOfWeek = today.getUTCDay(); // 0 = Sunday, 6 = Saturday
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
 
-  console.log(`[ROI Job] Running daily ROI cycle for ${today.toISOString().split('T')[0]} (Day ${dayOfWeek})...`);
+  console.log(`[ROI Job] Running daily ROI cycle for ${dateStr} IST (Day ${dayOfWeek})...`);
 
   // 1. Load Centralized PlatformSettings
   let settings = null;
@@ -60,7 +70,6 @@ async function runDailyRoiJob(options = {}) {
   }
 
   // 3. Configurable Public Holidays Check
-  const dateStr = today.toISOString().split('T')[0];
   const envHolidays = (process.env.PUBLIC_HOLIDAYS || '').split(',').map(s => s.trim()).filter(Boolean);
 
   const configuredHolidays = (settings && Array.isArray(settings.publicHolidays))
@@ -88,11 +97,10 @@ async function runDailyRoiJob(options = {}) {
   const processedInvestments = [];
 
   for (const inv of activeInvestments) {
-    // Respect configured investment startDate
+    // Respect configured investment startDate (IST calendar date)
     if (inv.startDate) {
-      const start = new Date(inv.startDate);
-      start.setHours(0, 0, 0, 0);
-      if (start.getTime() > today.getTime() && !options.forceRun) {
+      const startStr = toIstDateString(inv.startDate);
+      if (startStr > dateStr && !options.forceRun) {
         continue;
       }
     }
@@ -106,11 +114,10 @@ async function runDailyRoiJob(options = {}) {
       continue;
     }
 
-    // Idempotency check: prevent duplicate daily ROI entries for the same calendar date
+    // Idempotency check: prevent duplicate daily ROI entries for the same IST calendar date
     if (inv.lastRoiCalculationDate) {
-      const lastCalc = new Date(inv.lastRoiCalculationDate);
-      lastCalc.setHours(0, 0, 0, 0);
-      if (lastCalc.getTime() === today.getTime() && !options.forceRun) {
+      const lastCalcStr = toIstDateString(inv.lastRoiCalculationDate);
+      if (lastCalcStr === dateStr && !options.forceRun) {
         continue; // Already processed today
       }
     }
