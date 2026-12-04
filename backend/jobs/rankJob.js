@@ -6,7 +6,17 @@ const { evaluateRankForUser } = require('../services/rewardService');
  */
 async function runRankJob() {
   console.log(`[Rank Job] Starting Rank Reward evaluation at ${new Date().toISOString()}...`);
-  const users = await User.find({ status: { $in: ['active', 'ACTIVE'] } });
+  const [refCodes, sponsorIds] = await Promise.all([
+    User.distinct('referredBy', { referredBy: { $ne: null } }),
+    User.distinct('sponsorId', { sponsorId: { $ne: null } })
+  ]);
+  const users = await User.find({
+    status: { $in: ['active', 'ACTIVE'] },
+    $or: [
+      { referralCode: { $in: refCodes } },
+      { _id: { $in: sponsorIds } }
+    ]
+  });
   let rewardedCount = 0;
 
   for (const user of users) {
