@@ -310,7 +310,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.roi ?? 0)}
+                  {formatCurrency(incomeCapSummary?.breakdown?.dailyRoi ?? incomeCapSummary?.breakdown?.roi ?? 0)}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
@@ -374,7 +374,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency((incomeCapSummary?.breakdown?.referral ?? 0) + (incomeCapSummary?.breakdown?.rankReward ?? 0))}
+                  {formatCurrency((incomeCapSummary?.breakdown?.referralIncome ?? incomeCapSummary?.breakdown?.referral ?? 0) + (incomeCapSummary?.breakdown?.rankReward ?? 0))}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
@@ -1146,7 +1146,7 @@ export function DashboardPage() {
                   <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Daily 0.45% package returns</div>
                 </div>
                 <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.roi ?? 0)}
+                  {formatCurrency(incomeCapSummary?.breakdown?.dailyRoi ?? incomeCapSummary?.breakdown?.roi ?? 0)}
                 </span>
               </div>
 
@@ -1156,7 +1156,7 @@ export function DashboardPage() {
                   <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Direct &amp; multi-level team earnings</div>
                 </div>
                 <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.referral ?? 0)}
+                  {formatCurrency(incomeCapSummary?.breakdown?.referralIncome ?? incomeCapSummary?.breakdown?.referral ?? 0)}
                 </span>
               </div>
 
