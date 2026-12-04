@@ -1132,11 +1132,35 @@ export function DashboardPage() {
               </button>
             </div>
 
-            <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Available Income Wallet Balance</span>
-              <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-text)' }}>
-                {formatCurrency(incomeWalletBalance)}
-              </span>
+            <div style={{ padding: '14px 16px', borderRadius: '12px', background: 'var(--surface2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Available Income Wallet Balance</span>
+                <span className="num" style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-text)' }}>
+                  {formatCurrency(incomeWalletBalance)}
+                </span>
+              </div>
+              {(() => {
+                const totalEarned = incomeCapSummary?.totalIncomeReceived ?? (
+                  (incomeCapSummary?.breakdown?.dailyRoi ?? 0) +
+                  (incomeCapSummary?.breakdown?.referralIncome ?? 0) +
+                  (incomeCapSummary?.breakdown?.rankReward ?? 0)
+                );
+                const convertedOrDebited = Math.max(0, Math.round((totalEarned - incomeWalletBalance) * 100) / 100);
+                return (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                      <span style={{ color: 'var(--muted)' }}>Total Earned (ROI + Referral + Bonus)</span>
+                      <span className="num" style={{ fontWeight: 600, color: 'var(--text)' }}>{formatCurrency(totalEarned)}</span>
+                    </div>
+                    {convertedOrDebited > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                        <span style={{ color: 'var(--muted)' }}>Converted to Main / Used</span>
+                        <span className="num" style={{ fontWeight: 600, color: '#F59E0B' }}>-{formatCurrency(convertedOrDebited)}</span>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
