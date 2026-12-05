@@ -40,6 +40,26 @@ export function DashboardPage() {
   const mainWalletBalance = user?.mainWalletBalance ?? 0;
   const incomeWalletBalance = user?.incomeWalletBalance ?? ((user?.roiWalletBalance ?? 0) + (user?.referralWalletBalance ?? 0));
 
+  const earnedRoi = Number(incomeCapSummary?.breakdown?.dailyRoi ?? incomeCapSummary?.breakdown?.roi ?? 0);
+  const earnedRef = Number(incomeCapSummary?.breakdown?.referralIncome ?? incomeCapSummary?.breakdown?.referral ?? 0);
+  const earnedBonus = Number(incomeCapSummary?.breakdown?.rankReward ?? 0) + Number(incomeCapSummary?.breakdown?.otherBonus ?? 0);
+  const totalEarnedIncome = earnedRoi + earnedRef + earnedBonus;
+
+  const { availRoi, availRef, availBonus } = (() => {
+    const avail = Math.max(0, Number(incomeWalletBalance || 0));
+    if (avail <= 0 || totalEarnedIncome <= 0) {
+      return { availRoi: 0, availRef: 0, availBonus: 0 };
+    }
+    if (avail >= totalEarnedIncome) {
+      return { availRoi: earnedRoi, availRef: earnedRef, availBonus: earnedBonus };
+    }
+    const ratio = avail / totalEarnedIncome;
+    const r = Math.round(earnedRoi * ratio);
+    const f = Math.round(earnedRef * ratio);
+    const b = Math.max(0, Math.round((avail - r - f) * 100) / 100);
+    return { availRoi: r, availRef: f, availBonus: b };
+  })();
+
   const isP2pEligible = !(
     p2pLoading ||
     mainWalletBalance <= 0 ||
@@ -310,7 +330,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.dailyRoi ?? incomeCapSummary?.breakdown?.roi ?? 0)}
+                  {formatCurrency(availRoi)}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
@@ -374,7 +394,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <span className="num" style={{ fontSize: '36px', fontWeight: 600, letterSpacing: '-0.02em' }}>
-                  {formatCurrency((incomeCapSummary?.breakdown?.referralIncome ?? incomeCapSummary?.breakdown?.referral ?? 0) + (incomeCapSummary?.breakdown?.rankReward ?? 0))}
+                  {formatCurrency(availRef + availBonus)}
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--pos)', fontWeight: 500 }}>
@@ -1170,7 +1190,7 @@ export function DashboardPage() {
                   <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Daily 0.45% package returns</div>
                 </div>
                 <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.dailyRoi ?? incomeCapSummary?.breakdown?.roi ?? 0)}
+                  {formatCurrency(availRoi)}
                 </span>
               </div>
 
@@ -1180,7 +1200,7 @@ export function DashboardPage() {
                   <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Direct &amp; multi-level team earnings</div>
                 </div>
                 <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
-                  {formatCurrency(incomeCapSummary?.breakdown?.referralIncome ?? incomeCapSummary?.breakdown?.referral ?? 0)}
+                  {formatCurrency(availRef)}
                 </span>
               </div>
 
@@ -1190,7 +1210,7 @@ export function DashboardPage() {
                   <div style={{ fontSize: '12px', color: 'var(--muted)' }}>Rank milestones &amp; other bonuses</div>
                 </div>
                 <span className="num" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--pos)' }}>
-                  {formatCurrency((incomeCapSummary?.breakdown?.rankReward ?? 0) + (incomeCapSummary?.breakdown?.otherBonus ?? 0))}
+                  {formatCurrency(availBonus)}
                 </span>
               </div>
             </div>
